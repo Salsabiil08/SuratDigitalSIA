@@ -12,7 +12,7 @@ export async function GET(request:Request) {
     const cells:Array<Array<string|number|null>> = [register.columns];
     for(let offset=0;;offset+=500) {
       const rows=await register.read(offset,500);
-      cells.push(...rows.map(register.cells));
+      cells.push(...rows.map((row,index)=>register.cells(row,offset+index)));
       if(rows.length<500) break;
       if(offset>=19500) {
         if((await register.read(20000,1)).length) return Response.json({error:'Persempit filter untuk mengekspor maksimal 20.000 nomor.'},{status:413});

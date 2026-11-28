@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser } from '@/server/auth';
 
-export const registerColumns = ['Nomor urut','Nomor surat','Tanggal surat','Jenis surat','Unit','Pengirim','Penerima','Perihal','Bulan','Tahun','Status nomor'];
+export const registerColumns = ['No.','Urutan Penerbitan','Nomor surat','Tanggal surat','Jenis surat','Unit','Pengirim','Penerima','Perihal','Bulan','Tahun','Status nomor'];
 
 export function registerFilters(params: URLSearchParams) {
   const numeric = (key:string, min:number, max:number) => {
@@ -26,14 +26,12 @@ export async function numberRegister(params:URLSearchParams) {
   const read=async (offset:number, limit:number) => {
     const args={...filters,p_offset:offset,p_limit:limit};
     const {data,error}=user.isSuperAdmin
-      ? await db.rpc('read_admin_number_history',{...args,p_actor:user.id})
+      ? await db.rpc('read_admin_number_history_v2',{...args,p_actor:user.id})
       : await db.rpc('read_number_register',args);
     if(error) throw new Error('Register nomor belum dapat dimuat.');
     return (data||[]) as RegisterRow[];
   };
-  return {read,isAdmin:user.isSuperAdmin,
-    columns:user.isSuperAdmin?registerColumns.filter((_,index)=>index<5||index>7):registerColumns,
-    cells:(row:RegisterRow)=>user.isSuperAdmin?registerCells(row).filter((_,index)=>index<5||index>7):registerCells(row)};
+  return {read,isAdmin:user.isSuperAdmin,columns:registerColumns,cells:registerCells};
 }
 
 interface RegisterRow {
@@ -51,7 +49,7 @@ interface RegisterRow {
   number_status:string;
 }
 
-const statusLabels:Record<string,string>={ISSUED:'Diterbitkan',ALLOCATED:'Dicadangkan',COMPLETED:'Selesai',CANCELLED:'Batal'};
-export function registerCells(row:RegisterRow) {
-  return [row.sequence_number,row.official_number,row.letter_date,row.type_name,row.unit_name,row.sender_name,row.recipient_name,row.subject,row.month,row.year,statusLabels[row.number_status]||row.number_status];
+export function registerCells(row:RegisterRow,index:number) {
+  const date=row.letter_date?.split('-').reverse().join('/') ?? null;
+  return [index+1,row.sequence_number,row.official_number,date,row.type_name,row.unit_name,row.sender_name,row.recipient_name,row.subject,row.month,row.year,row.number_status==='CANCELLED'?'Batal':'Diterbitkan'];
 }

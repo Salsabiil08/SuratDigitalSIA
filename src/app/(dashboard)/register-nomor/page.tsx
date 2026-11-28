@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHeader } from '@/components/ui/page-header';
+import { Chip } from '@/components/ui/chip';
 import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
@@ -14,7 +15,7 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
   const pageUrl = (value:number) => '/register-nomor?'+new URLSearchParams([...query,['halaman',String(value)]]);
   const register = await numberRegister(query);
   const rows = await register.read((page-1)*50,51);
-  const searchLabel=register.isAdmin?'Cari nomor atau unit':'Cari nomor atau perihal';
+  const searchLabel='Cari nomor atau perihal';
   const types=[{code:'',label:'Semua jenis'},{code:'IN',label:'Internal'},{code:'KRE',label:'Eksternal'},{code:'Tag',label:'Pengantar Tagihan'}];
   return <div className="space-y-4">
     <PageHeader title={register.isAdmin?"Riwayat Surat Bernomor":"Register Nomor Surat"} actions={<Link className="text-brand-red underline" href={'/api/register-nomor?'+query}>Ekspor Excel</Link>} />
@@ -34,14 +35,14 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
       <Input name="bulan" type="number" min={1} max={12} aria-label="Bulan penerbitan" placeholder="Bulan (1–12)" defaultValue={filters.p_month??''} />
       <Input name="tahun" type="number" min={1900} max={9999} aria-label="Tahun penerbitan" placeholder="Tahun" defaultValue={filters.p_year??''} />
       <Select name="status" aria-label="Status nomor" defaultValue={filters.p_status}>
-        <option value="">Semua status</option><option value="ISSUED">Diterbitkan</option><option value="ALLOCATED">Dicadangkan</option><option value="COMPLETED">Selesai</option><option value="CANCELLED">Batal</option>
+        <option value="">Semua status</option><option value="ISSUED">Diterbitkan</option><option value="CANCELLED">Batal</option>
       </Select>
       <Button type="submit">Cari</Button>
     </form>
     <Card className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-neutral-100"><tr>{register.columns.map(column=><th scope="col" className="p-3 whitespace-nowrap" key={column}>{column}</th>)}</tr></thead>
-        <tbody>{rows.slice(0,50).map(row=><tr className="border-t" key={row.issuance_id}>{register.cells(row).map((cell,index)=><td className="p-3" key={index}>{cell??'—'}</td>)}</tr>)}</tbody>
+        <tbody>{rows.slice(0,50).map((row,index)=><tr className="border-t" key={row.issuance_id}>{register.cells(row,(page-1)*50+index).map((cell,column)=><td className="p-3" key={column}>{column===register.columns.length-1 ? <Chip variant={cell==='Batal'?'gray':'green'}>{cell}</Chip> : cell??'—'}</td>)}</tr>)}</tbody>
       </table>
       {rows.length===0&&<p className="p-4">Tidak ada nomor surat sesuai pencarian.</p>}
     </Card>
