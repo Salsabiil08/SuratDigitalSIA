@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { getCurrentUser } from '@/server/auth';
+import { readSigningReadiness } from '@/server/signing-assets';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,7 +10,8 @@ import { getDashboardDataAction } from '@/server/actions/dashboard';
 export const revalidate = 0; // Data live dari Supabase
 
 export default async function DashboardPage() {
-  const data = await getDashboardDataAction();
+  const [data,user] = await Promise.all([getDashboardDataAction(),getCurrentUser()]);
+  const readiness=user?.isSuperAdmin ? await readSigningReadiness(user).catch(()=>null) : null;
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
@@ -36,6 +39,15 @@ export default async function DashboardPage() {
         }
       />
 
+      {user?.isSuperAdmin&&<Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <h2 className="text-sm font-semibold">Kesiapan Master Pengesahan</h2>
+          <p className="mt-1 text-xs text-neutral-600">{readiness
+            ? `${readiness.signers.filter(signer=>signer.updated_at).length} dari ${readiness.signers.length} pejabat memiliki TTD · ${readiness.stamps.some(stamp=>stamp.is_active)?'Stempel perusahaan aktif':'Stempel perusahaan belum aktif'}`
+            : 'Kesiapan pengesahan belum dapat dimuat.'}</p>
+        </div>
+        <Link href="/master-pengesahan" className="text-sm font-semibold text-brand-red underline">Buka Master Pengesahan</Link>
+      </Card>}
       {/* Ringkasan Kartu Counter (Dipadatkan dengan Efek Hover Cantik) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         <Link href="/surat?status=DRAFT" className="block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"><Card className="h-full group p-3 sm:p-3.5 border border-[#EEEEEA] relative overflow-hidden transition-all duration-300 hover:border-amber-300/80 hover:shadow-lg hover:-translate-y-1 cursor-pointer">

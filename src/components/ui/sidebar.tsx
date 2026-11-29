@@ -79,7 +79,7 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
           { label: 'Jenis & Seri Penomoran', href: '/admin/seri' },
         ] : []),
         ...(access?.billing ? [{label:'Master Rekening',href:'/master-rekening'}] : []),
-        ...(access?.signatures ? [{label:'Master Pengesahan',href:'/master-pengesahan'}] : []),
+        ...((access?.administration || access?.signatures) ? [{label:'Master Pengesahan',href:'/master-pengesahan'}] : []),
       ],
     },
     {

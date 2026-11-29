@@ -255,7 +255,7 @@ export function LetterDetailClient({
             </Button>
           </>
         )}
-        {combinedSigning&&(confirmOwnSignature||activeApproval||(editable&&creatorApprovalRequired))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={applyStamp} onChange={event=>setApplyStamp(event.target.checked)}/>Sertakan stempel tersimpan</label>}
+        {combinedSigning&&(confirmOwnSignature||activeApproval||(editable&&creatorApprovalRequired))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={applyStamp} onChange={event=>setApplyStamp(event.target.checked)}/>Sertakan stempel perusahaan</label>}
         {confirmOwnSignature&&<Button disabled={!previewed} isLoading={busy} onClick={()=>act(()=>confirmR05OwnSignatureAction(id,l.revision,applyStamp),"Surat ditandatangani dan PDF final siap.")}>Finalisasi &amp; Tanda Tangani</Button>}
         {data.isCreator && !combinedSigning && l.status === "READY_TO_ISSUE" && !(l.official_sender_id&&l.required_signature_count===0) && (
           <Button id="number"
