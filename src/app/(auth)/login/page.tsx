@@ -3,6 +3,7 @@ import {ActionNotice} from "@/components/ui/action-notice";
 
 import * as React from 'react';
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 import { useFormState, useFormStatus } from 'react-dom';
 import { loginAction } from '@/server/actions/auth';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ function SubmitButton() {
 }
 
 export default function LoginPage() {
+  const [showPassword, setShowPassword] = React.useState(false);
   const [state, formAction] = useFormState(loginAction, null);
 
   return (
@@ -94,14 +96,26 @@ export default function LoginPage() {
               <label htmlFor="login-password" className="text-xs font-semibold text-neutral-700 block mb-1">
                 Kata sandi <span className="text-red-500">*</span>
               </label>
-              <input
-                id="login-password"
-                name="password"
-                type="password"
-                placeholder="••••••••"
-                required
-                className="w-full min-h-[36px] sm:min-h-[38px] px-3 py-1 text-xs bg-neutral-50 border border-[#C9C9C3] rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red focus:bg-white text-neutral-900 transition-colors"
-              />
+              <div className="relative">
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  required
+                  className="w-full min-h-[36px] sm:min-h-[38px] pl-3 pr-11 py-1 text-xs bg-neutral-50 border border-[#C9C9C3] rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red focus:bg-white text-neutral-900 transition-colors"
+                />
+                <button
+                  type="button"
+                  aria-controls="login-password"
+                  aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  onClick={() => setShowPassword(visible => !visible)}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-neutral-600 hover:text-neutral-900 focus-visible:outline-offset-[-2px]"
+                >
+                  {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center justify-between text-xs text-neutral-600 pt-0.5">
