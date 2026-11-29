@@ -14,7 +14,7 @@ create function public.publish_company_stamp(p_actor uuid,p_path text,p_hash tex
 language plpgsql security invoker set search_path=public,pg_temp as $$
 declare next_version integer;
 begin
- if not exists(select 1 from profiles where id=p_actor and is_active and system_role='SUPER_ADMIN') then
+ if not exists(select 1 from profiles actor where actor.id=p_actor and is_active and system_role='SUPER_ADMIN') then
   raise exception 'Akun tidak berwenang mengelola stempel perusahaan.';
  end if;
  if p_path not like p_actor::text||'/company/%'
@@ -33,8 +33,9 @@ end $$;
 
 create function public.read_signing_readiness(p_actor uuid)
 returns table(id uuid,full_name text,position_name text,unit_name text,updated_at timestamptz)
-language sql stable security invoker set search_path=public,pg_temp as $$
- select p.id,p.full_name,pos.name,u.name,
+language plpgsql stable security invoker set search_path=public,pg_temp as $$
+begin
+ return query select p.id,p.full_name,pos.name,u.name,
    case when object.name is not null then asset.updated_at end
  from profiles p cross join lateral app.active_assignment(p.id) a
  join positions pos on pos.id=a.position_id
@@ -42,9 +43,9 @@ language sql stable security invoker set search_path=public,pg_temp as $$
  left join official_signing_assets asset on asset.owner_id=p.id and asset.kind='SIGNATURE'
  left join storage.objects object on object.bucket_id='signature-assets' and object.name=asset.storage_path
  where p.system_role<>'SUPER_ADMIN' and a.is_official_signer and pos.code in ('SM','DIR')
-   and exists(select 1 from profiles where id=p_actor and is_active and system_role='SUPER_ADMIN')
- order by pos.level desc,p.full_name,p.id
-$$;
+   and exists(select 1 from profiles actor where actor.id=p_actor and is_active and system_role='SUPER_ADMIN')
+ order by pos.level desc,p.full_name,p.id;
+end $$;
 revoke all on function public.publish_company_stamp(uuid,text,text),public.read_signing_readiness(uuid) from public,anon,authenticated;
 grant execute on function public.publish_company_stamp(uuid,text,text),public.read_signing_readiness(uuid) to service_role;
 create or replace function public.save_official_signing_asset(
@@ -52,7 +53,7 @@ create or replace function public.save_official_signing_asset(
 ) returns void language plpgsql security invoker set search_path=public,pg_temp as $$
 begin
  if p_kind not in ('SIGNATURE','STAMP') or not app.valid_signer(p_actor)
- or exists(select 1 from profiles where id=p_actor and system_role='SUPER_ADMIN') then raise exception 'Akun tidak berwenang mengelola aset pengesahan.';end if;
+ or exists(select 1 from profiles actor where actor.id=p_actor and system_role='SUPER_ADMIN') then raise exception 'Akun tidak berwenang mengelola aset pengesahan.';end if;
  if not exists(select 1 from storage.objects where bucket_id='signature-assets' and name=p_path) then
    raise exception 'Berkas aset belum tersimpan.';
  end if;
@@ -71,7 +72,7 @@ begin
  select * into l from letters where id=p_letter for update;
  if l.id is null or l.official_sender_id is null or l.finalized_at is not null
  or l.revision is distinct from p_revision or not app.valid_signer(p_actor)
- or exists(select 1 from profiles where id=p_actor and system_role='SUPER_ADMIN')
+ or exists(select 1 from profiles actor where actor.id=p_actor and system_role='SUPER_ADMIN')
  or not coalesce(p_actor=any(l.signer_ids),false)
  then raise exception 'Anda bukan penandatangan aktif untuk versi ini.';end if;
  select * into signature from official_signing_assets where owner_id=p_actor and kind='SIGNATURE';
