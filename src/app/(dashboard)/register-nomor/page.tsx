@@ -18,7 +18,7 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
   const searchLabel='Cari nomor atau perihal';
   const types=[{code:'',label:'Semua jenis'},{code:'IN',label:'Internal'},{code:'KRE',label:'Eksternal'},{code:'Tag',label:'Pengantar Tagihan'}];
   return <div className="space-y-4">
-    <PageHeader title={register.isAdmin?"Riwayat Surat Bernomor":"Register Nomor Surat"} actions={<Link className="text-brand-red underline" href={'/api/register-nomor?'+query}>Ekspor Excel</Link>} />
+    <PageHeader title={register.isAdmin?"Riwayat Surat Bernomor":"Register Nomor Surat"} actions={<Link className="text-brand-red underline" href="/api/register-nomor">Ekspor Semua ke Excel</Link>} />
     <nav aria-label="Jenis surat" className="flex flex-wrap gap-2">
       {types.map(type=>{
         const next=new URLSearchParams(query);
