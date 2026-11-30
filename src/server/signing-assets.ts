@@ -35,9 +35,16 @@ async function uploadSigningAsset(user:UserProfile,kind:SigningAssetKind|'COMPAN
   const {error}=kind==='COMPANY_STAMP'
     ? await db.rpc('publish_company_stamp',asset)
     : await db.rpc('save_official_signing_asset',{...asset,p_kind:kind});
-  // A lost RPC response can still mean the transaction committed. Retain the
-  // immutable object so an uncertain response cannot break the active asset.
-  if(error) throw new Error(error.message);
+  if(error) {
+    // Only remove a new object after a definitive database rejection.
+    // A transport failure may arrive after the metadata transaction commits.
+    if (/^(P0001|(?:22|23|42)[0-9A-Z]{3})$/.test(error.code ?? '')) {
+      const removal=await bucket.remove([path]);
+      if(removal.error) console.error('Signing asset cleanup failed', {path, code: error.code});
+      throw new Error('Aset belum dapat disimpan. Coba lagi atau hubungi pengelola.');
+    }
+    throw new Error('Penyimpanan belum dapat dikonfirmasi. Muat ulang halaman untuk memeriksa aset sebelum mencoba lagi.');
+  }
 }
 
 export async function readSigningAsset(user: UserProfile, kind: SigningAssetKind) {

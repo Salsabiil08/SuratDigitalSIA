@@ -84,7 +84,8 @@ export async function validateSigningPng(bytes: Uint8Array) {
     )
       throw new Error("Resolusi gambar TTD/stempel terlalu besar.");
     const probe = await PDFDocument.create();
-    await probe.embedPng(bytes);
+    try { await probe.embedPng(bytes); }
+    catch { throw new Error("Berkas PNG rusak atau tidak dapat dibaca. Pilih gambar PNG lain."); }
 }
 export async function applyDocumentImages(
   bytes: Uint8Array,

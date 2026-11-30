@@ -5,20 +5,24 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { assertAssetOwner, readSigningReadiness, saveSigningAsset, uploadCompanyStamp } from '@/server/signing-assets';
 import { PageHeader } from '@/components/ui/page-header';
 import { Card } from '@/components/ui/card';
-import { Field, Input } from '@/components/ui/field';
 import { Chip } from '@/components/ui/chip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { StampForm } from './stamp-form';
-import { Button } from '@/components/ui/button';
+import { PersonalAssetForm } from './personal-asset-form';
 
 async function save(form: FormData) {
   'use server';
-  const user=await requireUser();
-  const kind=form.get('kind');
-  const file=form.get('image');
-  if((kind!=='SIGNATURE'&&kind!=='STAMP')||!(file instanceof File)||!file.size) throw new Error('Pilih berkas PNG.');
-  await saveSigningAsset(user,kind,file);
+  try {
+    const user=await requireUser();
+    const kind=form.get('kind');
+    const file=form.get('image');
+    if((kind!=='SIGNATURE'&&kind!=='STAMP')||!(file instanceof File)||!file.size) return {error:'Pilih berkas PNG.'};
+    await saveSigningAsset(user,kind,file);
+  } catch (error) {
+    return {error:error instanceof Error?error.message:'Aset belum dapat disimpan. Coba lagi.'};
+  }
   revalidatePath('/master-pengesahan');
+  return {};
 }
 
 async function publishStamp(form:FormData) {
@@ -91,15 +95,8 @@ export default async function MasterSigningPage({searchParams}:{searchParams:Pro
       const label=kind==='SIGNATURE'?'Tanda Tangan':'Stempel Pribadi (alur lama)';
       const asset=data.find(row=>row.kind===kind);
       return <Card className="p-4" key={kind}>
-        {kind==='SIGNATURE'&&asset&&<img src="/api/master-pengesahan" alt="Pratinjau tanda tangan saya" className="mb-3 h-24 max-w-full rounded-lg border object-contain p-2"/>}
-        <form action={save} className="space-y-3">
-          <input type="hidden" name="kind" value={kind}/>
-          <Field label={label} htmlFor={kind}>
-            <Input id={kind} name="image" type="file" accept="image/png" required/>
-          </Field>
-          <p className="text-sm">{asset?'Aset tersedia. Unggah PNG untuk mengganti.':'Belum ada aset. Unggah PNG maksimal 512 KB.'}</p>
-          <Button type="submit">Simpan {label}</Button>
-        </form>
+        {kind==='SIGNATURE'&&asset&&<img src={`/api/master-pengesahan?v=${encodeURIComponent(asset.updated_at)}`} alt="Pratinjau tanda tangan saya" className="mb-3 h-24 max-w-full rounded-lg border object-contain p-2"/>}
+        <PersonalAssetForm kind={kind} label={label} hasAsset={!!asset} save={save}/>
       </Card>;
     })}
   </div>;

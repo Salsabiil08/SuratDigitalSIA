@@ -45,3 +45,11 @@
 - Next.js build menjalankan langkah lint dan pemeriksaan tipe. Vitest menghasilkan 421 lulus, 2 dilewati. Suite PostgreSQL lokal lulus, termasuk konkurensi/retry. Uji migrasi forward lokal lulus dan mempertahankan 13 surat historis. Tidak ada migrasi baru.
 - Surat internal yang bernomor telah dibatalkan lewat antarmuka. Surat uji revisi berstatus Ditolak tanpa nomor. Audit tidak mengaktifkan akun, mengubah penugasan, mengganti aset privat, atau mengirim ke penerima eksternal.
 - Status GAGAL menandai temuan baseline, konfigurasi yang menghalangi skenario pengguna, atau perbaikan yang belum terverifikasi di browser produksi. BELUM TERUJI berarti operasi atau cakupan end-to-end belum lengkap.
+
+## Insiden P0 — Unggah TTD Direktur
+
+Log Vercel mencatat dua POST gagal pada 09.21.34 dan 09.22.42 WIB, digest `686733458`. Pemeriksaan isi PNG melempar error sebelum unggahan dan server action meneruskannya sebagai exception halaman. Pada 09.18–09.30 WIB, jumlah objek unggahan Direktur dan metadata yang berubah sama-sama nol.
+
+Form pribadi kini menampilkan popup untuk kegagalan dan keberhasilan, memvalidasi batas berkas sebelum request, dan memuat ulang URL pratinjau saat versi berubah. Penolakan metadata yang definitif memicu penghapusan objek baru. Saat hasil RPC belum pasti, objek dipertahankan agar aset yang mungkin sudah aktif tidak rusak. Kasus tersebut masih memerlukan rekonsiliasi bila objek akhirnya tidak dirujuk.
+
+UAT unggah/ganti lewat browser dengan akun Direktur dan SM, termasuk login ulang dan penggunaannya pada PDF eksternal/tagihan, masih terbuka. Perbaikan P0 belum dipromosikan ke produksi.
