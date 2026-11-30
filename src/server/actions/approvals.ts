@@ -65,6 +65,10 @@ export async function issueLetterNumberAction(id: string) {
       { p_letter_id: id, p_actor: user.id, ...(l.manual_number_reservation_id ? {} : {p_idempotency_key: `issue-${id}`}) },
     );
     if (error) throw new Error(error.message);
+    if(l.number_only_import){
+      ["/","/surat","/register-nomor",`/surat/${id}`].forEach(path=>revalidatePath(path));
+      return {success:true,officialNumber:data.official_number};
+    }
     const numbered = await readLetter(id);
     const doc = await downloadVersion(numbered);
     if (doc.version.version_kind === "DRAFT") {

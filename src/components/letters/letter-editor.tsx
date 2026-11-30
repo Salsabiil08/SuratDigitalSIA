@@ -90,6 +90,7 @@ export function LetterEditor({
 }) {
   const router = useRouter();
   const manualNumber=manualReservation || initialData?.manualNumber;
+  const numberOnlyImport=(initialData?.letter.source ?? source)==="UPLOAD" && !manualNumber;
   const options = initialOptions;
   const [input, setInput] = useState<DraftInput>(() =>
     initialData
@@ -291,7 +292,7 @@ export function LetterEditor({
                     : "Dokumen Impor (PDF/DOCX, maks. 3 MB)"
                 }
                 htmlFor="document-file"
-                hint={manualNumber ? "Unggah surat yang sudah Anda beri nomor. Isi dokumen dipertahankan." : "Isi dan format surat dipertahankan. DOCX memerlukan tempat nomor otomatis; untuk dokumen tanpa tempat tersebut, unggah PDF dan tentukan area nomor."}
+                hint={manualNumber ? "Unggah surat yang sudah Anda beri nomor. Isi dokumen dipertahankan." : "File disimpan sebagai arsip sumber. Setelah nomor terbit, salin dan masukkan nomor ke dokumen asli."}
               >
                 <Input
                   id="document-file"
@@ -691,7 +692,7 @@ export function LetterEditor({
               <OfficialChoice id={`signer-${index}`} people={signers.filter(p=>!isBill||(index===0?p.position==='SM':p.position==='DIR'))} value={input.signerIds[index] || ''} onChange={value=>updateSigner(index,value)} />
             </Field>
           ))}
-          {count > 0 && !isBill && (
+          {count > 0 && !isBill && !numberOnlyImport && (
             <Field label="Cara penandatanganan" htmlFor="signature-mode">
               <Select
                 id="signature-mode"
@@ -710,7 +711,7 @@ export function LetterEditor({
 
         </Card>
         </>}
-        {currentFormat==='PDF' && input.source==='UPLOAD' && (!manualNumber || input.signatureMode==='IN_APP' && count>0) && <Card className="p-5">
+        {!numberOnlyImport && currentFormat==='PDF' && input.source==='UPLOAD' && (!manualNumber || input.signatureMode==='IN_APP' && count>0) && <Card className="p-5">
           <PdfPlacement omitNumber={!!manualNumber} file={file} url={id?`/api/letters/${id}/document?original=1&revision=${initialData?.letter.revision||0}`:undefined}
             numberArea={input.numberArea} signatureAreas={input.areas}
             signatureLabels={input.signatureMode==='IN_APP'?Array.from({length:count},(_,i)=>isBill?(i===0?'TTD SM':'TTD Dirut'):'Tanda Tangan'):[]}

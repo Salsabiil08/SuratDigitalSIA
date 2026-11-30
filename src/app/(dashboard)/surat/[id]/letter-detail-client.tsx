@@ -95,7 +95,8 @@ export function LetterDetailClient({
   const v = data.versions.find((v) => v.id === l.current_version_id);
   const editable =
     data.isCreator && ["DRAFT", "REVISION_REQUESTED"].includes(l.status);
-  const combinedSigning=!!l.official_sender_id&&l.required_signature_count>0;
+  const numberOnlyImport=!!l.number_only_import;
+  const combinedSigning=!numberOnlyImport&&!!l.official_sender_id&&l.required_signature_count>0;
   const confirmOwnSignature=combinedSigning&&l.required_signature_count===1&&l.official_sender_id===data.userId&&data.isCreator&&l.status==="READY_TO_ISSUE";
   const creatorApprovalRequired = (l.type?.category==='BILLING'||data.userPosition!=='DIR') && [...(l.mandatory_approver_ids || l.signer_ids || []),...(l.additional_approver_ids || [])].includes(data.userId);
   const activeApproval = data.approvals.find(
@@ -121,7 +122,7 @@ export function LetterDetailClient({
       </Link>
       <PageHeader title={l.subject} actions={<RefreshStatusButton refresh={reload} disabled={busy}/>}/>
       {cancellationFeedback(data)&&<Card className="p-4 flex flex-wrap gap-3 items-center justify-between" role="status"><p className="font-semibold">{cancellationFeedback(data)}</p>{data.cancellations.length>0&&<a className="text-brand-red underline" href="#cancellation" onClick={()=>{const panel=document.getElementById("cancellation");if(panel instanceof HTMLDetailsElement)panel.open=true;}}>Lihat Pembatalan</a>}</Card>}
-      {next.target && !(data.delivery?.dispatch && (!data.delivery?.recipientRole || data.delivery?.recipientRole==='CC' || data.delivery?.recipients.find((r:any)=>r.profile_id===data.userId)?.received_at)) && <a href={`#${next.target}`} className="inline-flex rounded-full bg-brand-red text-white px-4 py-2 text-sm font-semibold">{next.title}</a>}
+      {(!numberOnlyImport || editable || activeApproval) && next.target && !(data.delivery?.dispatch && (!data.delivery?.recipientRole || data.delivery?.recipientRole==='CC' || data.delivery?.recipients.find((r:any)=>r.profile_id===data.userId)?.received_at)) && <a href={`#${next.target}`} className="inline-flex rounded-full bg-brand-red text-white px-4 py-2 text-sm font-semibold">{next.title}</a>}
       {syncError&&<p role="status" className="text-sm text-amber-800">{syncError}</p>}
       {error && (
         <ActionNotice>
@@ -147,6 +148,10 @@ export function LetterDetailClient({
             <dd className="font-mono font-bold">
               {l.official_number || data.manualNumber?.official_number || "Belum diterbitkan"}
             </dd>
+            {numberOnlyImport && l.official_number && l.status==='NUMBERED' && <Button type="button" size="sm" variant="secondary"
+              onClick={async()=>{try{await navigator.clipboard.writeText(l.official_number);setMsg("Nomor surat disalin.");}catch{setError("Nomor belum tersalin. Pilih dan salin nomor di atas.");}}}>
+              Salin Nomor Surat
+            </Button>}
           </div>
           <div>
             <dt className="text-neutral-500">Tanggal surat</dt>
@@ -173,10 +178,10 @@ export function LetterDetailClient({
           </div>
         </dl>
         <p className="text-sm">
-          Pengesahan:{" "}
+          {numberOnlyImport ? "Arsip sumber · Masukkan nomor resmi pada dokumen asli di luar SIADocs" : <>Pengesahan:{" "}
           {l.required_signature_count === 0
             ? "Tidak memerlukan TTD"
-            : `${l.required_signature_count} TTD — ${l.signature_mode === "IN_APP" ? "melalui SIADocs" : "tanda tangan basah di luar sistem"}`}
+            : `${l.required_signature_count} TTD — ${l.signature_mode === "IN_APP" ? "melalui SIADocs" : "tanda tangan basah di luar sistem"}`}</>}
           .
         </p>
         {l.status_reason && (
@@ -218,10 +223,11 @@ export function LetterDetailClient({
               onLayoutCopy={setHasLayoutCopy}
               onLoaded={() => {setPreviewed(true);void reload().catch(()=>setSyncError("Status pembacaan belum dapat diperbarui. Gunakan Perbarui status."));}}
             />
+            {numberOnlyImport ? <a className="text-brand-red underline" href={`/api/letters/${id}/document?download=1`}>Unduh arsip sumber</a> :
             <DocumentDownloads officialFinal={!!l.official_sender_id&&!!l.finalized_at} manualUpload={!!l.manual_number_reservation_id} id={id} current={v}
               unsigned={data.versions.find(version => version.version_kind === 'NUMBERED')}
               signatureCount={l.required_signature_count}
-              fullVersionAccess={!!data.delivery?.fullVersionAccess} />
+              fullVersionAccess={!!data.delivery?.fullVersionAccess} />}
 
           </>
         ) : (
@@ -237,7 +243,7 @@ export function LetterDetailClient({
             <Link href={`/surat/${id}/edit`}>
               <Button variant="secondary">Edit / Koreksi Draft</Button>
             </Link>
-            {creatorApprovalRequired && <label className="text-sm flex items-start gap-2"><input type="checkbox" checked={confirmSelf} onChange={e=>setConfirmSelf(e.target.checked)}/>Saya mengajukan dan menyetujui versi ini sesuai kewenangan saya. Persetujuan pejabat lain, nomor resmi, dan tanda tangan tetap melalui tahapnya.</label>}
+            {creatorApprovalRequired && <label className="text-sm flex items-start gap-2"><input type="checkbox" checked={confirmSelf} onChange={e=>setConfirmSelf(e.target.checked)}/>Saya mengajukan dan menyetujui versi ini sesuai kewenangan saya. {numberOnlyImport ? "Nomor terbit setelah semua persetujuan terpenuhi." : "Persetujuan pejabat lain, nomor resmi, dan tanda tangan tetap melalui tahapnya."}</label>}
             <Button
               disabled={!previewed} disabledReason={!previewed?"Tunggu pratinjau selesai dimuat, lalu periksa dokumen.":creatorApprovalRequired&&!confirmSelf?"Centang persetujuan sesuai kewenangan Anda sebelum mengajukan.":undefined}
               isLoading={busy} loadingLabel="Mengajukan…"
@@ -257,7 +263,7 @@ export function LetterDetailClient({
         )}
         {combinedSigning&&(confirmOwnSignature||activeApproval||(editable&&creatorApprovalRequired))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={applyStamp} onChange={event=>setApplyStamp(event.target.checked)}/>Sertakan stempel perusahaan</label>}
         {confirmOwnSignature&&<Button disabled={!previewed} isLoading={busy} onClick={()=>act(()=>confirmR05OwnSignatureAction(id,l.revision,applyStamp),"Surat ditandatangani dan PDF final siap.")}>Finalisasi &amp; Tanda Tangani</Button>}
-        {data.isCreator && !combinedSigning && l.status === "READY_TO_ISSUE" && !(l.official_sender_id&&l.required_signature_count===0) && (
+        {!numberOnlyImport && data.isCreator && !combinedSigning && l.status === "READY_TO_ISSUE" && !(l.official_sender_id&&l.required_signature_count===0) && (
           <Button id="number"
             isLoading={busy}
             onClick={() =>
@@ -328,7 +334,7 @@ export function LetterDetailClient({
           />
         </Card>
       )}
-      {data.isCreator && !combinedSigning && (l.status === "NUMBERED" || (l.status==="READY_TO_ISSUE"&&l.official_sender_id&&l.required_signature_count===0)) && !l.finalized_at && (
+      {!numberOnlyImport && data.isCreator && !combinedSigning && (l.status === "NUMBERED" || (l.status==="READY_TO_ISSUE"&&l.official_sender_id&&l.required_signature_count===0)) && !l.finalized_at && (
         <Card id="finalize" className="p-5 space-y-4 scroll-mt-24">
           <h2 className="font-bold">Finalisasi</h2>
           <p className="text-sm">

@@ -18,7 +18,7 @@ export async function GET(
     const {data:context,error:contextError}=await createAdminClient().rpc('get_internal_delivery_context',{p_actor:user.id,p_letter:letter.id});
     if(contextError||!context)throw new Error('Anda tidak berwenang melihat dokumen ini.');
     const variant = new URL(request.url).searchParams.get("variant");
-    const blank = new URL(request.url).searchParams.get("blank") === "1" || (variant === "unsigned" && !!letter.official_number && letter.required_signature_count > 0);
+    const blank = !letter.number_only_import && ( new URL(request.url).searchParams.get("blank") === "1" || (variant === "unsigned" && !!letter.official_number && letter.required_signature_count > 0));
     if(blank&&letter.official_sender_id&&letter.finalized_at)throw new Error('Unduhan surat final hanya tersedia sebagai PDF resmi.');
     if(blank&&!context.fullVersionAccess)throw new Error('Salinan sebelum pengesahan tidak tersedia melalui hak penerima/pengiriman.');
     let sourceLetter = {...letter,current_version_id:context.documentVersionId};
@@ -39,7 +39,7 @@ export async function GET(
     if(variant === 'unsigned' && doc.version.version_kind === 'SIGNED')throw new Error('Versi surat tanpa tanda tangan belum tersedia.');
     if(variant === 'signed' && doc.version.version_kind !== 'SIGNED')throw new Error('Surat bertanda tangan belum tersedia.');
     // Verify the original snapshot first; corrections below affect only the presentation copy.
-    let bytes = (letter.manual_number_reservation_id || letter.finalized_at && !blank) ? doc.bytes : await fillOfficialNumber(doc.bytes,doc.format,letter.official_number,blank,doc.version.version_kind==="DRAFT"?letter.number_area:undefined);
+    let bytes = (letter.number_only_import || letter.manual_number_reservation_id || letter.finalized_at && !blank) ? doc.bytes : await fillOfficialNumber(doc.bytes,doc.format,letter.official_number,blank,doc.version.version_kind==="DRAFT"?letter.number_area:undefined);
     if(context.recipientRole && context.dispatch && request.method==='GET'){
       const matches=doc.version.id===context.dispatch.version_id && doc.version.file_hash===context.dispatch.file_hash;
       if(!matches&&!context.fullVersionAccess)throw new Error('Snapshot pengiriman tidak sesuai.');
@@ -48,7 +48,7 @@ export async function GET(
         revalidatePath('/kotak-masuk');revalidatePath('/kotak-keluar');}
     }
     if (
-      doc.format === "PDF" &&
+      !letter.number_only_import && doc.format === "PDF" &&
       !letter.finalized_at &&
       new URL(request.url).searchParams.get("areas") === "1"
     ) {

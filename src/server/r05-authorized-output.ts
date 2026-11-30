@@ -10,6 +10,7 @@ export async function finishAuthorizedOutput(id:string) {
     (letter.creator_id!==user.id&&!letter.signer_ids.includes(user.id))) {
     throw new Error('Akun tidak berwenang melanjutkan pengesahan ini.');
   }
+  if(letter.number_only_import)throw new Error("Impor ini menyimpan dokumen sebagai arsip sumber.");
   if(letter.finalized_at)return;
   if(letter.status!=='NUMBERED')throw new Error('Surat belum memiliki nomor resmi.');
   const db=createAdminClient();

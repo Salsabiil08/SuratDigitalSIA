@@ -122,7 +122,8 @@ export async function reviewLetterAction(
         const {data:r,error}=await createAdminClient().from("manual_number_reservations").select("uploaded_version_id,uploaded_hash,confirmed_at,owner_id").eq("id",l.manual_number_reservation_id).eq("letter_id",id).single();
         if(error || !r || r.owner_id!==user.id || !r.confirmed_at || r.uploaded_version_id!==doc.version.id || r.uploaded_hash!==doc.version.file_hash)throw new Error("Konfirmasi ulang dokumen yang sudah diberi nomor.");
       }
-      await inspectDocument(
+      if(l.number_only_import) await inspectDocument(doc.bytes,doc.format);
+      else await inspectDocument(
         doc.bytes,
         doc.format,
         l.signature_mode==='EXTERNAL'||(l.source==='UPLOAD'&&!l.official_sender_id)?0:l.required_signature_count,
@@ -130,16 +131,18 @@ export async function reviewLetterAction(
         true,
         ...(l.manual_number_reservation_id ? [false] : []),
       );
-      if (doc.format === "PDF" && !l.manual_number_reservation_id && !l.number_area)
+      if (doc.format === "PDF" && !l.number_only_import && !l.manual_number_reservation_id && !l.number_area)
         throw new Error(
           "Tentukan area nomor resmi pada PDF sebelum mengajukan.",
         );
     }
-    const signing=!!l.official_sender_id&&l.required_signature_count>0;
+    const signing=!l.number_only_import&&!!l.official_sender_id&&l.required_signature_count>0;
     const creatorSigns=signing&&action==='SUBMIT'&&l.required_signature_count===2&&l.signer_ids.includes(user.id);
     const db=createAdminClient();
     if(creatorSigns&&!confirmCreatorApproval)throw new Error("Konfirmasikan pengajuan dan penggunaan TTD Anda.");
-    const {data,error}=signing&&(action==='APPROVE'||creatorSigns)
+    const {data,error}=l.number_only_import&&(action==='SUBMIT'||action==='APPROVE')
+      ? await db.rpc('advance_number_only_import',{p_actor:user.id,p_letter:id,p_action:action,p_revision:revision,p_confirm_self:confirmCreatorApproval,p_note:note||null})
+      : signing&&(action==='APPROVE'||creatorSigns)
       ? await db.rpc('confirm_r05_signing',{p_actor:user.id,p_letter:id,p_revision:revision,p_mode:creatorSigns?'SUBMIT':'APPROVE',p_stamp:applyStamp,p_note:note||null})
       : action==='SUBMIT'
       ? await db.rpc('submit_letter_for_approval',{p_actor:user.id,p_letter:id,p_revision:revision,p_confirm_self:confirmCreatorApproval})
@@ -199,6 +202,7 @@ export async function finalizeLetterAction(
     const user = await requireUser();
     let letter=await readLetter(id);
     if(letter.creator_id!==user.id) throw new Error("Hanya pembuat yang dapat memfinalisasi surat.");
+    if(letter.number_only_import) throw new Error("Masukkan nomor resmi pada dokumen asli di luar SIADocs.");
     if(letter.finalized_at) return {success:true};
     const db=createAdminClient();
     let error;

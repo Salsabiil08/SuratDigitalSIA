@@ -58,7 +58,7 @@ export async function downloadVersion(letter: any, materialize = true) {
   if (version.file_hash && hashBytes(bytes) !== version.file_hash)
     throw new Error("Hash dokumen berbeda dari catatan versi.");
   return {
-    bytes: materialize && !letter.manual_number_reservation_id
+    bytes: materialize && !letter.manual_number_reservation_id && !letter.number_only_import
       ? await fillOfficialNumber(
           bytes,
           version.file_format,
@@ -324,7 +324,8 @@ export async function saveDraft(
     },await getLetterhead(input.letterTypeCode));
     format = "DOCX";
   }
-  await inspectDocument(bytes, format, input.signerIds.length, [
+  const numberOnlyImport=input.source==="UPLOAD" && !input.manualNumberId;
+  await inspectDocument(bytes, format, numberOnlyImport?0:input.signerIds.length, numberOnlyImport?[]:[
     ...input.areas,
     ...(input.stampArea ? [input.stampArea] : []),
     ...(input.numberArea ? [input.numberArea] : []),
@@ -338,7 +339,7 @@ export async function saveDraft(
       data.billing.items.reduce((s: any, i: any) => s + Number(i.amount), 0),
     );
   const { data: id, error } = await createAdminClient().rpc(
-    input.manualNumberId ? "save_manual_numbered_draft" : "save_letter_draft",
+    input.manualNumberId ? "save_manual_numbered_draft" : numberOnlyImport ? "save_number_only_import" : "save_letter_draft",
     {
       ...(input.manualNumberId ? {p_reservation:input.manualNumberId,p_confirmed:input.manualNumberConfirmed===true} : {}),
       p_actor: user.id,
