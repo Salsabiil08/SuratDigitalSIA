@@ -1,4 +1,5 @@
 'use server';
+import { hasOrganizationSuffix } from '@/domain/person-identity';
 import { createClient } from '@/lib/supabase/server';
 import { clearLocalSession, getCurrentUser, requireUser } from '@/server/auth';
 import {registrationInput,type RegistrationState} from '@/domain/registration';
@@ -27,6 +28,7 @@ export async function registerAction(_prev: RegistrationState | null, form: Form
   const input=registrationInput(form),options=await registrationOptions();
   if(options.error)return {error:options.error};
   if(!options.units.some(u=>u.id===input.unitId)||!options.positions.some(p=>p.id===input.positionId))return {error:'Unit atau jabatan sudah tidak aktif. Muat ulang formulir.'};
+  if(hasOrganizationSuffix(input.fullName,options.positions,options.units))return {error:'Isi nama lengkap tanpa jabatan atau unit kerja.'};
   const db=await createClient();
   const {data,error}=await db.auth.signUp({email:input.email,password:input.password,options:{data:{full_name:input.fullName,siadocs_registration:true,requested_unit_id:input.unitId,requested_position_id:input.positionId}}});
   if(error){

@@ -54,7 +54,7 @@ export function RegisterClient({options}:{options:Awaited<ReturnType<typeof regi
           {state?.error && <ActionNotice eventKey={state} kind={"error"}>{state.error}</ActionNotice>}
 
           {!state?.success&&<form action={formAction} className="flex flex-col gap-3.5">
-            <Field label="Nama Lengkap" htmlFor="reg-name" required>
+            <Field label="Nama Lengkap" htmlFor="reg-name" required hint="Isi nama saja. Jabatan dan unit dipilih di kolom terpisah.">
               <Input
                 id="reg-name"
                 name="fullName"

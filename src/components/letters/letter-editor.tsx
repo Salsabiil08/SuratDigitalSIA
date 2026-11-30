@@ -1,4 +1,5 @@
 "use client";
+import { personOptionLabel } from "@/domain/person-identity";
 import { internalSenderOptions, organizationMember } from "@/domain/official-sender";
 import {ActionNotice} from "@/components/ui/action-notice";
 import { useCallback, useState, useEffect } from "react";
@@ -399,7 +400,7 @@ export function LetterEditor({
                 <option value="">Pilih penerima</option>
                 {options.people.filter(p=>!r05||p.id!==options.user.id).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} — {p.title} / {p.unitName}
+                    {personOptionLabel(p)}
                   </option>
                 ))}
               </Select>
@@ -648,7 +649,7 @@ export function LetterEditor({
           </Field>)}
           {count===0 && additionalApprovers.length>0 && <>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={input.approvalRequired||false} disabled={!!initialData?.letter.approval_required_from_review} onChange={e=>setInput(old=>({...old,approvalRequired:e.target.checked,additionalApproverIds:e.target.checked?(additionalApprovers.length===1?[additionalApprovers[0]!.id]:[]):[]}))}/>Perlu persetujuan?</label>
-            {input.approvalRequired&&<Field label="Pemberi persetujuan" required htmlFor="content-approver"><Select id="content-approver" required value={input.additionalApproverIds?.[0]||''} onChange={e=>change('additionalApproverIds',e.target.value?[e.target.value]:[])}><option value="">Pilih pemberi persetujuan</option>{additionalApprovers.map(p=><option key={p.id} value={p.id}>{p.name} — {p.title}</option>)}</Select></Field>}
+            {input.approvalRequired&&<Field label="Pemberi persetujuan" required htmlFor="content-approver"><Select id="content-approver" required value={input.additionalApproverIds?.[0]||''} onChange={e=>change('additionalApproverIds',e.target.value?[e.target.value]:[])}><option value="">Pilih pemberi persetujuan</option>{additionalApprovers.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}</Select></Field>}
           </>}
         </Card>}
         <Card className="p-5 space-y-4">
@@ -744,8 +745,8 @@ export function LetterEditor({
     </div>
   );
 }
-function OfficialChoice({people,value,onChange,id}:{people:{id:string;name:string;title:string}[];value:string;onChange:(value:string)=>void;id?:string}){
- if(people.length===1 && (!value||value===people[0]!.id))return <p className="py-2 text-sm font-semibold">{people[0]!.name}</p>;
+function OfficialChoice({people,value,onChange,id}:{people:{id:string;name:string;title:string;unitName?:string;position?:string}[];value:string;onChange:(value:string)=>void;id?:string}){
+ if(people.length===1 && (!value||value===people[0]!.id))return <p className="break-words py-2 text-sm font-semibold">{people[0]!.name}</p>;
  if(!people.length)return <p className="text-sm text-amber-800">Belum ada pejabat berwenang. Hubungi pengelola.</p>;
- return <Select id={id} value={value} onChange={e=>onChange(e.target.value)} required><option value="">Pilih pejabat</option>{people.map(p=><option key={p.id} value={p.id}>{p.name} — {p.title}</option>)}</Select>;
+ return <Select id={id} value={value} onChange={e=>onChange(e.target.value)} required><option value="">Pilih pejabat</option>{people.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}</Select>;
 }

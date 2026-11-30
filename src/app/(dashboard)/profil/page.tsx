@@ -23,7 +23,7 @@ export default async function ProfilePage() {
           <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#121A22] to-[#B30B0B] text-white text-2xl font-bold flex items-center justify-center shadow-md mb-4">
             {profileData.fullName.split(' ').map((n) => n[0]).slice(0, 2).join('')}
           </div>
-          <h2 className="text-lg font-bold text-neutral-900 m-0">{profileData.fullName}</h2>
+          <h2 className="max-w-full break-words text-lg font-bold text-neutral-900 m-0">{profileData.fullName}</h2>
           <p className="text-xs text-neutral-500 mt-0.5">{profileData.email}</p>
           <div className="mt-3 flex flex-wrap gap-2 justify-center">
             {profileData.isSuperAdmin ? (

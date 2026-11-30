@@ -1,3 +1,4 @@
+import { positionWithUnit } from '@/domain/person-identity';
 import { getLetterhead } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
 import {storeAttachment,removeAttachments} from "@/server/attachments";
@@ -308,9 +309,10 @@ export async function saveDraft(
           },
         ),
       subject: input.subject,
-      recipientName: rec ? `${rec.name} — ${rec.title}` : input.recipientName,
+      recipientName: rec?.name ?? input.recipientName,
+      recipientPosition: rec ? positionWithUnit(rec.title, rec.unitName, rec.position) : undefined,
       recipientOrg: rec
-        ? rec.unitName
+        ? undefined
         : [input.recipientOrg, input.recipientAddress]
             .filter(Boolean)
             .join("\n"),

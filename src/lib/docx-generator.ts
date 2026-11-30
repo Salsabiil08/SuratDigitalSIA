@@ -29,6 +29,7 @@ export interface LetterDocxData {
   letterDate?: string;
   subject?: string;
   recipientName?: string;
+  recipientPosition?: string;
   recipientOrg?: string;
   contentHtml?: string;
   contentText?: string;
@@ -100,7 +101,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
     : data.r05 ? data.letterDate || '' : legacyDate;
   const subject = data.subject || '[Tuliskan Perihal Surat Resmi di Sini]';
   const recipientName = data.recipientName || '[Nama Penerima / Jabatan]';
-  const recipientOrg = data.recipientOrg || '[Instansi / Unit Kerja Perusahaan]';
+  const recipientOrg = data.recipientPosition || data.recipientOrg || '[Instansi / Unit Kerja Perusahaan]';
   const signerName = data.signerName || '[Nama Penandatangan Sah]';
   const signerTitle = data.signerTitle || (data.fromUnit ? `Senior Manager / Pejabat ${data.fromUnit}` : 'Senior Manager / Direktur Utama');
 
@@ -214,18 +215,18 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
 
       <!-- Kepada Yth. -->
       <w:p>
-        <w:pPr><w:spacing w:before="120" w:after="40"/></w:pPr>
+        <w:pPr><w:keepNext/><w:spacing w:before="120" w:after="40"/></w:pPr>
         <w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:sz w:val="22"/></w:rPr><w:t>Kepada Yth.</w:t></w:r>
       </w:p>
       <w:p>
-        <w:pPr><w:spacing w:after="20"/></w:pPr>
+        <w:pPr><w:keepNext/><w:spacing w:after="20"/></w:pPr>
         <w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:b/><w:sz w:val="22"/></w:rPr><w:t>${escapeXml(recipientName)}</w:t></w:r>
       </w:p>
       ${
         recipientOrg
           ? `
       <w:p>
-        <w:pPr><w:spacing w:after="20"/></w:pPr>
+        <w:pPr><w:keepNext/><w:spacing w:after="20"/></w:pPr>
         <w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:sz w:val="22"/></w:rPr><w:t>${escapeXml(recipientOrg)}</w:t></w:r>
       </w:p>`
           : ''
@@ -257,7 +258,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
       <!-- Ruang Tanda Tangan Sesuai Jumlah Penandatangan (0, 1, atau 2) -->
       ${
         data.signatureCount === 0
-          ? (data.r05?.kind === 'INTERNAL' ? `<w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="260"/></w:pPr><w:r><w:t>${escapeXml(data.r05.senderName)}</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t>${escapeXml(data.r05.senderTitle)}</w:t></w:r></w:p>` : '')
+          ? (data.r05?.kind === 'INTERNAL' ? `<w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="260"/></w:pPr><w:r><w:t>${escapeXml(data.r05.senderName)}</w:t></w:r></w:p>` : '')
           : data.signatureCount === 2
           ? `
       <!-- 2 Tanda Tangan: Surat Penagihan / 2 Pejabat Berdampingan -->
