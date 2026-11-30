@@ -11,6 +11,10 @@ describe('identitas surat R.05', () => {
       .toBe('Ahmad Fauzi — GM Accounting');
   });
 
+  it('tetap menampilkan identitas ketika jabatan belum tercatat', () => {
+    expect(personOptionLabel({name:'Penerima Uji',unitName:'Accounting'})).toBe('Penerima Uji — Accounting');
+  });
+
   it('menolak label organisasi pada kolom nama, tetapi mempertahankan nama pribadi', () => {
     const positions = [{name:'General Manager',code:'GM'}];
     const units = [{name:'Accounting'}];

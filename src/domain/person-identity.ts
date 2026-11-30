@@ -1,5 +1,6 @@
-export function positionWithUnit(title: string, unit?: string, position?: string): string {
-  const role = position === 'GM' && title.trim() === 'General Manager' ? 'GM' : title.trim();
+export function positionWithUnit(title: string | undefined, unit?: string, position?: string): string {
+  const assignedTitle = title?.trim() || '';
+  const role = position === 'GM' && assignedTitle === 'General Manager' ? 'GM' : assignedTitle;
   const team = unit?.trim();
   if (!team) return role;
   if (!role) return team;
@@ -10,7 +11,7 @@ export function positionWithUnit(title: string, unit?: string, position?: string
     : role + ' ' + team;
 }
 
-export function personOptionLabel(person: {name: string; title: string; unitName?: string; position?: string}): string {
+export function personOptionLabel(person: {name: string; title?: string; unitName?: string; position?: string}): string {
   return [person.name, positionWithUnit(person.title, person.unitName, person.position)].filter(Boolean).join(' — ');
 }
 
