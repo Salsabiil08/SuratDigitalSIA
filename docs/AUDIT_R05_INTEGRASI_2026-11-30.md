@@ -76,3 +76,9 @@ Pengajuan akun yang tersimpan kini menambah satu notifikasi per Super Admin akti
 | Disposisi | Pelaksana atau pemberi tugas sesuai aksi dan tahap disposisi. |
 
 Uji PostgreSQL mencakup penerima admin, pembatasan akses staff, penandaan dibaca, dan deduplikasi pendaftaran. Pengujian browser lintas akun sampai aktivasi masih terbuka. Uji otomatis PostgreSQL existing mencakup retry pengiriman, balasan dan disposisi.
+
+## Pemulihan kata sandi
+
+Tautan Masuk sebelumnya menuju `#`. Alur baru memanggil Supabase Auth `resetPasswordForEmail`, menukar kode PKCE dari email, lalu memanggil `updateUser` dalam sesi recovery yang terikat pada callback dan berumur pendek. Respons pengajuan tidak membedakan alamat yang terdaftar. Aturan peran dan aktivasi tidak disentuh.
+
+Konfigurasi produksi yang harus diverifikasi sebelum promosi: Site URL `https://suratdigital-sig.vercel.app`, redirect exact `https://suratdigital-sig.vercel.app/lupa-kata-sandi/callback`, template pemulihan berbasis ConfirmationURL, serta SMTP yang menjangkau inbox uji. PKCE memerlukan browser yang sama. UAT penerimaan email, pembaruan kata sandi dan login ulang masih terbuka. Status audit: BELUM TERUJI end-to-end.

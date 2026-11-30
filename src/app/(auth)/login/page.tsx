@@ -126,7 +126,7 @@ export default function LoginPage() {
                 />
                 <span className="text-[11px]">Ingat saya</span>
               </label>
-              <Link href="#" className="text-[11px] text-brand-red hover:underline font-medium">
+              <Link href="/lupa-kata-sandi" className="text-[11px] text-brand-red hover:underline font-medium">
                 Lupa kata sandi?
               </Link>
             </div>
