@@ -147,36 +147,40 @@ export async function getMasterSeri() {
 /**
  * Mengambil Log History khusus Super Admin.
  */
-export async function getAuditLogs(limit = 50): Promise<AuditLogData[]> {
+export async function getAuditLogs(filters: {search?: string; actions?: string[]; days?: number} = {}): Promise<AuditLogData[]> {
   await requireSuperAdmin();
   try {
     const supabase = createAdminClient();
 
-    const { data: logs, error } = await supabase
+    const query = supabase
       .from('audit_logs')
       .select(`
-        id,
-        occurred_at,
-        action,
-        official_number,
-        reason,
-        status_before,
-        status_after,
+        id, occurred_at, action, official_number, reason, status_before, status_after,
         actor:profiles!actor_id (full_name),
         letter:letters (subject)
-      `)
-      .order('occurred_at', { ascending: false })
-      .limit(limit);
+      `);
+    if (filters.actions?.length) query.in('action',filters.actions);
+    if (filters.days) query.gte('occurred_at',new Date(Date.now()-filters.days*86400000).toISOString());
 
-    if (error || !logs) {
-      throw new Error("Riwayat aktivitas belum dapat dimuat.");
+    const search=filters.search?.toLocaleLowerCase('id-ID');
+    const logs=[];
+    for(let offset=0;logs.length<50;offset+=100){
+      const {data,error}=await query.order('occurred_at',{ascending:false})
+        .order('id',{ascending:false}).range(offset,offset+99);
+      if(error||!data) throw new Error("Riwayat aktivitas belum dapat dimuat.");
+      for(const row of data){
+        const actor=(row.actor as unknown as {full_name:string}|null)?.full_name || 'Sistem';
+        const subject=(row.letter as unknown as {subject:string}|null)?.subject;
+        if(!search || [actor,subject,row.official_number,row.action,displayLabel(row.action),row.reason]
+          .some(value=>value?.toLocaleLowerCase('id-ID').includes(search))) logs.push(row);
+      }
+      if(!search || data.length<100) break;
     }
-
-    return logs.map((l) => ({
+    return logs.slice(0,50).map((l) => ({
       id: l.id,
       occurredAt: l.occurred_at,
       actorName: (l.actor as unknown as { full_name: string })?.full_name || 'Sistem',
-      action: displayLabel(l.action),
+      action: l.action,
       officialNumber: l.official_number || undefined,
       letterSubject: (l.letter as unknown as { subject: string })?.subject || undefined,
       reason: l.reason || undefined,

@@ -1,8 +1,10 @@
 import {AccessDenied} from '@/components/ui/access-denied';
-import { getAuditLogs, AuditLogData } from '@/server/admin';
+import { displayLabel } from '@/domain/display-labels';
+import { getAuditLogs } from '@/server/admin';
 import { getCurrentUser } from '@/server/auth';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui/page-header';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Chip, ChipVariant } from '@/components/ui/chip';
@@ -24,18 +26,29 @@ function getActionChip(action: string): { variant: ChipVariant; label: string } 
     case 'CREATE_DRAFT':
       return { variant: 'gray', label: 'Buat Draft' };
     default:
-      return { variant: 'gray', label: action };
+      return { variant: 'gray', label: displayLabel(action) };
   }
 }
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminLogPage() {
+const actions = [
+  {value:'nomor', label:'Nomor Diterbitkan', codes:['NUMBER_ISSUED','NUMBER_ALLOCATED']},
+  {value:'persetujuan', label:'Persetujuan', codes:['APPROVE','APPROVED']},
+  {value:'revisi', label:'Revisi Diminta', codes:['REQUEST_REVISION']},
+  {value:'pembatalan', label:'Pembatalan', codes:['LETTER_CANCELLED']},
+];
+
+export default async function AdminLogPage({searchParams}:{searchParams:Promise<{q?:string; aksi?:string; hari?:string}>}) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   if (!user.isSuperAdmin) return <AccessDenied/>;
 
-  const logs = await getAuditLogs(50);
+  const params=await searchParams;
+  const search=typeof params.q==='string'?params.q.trim().slice(0,150):'';
+  const action=actions.find(item=>item.value===params.aksi);
+  const days=params.hari==='7'?7:params.hari==='30'?30:undefined;
+  const logs = await getAuditLogs({search,actions:action?.codes,days});
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
@@ -45,35 +58,33 @@ export default async function AdminLogPage() {
       />
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap gap-2.5 items-center">
+      <form action="/admin/log" className="flex flex-wrap gap-2.5 items-center">
         <input
-          type="search"
+          type="search" name="q" aria-label="Cari riwayat aktivitas" defaultValue={search}
           placeholder="Cari aktivitas, pengguna, atau nomor surat..."
           className="flex-1 w-full min-w-0 sm:min-w-[240px] min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red"
         />
-        <select className="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red/20">
-          <option>Semua aksi</option>
-          <option>Nomor Diterbitkan</option>
-          <option>Persetujuan</option>
-          <option>Revisi Diminta</option>
-          <option>Pembatalan</option>
+        <select name="aksi" aria-label="Aksi" defaultValue={action?.value||''} className="min-h-[38px] rounded-lg border border-[#C9C9C3] bg-white px-3 text-sm">
+          <option value="">Semua aksi</option>
+          {actions.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
-        <select className="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red/20">
-          <option>7 hari terakhir</option>
-          <option>30 hari terakhir</option>
-          <option>Semua riwayat</option>
+        <select name="hari" aria-label="Periode" defaultValue={days||''} className="min-h-[38px] rounded-lg border border-[#C9C9C3] bg-white px-3 text-sm">
+          <option value="">Semua riwayat</option>
+          <option value="7">7 hari terakhir</option>
+          <option value="30">30 hari terakhir</option>
         </select>
-      </div>
+        <Button type="submit" size="sm">Cari</Button>
+      </form>
 
       {/* Tabel Log History / Empty State (Scroll Internal Bila Data Panjang) */}
       {logs.length === 0 ? (
         <Card className="p-8 text-center text-neutral-500 space-y-2 border border-[#EEEEEA]">
           <div className="text-2xl text-neutral-400">📜</div>
           <div className="text-sm font-semibold text-neutral-800">
-            Belum ada riwayat aktivitas sistem
+            Tidak ada aktivitas yang sesuai
           </div>
           <p className="text-xs text-neutral-500 max-w-md mx-auto">
-            Pembuatan draf, persetujuan, penerbitan nomor, tindak lanjut disposisi, dan pembatalan surat akan tercatat di sini. Riwayat yang sudah tersimpan tidak dapat diubah atau dihapus.
+            Coba kata kunci, aksi, atau periode lain.
           </p>
         </Card>
       ) : (
@@ -93,6 +104,7 @@ export default async function AdminLogPage() {
               {logs.map((log) => {
                 const chip = getActionChip(log.action);
                 const dateStr = new Date(log.occurredAt).toLocaleString('id-ID', {
+                  timeZone: 'Asia/Jakarta',
                   dateStyle: 'medium',
                   timeStyle: 'short',
                 });
@@ -119,7 +131,7 @@ export default async function AdminLogPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-xs text-neutral-600 max-w-sm">
-                      {log.reason || log.action}
+                      {log.reason || displayLabel(log.action)}
                     </TableCell>
                   </TableRow>
                 );
