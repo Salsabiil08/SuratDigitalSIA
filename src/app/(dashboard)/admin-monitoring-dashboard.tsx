@@ -103,7 +103,7 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
         <h2 className="text-sm font-semibold">{processHistory?`Riwayat Proses · ${processLabels[filters.proses]||'Semua status'}`:'Riwayat Penerbitan Terbaru'}</h2>
         <Link href={'/register-nomor'+(filters.jenis?'?jenis='+filters.jenis:'')} className="text-xs font-semibold text-brand-red underline">Buka Register Nomor</Link>
       </div>
-      <Table className="w-full table-fixed text-left text-xs">
+      <Table className="w-full min-w-[620px] table-fixed text-left text-xs">
         <TableHeader><TableRow>{['Nomor surat',processHistory?'Dibuat':'Diterbitkan','Jenis surat','Unit','Status'].map(label=><TableHead scope="col" key={label} className="px-2 py-2 normal-case [overflow-wrap:anywhere]">{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{data.rows.map(row=><TableRow key={row.id}>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.number?<Link className="text-brand-red underline" href={'/register-nomor?'+new URLSearchParams({q:row.number})}>{row.number}</Link>:'—'}</TableCell>
