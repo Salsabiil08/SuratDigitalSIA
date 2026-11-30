@@ -24,10 +24,11 @@ export function ActionNoticeProvider({children}:{children:ReactNode}){
   const context=useMemo(()=>({show,remove}),[show,remove]);
   return <Context.Provider value={context}>{children}{mounted&&createPortal(<div aria-label="Pemberitahuan aktivitas" style={{position:'fixed',top:'max(12px, env(safe-area-inset-top))',left:'50%',transform:'translateX(-50%)',width:'calc(100% - 24px)',maxWidth:'560px',zIndex:300,pointerEvents:'none',display:'grid',gap:'8px',maxHeight:'calc(100dvh - 24px)',overflowY:'auto'}}>{notices.map(n=><Popup key={n.id} notice={n} remove={remove}/>)}</div>,document.body)}</Context.Provider>;
 }
-export function ActionNotice({kind='error',children,eventKey}:{kind?:Kind;children:ReactNode;eventKey?:unknown}){
+export function ActionNotice({kind='error',children,eventKey,popupOnly=false}:{kind?:Kind;children:ReactNode;eventKey?:unknown;popupOnly?:boolean}){
   const context=useContext(Context),id=useId();
   children=typeof children==='string'?readableMessage(children):children;
   useEffect(()=>{if(!context)return;context.show({id,kind,children});return()=>context.remove(id);},[context,id,kind,children,eventKey]);
   // A safe inline fallback also keeps standalone server-rendered error pages readable.
+  if(popupOnly&&context)return null;
   return kind==='error'?<p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role={context?'note':'alert'}>{children}</p>:context?null:<p role="status">{children}</p>;
 }

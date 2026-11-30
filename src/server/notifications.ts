@@ -9,7 +9,7 @@ export const readNotifications = cache(async () => {
     db
       .from("notifications")
       .select(
-        "id,recipient_id,letter_id,disposition_id,event_type,title,is_read,read_at,created_at",
+        "id,recipient_id,letter_id,disposition_id,registration_id,event_type,title,is_read,read_at,created_at",
       )
       .eq("recipient_id", user.id)
       .order("created_at", { ascending: false })

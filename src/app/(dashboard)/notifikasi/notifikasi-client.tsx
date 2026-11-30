@@ -1,4 +1,5 @@
 "use client";
+import {startLiveUpdates} from "@/domain/live-updates";
 import {ActionNotice} from "@/components/ui/action-notice";
 
 import {notificationHref} from "@/domain/notification-links";
@@ -41,6 +42,7 @@ export function NotifikasiClient({
       prev.map((item) => (item.id === id ? { ...item, is_read: true } : item)),
     );
     setUnreadCount((prev) => Math.max(0, prev - 1));
+    window.dispatchEvent(new Event("siadocs:notifications-refresh"));
   };
 
   const handleMarkAllRead = async () => {
@@ -53,7 +55,17 @@ export function NotifikasiClient({
       prev.map((item) => ({ ...item, is_read: true })),
     );
     setUnreadCount(0);
+    window.dispatchEvent(new Event("siadocs:notifications-refresh"));
   };
+
+  React.useEffect(() => {
+    let active=true;
+    const stop=startLiveUpdates({poll:true,blocked:()=>false,onError:()=>{},refresh:async()=>{
+      const result=await getNotificationsAction();
+      if(active&&result.success){setNotifications(result.data);setUnreadCount(result.unreadCount);}
+    }},{window,document,navigator});
+    return ()=>{active=false;stop();};
+  },[]);
 
   const filteredItems = React.useMemo(() => {
     if (filter === "UNREAD") {
@@ -174,6 +186,11 @@ export function NotifikasiClient({
                 </div>
 
                 <div className="min-w-0 max-w-full flex flex-wrap items-center gap-2 sm:shrink-0">
+                  {item.registration_id && (
+                    <Link prefetch={false} href={notificationHref(item)} onClick={()=>{if(!item.is_read)void handleMarkAsRead(item.id);}}>
+                      <Button variant="outline" size="sm">Periksa Pendaftaran</Button>
+                    </Link>
+                  )}
                   {item.letter_id && (
                     <Link prefetch={false} href={notificationHref(item)}>
                       <Button variant="outline" size="sm">

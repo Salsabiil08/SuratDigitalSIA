@@ -3,6 +3,8 @@
  * Membaca notifikasi bukan membaca surat, menerima surat, atau mengubah statusnya.
  */
 const EVENTS: Record<string, { label: string; title: string; variant: 'gray' | 'amber' | 'blue' | 'green' | 'red' }> = {
+  ACCOUNT_REGISTRATION_REQUESTED: {label:'Pendaftaran',title:'Pendaftaran akun menunggu pemeriksaan.',variant:'amber'},
+  SIGNED_PDF_READY: {label:'Pengesahan',title:'PDF final bertanda tangan siap diunduh.',variant:'green'},
   LETTER_COMMENT_ADDED: {label:'Komentar',title:'Ada tanggapan baru pada surat Anda.',variant:'blue'},
   INTERNAL_SENT: {label:'Pengiriman',title:'Surat internal tersedia untuk Anda.',variant:'blue'},
   INTERNAL_RECEIVED: {label:'Penerimaan',title:'Penerima utama mengonfirmasi penerimaan surat.',variant:'green'},
@@ -40,7 +42,7 @@ export function notificationPresentation(eventType: string | null, storedTitle?:
   };
   return {
     ...event,
-    title: eventType === 'DISPOSITION' && storedTitle && DISPOSITION_TITLES.has(storedTitle)
+    title: eventType === 'ACCOUNT_REGISTRATION_REQUESTED' && storedTitle ? storedTitle : eventType === 'DISPOSITION' && storedTitle && DISPOSITION_TITLES.has(storedTitle)
       ? storedTitle : event.title,
   };
 }

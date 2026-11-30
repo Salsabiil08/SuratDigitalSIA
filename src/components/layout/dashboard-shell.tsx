@@ -147,14 +147,13 @@ export function DashboardShell({
                 onClick={() => setIsNotifOpen((prev) => !prev)}
                 className="p-1.5 sm:p-2 rounded-full hover:bg-white/15 text-white/95 hover:text-white transition-colors relative"
                 title="Pusat Notifikasi"
-                aria-label="Buka notifikasi"
+                aria-label={unread ? `Buka notifikasi, ${unread} belum dibaca` : "Buka notifikasi"}
               >
                 <Bell className="w-5 h-5" />
                 {unread > 0 && (
-                  <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-yellow-300 rounded-full ring-2 ring-[#B30B0B] animate-ping" />
-                )}
-                {unread > 0 && (
-                  <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-yellow-300 rounded-full ring-2 ring-[#B30B0B]" />
+                  <span aria-hidden="true" className="absolute -top-1 -right-1 min-w-4 rounded-full bg-yellow-300 px-1 text-[10px] font-bold leading-4 text-neutral-900">
+                    {unread > 99 ? '99+' : unread}
+                  </span>
                 )}
               </button>
 
@@ -181,7 +180,12 @@ export function DashboardShell({
                           key={item.id}
                           href={notificationHref(item)}
                           prefetch={false}
-                          onClick={() => setIsNotifOpen(false)}
+                          onClick={() => {
+                            setIsNotifOpen(false);
+                            if(!item.is_read)void import("@/server/actions/notifications").then(async ({markNotificationAsReadAction})=>{
+                              if((await markNotificationAsReadAction(item.id)).success)window.dispatchEvent(new Event("siadocs:notifications-refresh"));
+                            });
+                          }}
                           className="p-2.5 hover:bg-neutral-50 rounded-lg flex items-start gap-2.5 transition-colors block text-left"
                         >
                           <span className="text-base shrink-0 mt-0.5">
@@ -199,6 +203,7 @@ export function DashboardShell({
                               {new Date(item.created_at).toLocaleDateString(
                                 "id-ID",
                                 {
+                                  timeZone: "Asia/Jakarta",
                                   day: "numeric",
                                   month: "short",
                                   hour: "2-digit",

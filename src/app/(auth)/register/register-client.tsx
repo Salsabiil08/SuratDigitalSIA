@@ -29,6 +29,9 @@ function SubmitButton() {
 export function RegisterClient({options}:{options:Awaited<ReturnType<typeof registrationOptions>>}) {
   const [state, formAction] = useFormState(registerAction, null);
 
+  const [fields,setFields] = React.useState({fullName:'',email:'',unitId:'',positionId:''});
+  const error = state?.error || options.error;
+
   return (
     <main data-auth-scroll className="h-screen h-[100dvh] w-full overflow-y-auto overflow-x-hidden login-animated-bg font-sans">
       <div className="min-h-full flex flex-col items-center justify-center px-4 py-6 sm:py-8">
@@ -49,15 +52,16 @@ export function RegisterClient({options}:{options:Awaited<ReturnType<typeof regi
             </p>
           </div>
 
-          {options.error&&<ActionNotice>{options.error}</ActionNotice>}
+          {error&&<ActionNotice eventKey={state} kind="error" popupOnly>{error}</ActionNotice>}
           {state?.success&&<div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm space-y-3"><p>{state.message}</p><Link href="/login" className="text-brand-red underline font-semibold">Kembali ke Masuk</Link></div>}
-          {state?.error && <ActionNotice eventKey={state} kind={"error"}>{state.error}</ActionNotice>}
 
           {!state?.success&&<form action={formAction} className="flex flex-col gap-3.5">
             <Field label="Nama Lengkap" htmlFor="reg-name" required hint="Isi nama saja. Jabatan dan unit dipilih di kolom terpisah.">
               <Input
                 id="reg-name"
                 name="fullName"
+                value={fields.fullName}
+                onChange={event=>setFields(previous=>({...previous,fullName:event.target.value}))}
                 placeholder="Contoh: Rian Firmansyah"
                 required
               />
@@ -67,6 +71,8 @@ export function RegisterClient({options}:{options:Awaited<ReturnType<typeof regi
               <Input
                 id="reg-email"
                 name="email"
+                value={fields.email}
+                onChange={event=>setFields(previous=>({...previous,email:event.target.value}))}
                 type="email"
                 placeholder="nama@sia.co.id"
                 required
@@ -90,14 +96,14 @@ export function RegisterClient({options}:{options:Awaited<ReturnType<typeof regi
             <p className="text-xs text-neutral-600">Unit dan jabatan akan diperiksa oleh Super Admin.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Unit Kerja" htmlFor="reg-unit" required>
-                <Select id="reg-unit" name="unitId" required defaultValue="">
+                <Select id="reg-unit" name="unitId" required value={fields.unitId} onChange={event=>setFields(previous=>({...previous,unitId:event.target.value}))}>
                   <option value="" disabled>Pilih unit kerja</option>
                   {options.units.map(u=><option key={u.id} value={u.id}>{u.name} ({u.code})</option>)}
                 </Select>
               </Field>
 
               <Field label="Jabatan" htmlFor="reg-pos" required>
-                <Select id="reg-pos" name="positionId" required defaultValue="">
+                <Select id="reg-pos" name="positionId" required value={fields.positionId} onChange={event=>setFields(previous=>({...previous,positionId:event.target.value}))}>
                   <option value="" disabled>Pilih jabatan yang diajukan</option>
                   {options.positions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
                 </Select>

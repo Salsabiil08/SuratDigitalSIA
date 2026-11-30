@@ -10,6 +10,7 @@ export interface NotificationItem {
   recipient_id: string;
   letter_id?: string | null;
   disposition_id?: string | null;
+  registration_id?: string | null;
   event_type: string;
   title: string;
   is_read: boolean;
