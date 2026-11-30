@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { notificationPresentation } from "@/domain/notification-events";
 import { Chip } from "@/components/ui/chip";
 import {
-  getNotificationsAction,
   markNotificationAsReadAction,
   markAllNotificationsAsReadAction,
   NotificationItem,
@@ -25,11 +24,10 @@ export function NotifikasiClient({
   initialUnread: number;
   initialError?: string;
 }) {
-  const [notifications, setNotifications] =
-    React.useState<NotificationItem[]>(initialData);
-  const [error, setError] = React.useState(initialError || "");
+  const notifications = initialData;
+  const [error, setError] = React.useState("");
   const [filter, setFilter] = React.useState<"ALL" | "UNREAD">("ALL");
-  const [unreadCount, setUnreadCount] = React.useState(initialUnread);
+  const unreadCount = initialUnread;
 
   const handleMarkAsRead = async (id: string) => {
     const result = await markNotificationAsReadAction(id);
@@ -37,10 +35,7 @@ export function NotifikasiClient({
       setError(result.error || "Gagal menandai pemberitahuan.");
       return;
     }
-    setNotifications((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, is_read: true } : item)),
-    );
-    setUnreadCount((prev) => Math.max(0, prev - 1));
+    setError("");
   };
 
   const handleMarkAllRead = async () => {
@@ -49,10 +44,7 @@ export function NotifikasiClient({
       setError(result.error || "Gagal menandai pemberitahuan.");
       return;
     }
-    setNotifications((prev) =>
-      prev.map((item) => ({ ...item, is_read: true })),
-    );
-    setUnreadCount(0);
+    setError("");
   };
 
   const filteredItems = React.useMemo(() => {
@@ -69,9 +61,9 @@ export function NotifikasiClient({
 
   return (
     <div className="flex flex-col gap-3 sm:gap-3.5 max-w-5xl w-full">
-      {error && (
+      {(error || initialError) && (
         <ActionNotice>
-          {error}
+          {error || initialError}
         </ActionNotice>
       )}
       <PageHeader

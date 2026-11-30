@@ -20,7 +20,7 @@ import {
   LetterStatus,
   SignatureStatus,
 } from "@/domain/status";
-import { getLettersAction, LetterItemData } from "@/server/actions/letters";
+import type { LetterItemData } from "@/server/actions/letters";
 
 export function SuratSayaClient({
   initialData,
@@ -32,7 +32,7 @@ export function SuratSayaClient({
   const [activeTab, setActiveTab] = React.useState(["DRAFT","NUMBERED","WAITING_SIGNATURE"].includes(initialStatus||"")?initialStatus!:"ALL");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedType, setSelectedType] = React.useState("ALL");
-  const [letters, setLetters] = React.useState<LetterItemData[]>(initialData);
+  const letters = initialData;
 
   const filteredLetters = React.useMemo(() => {
     return letters.filter((l) => {

@@ -744,7 +744,7 @@ export function LetterEditor({
   );
 }
 function OfficialChoice({people,value,onChange,id}:{people:{id:string;name:string;title:string}[];value:string;onChange:(value:string)=>void;id?:string}){
- if(people.length===1 && (!value||value===people[0]!.id))return <p className="py-2 text-sm font-semibold">{people[0]!.name}</p>;
+ if(people.length===1 && (!value||value===people[0]!.id))return <output id={id} className="block py-2 text-sm font-semibold">{people[0]!.name}</output>;
  if(!people.length)return <p className="text-sm text-amber-800">Belum ada pejabat berwenang. Hubungi pengelola.</p>;
  return <Select id={id} value={value} onChange={e=>onChange(e.target.value)} required><option value="">Pilih pejabat</option>{people.map(p=><option key={p.id} value={p.id}>{p.name} — {p.title}</option>)}</Select>;
 }

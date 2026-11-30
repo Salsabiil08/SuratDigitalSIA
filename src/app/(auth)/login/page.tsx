@@ -118,18 +118,12 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-neutral-600 pt-0.5">
-              <label className="flex items-center gap-1.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  className="rounded border-[#C9C9C3] text-brand-red focus:ring-brand-red cursor-pointer w-3.5 h-3.5"
-                />
-                <span className="text-[11px]">Ingat saya</span>
-              </label>
-              <Link href="#" className="text-[11px] text-brand-red hover:underline font-medium">
+            <details className="text-right text-[11px] text-neutral-600">
+              <summary className="cursor-pointer font-medium text-brand-red hover:underline">
                 Lupa kata sandi?
-              </Link>
-            </div>
+              </summary>
+              <p className="mt-1">Hubungi Super Admin SIADocs untuk bantuan akses akun.</p>
+            </details>
 
             <SubmitButton />
 

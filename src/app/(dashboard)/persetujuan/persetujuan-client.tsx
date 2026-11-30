@@ -12,7 +12,6 @@ import {
   approveStepAction,
   requestRevisionAction,
   rejectLetterAction,
-  getPendingApprovalsAction,
   PendingApprovalData,
 } from "@/server/actions/approvals";
 
@@ -23,7 +22,7 @@ export function PersetujuanClient({
 }) {
   const [approvals, setApprovals] =
     React.useState<PendingApprovalData[]>(initialData);
-  const [selectedIndex, setSelectedIndex] = React.useState(0);
+  const [selectedId, setSelectedId] = React.useState<string>();
   const [note, setNote] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [msg, setMsg] = React.useState<{
@@ -31,7 +30,9 @@ export function PersetujuanClient({
     type: "success" | "error";
   } | null>(null);
 
-  const selectedItem = approvals[selectedIndex];
+  const selectedItem = selectedId ? approvals.find((item) => item.id === selectedId) : approvals[0];
+
+  React.useEffect(() => setApprovals(initialData), [initialData]);
 
   const handleApprove = async () => {
     if (!selectedItem) return;
@@ -44,8 +45,8 @@ export function PersetujuanClient({
           text: `Surat "${selectedItem.subject}" berhasil disetujui.`,
           type: "success",
         });
-        setApprovals((prev) => prev.filter((_, idx) => idx !== selectedIndex));
-        setSelectedIndex(0);
+        setApprovals((prev) => prev.filter((item) => item.id !== selectedItem.id));
+        setSelectedId(undefined);
         setNote("");
       } else {
         setMsg({ text: res.error || "Gagal menyetujui surat.", type: "error" });
@@ -78,8 +79,8 @@ export function PersetujuanClient({
           text: `Permintaan revisi surat "${selectedItem.subject}" berhasil dikirim.`,
           type: "success",
         });
-        setApprovals((prev) => prev.filter((_, idx) => idx !== selectedIndex));
-        setSelectedIndex(0);
+        setApprovals((prev) => prev.filter((item) => item.id !== selectedItem.id));
+        setSelectedId(undefined);
         setNote("");
       } else {
         setMsg({ text: res.error || "Gagal meminta revisi.", type: "error" });
@@ -112,8 +113,8 @@ export function PersetujuanClient({
           text: `Surat "${selectedItem.subject}" berhasil ditolak.`,
           type: "success",
         });
-        setApprovals((prev) => prev.filter((_, idx) => idx !== selectedIndex));
-        setSelectedIndex(0);
+        setApprovals((prev) => prev.filter((item) => item.id !== selectedItem.id));
+        setSelectedId(undefined);
         setNote("");
       } else {
         setMsg({ text: res.error || "Gagal menolak surat.", type: "error" });
@@ -149,16 +150,16 @@ export function PersetujuanClient({
             <div className="text-xs font-bold text-neutral-500 uppercase tracking-wider px-1">
               Antrean Persetujuan ({approvals.length})
             </div>
-            {approvals.map((item, idx) => (
+            {approvals.map((item) => (
               <div
                 key={item.id}
                 onClick={() => {
-                  setSelectedIndex(idx);
+                  setSelectedId(item.id);
                   setNote("");
                   setMsg(null);
                 }}
                 className={`min-w-0 max-w-full break-words p-4 rounded-xl border transition-all cursor-pointer ${
-                  selectedIndex === idx
+                  selectedItem?.id === item.id
                     ? "border-brand-red bg-[#FFF4EC] shadow-sm"
                     : "border-[#EEEEEA] bg-white hover:bg-neutral-50"
                 }`}

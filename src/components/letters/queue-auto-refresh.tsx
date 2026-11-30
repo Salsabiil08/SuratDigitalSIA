@@ -4,7 +4,7 @@ import {usePathname,useRouter} from 'next/navigation';
 export function QueueAutoRefresh(){
   const router=useRouter(),path=usePathname(),[pending,startTransition]=useTransition();
   useEffect(()=>{
-    if(!['/persetujuan','/pemeriksaan','/pengesahan'].includes(path))return;
+    if(!['/persetujuan','/pengesahan','/surat','/notifikasi'].includes(path))return;
     const refresh=()=>{if(!pending&&navigator.onLine&&document.visibilityState==='visible')startTransition(()=>router.refresh());};
     const timer=window.setInterval(refresh,30000);
     window.addEventListener('focus',refresh);window.addEventListener('online',refresh);
