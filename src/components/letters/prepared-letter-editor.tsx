@@ -11,6 +11,7 @@ export async function PreparedLetterEditor(props: {
   id?: string;
   source?: "CREATE" | "UPLOAD";
   billing?: boolean;
+  initialType?: "IN" | "KRE";
   dispositionId?: string;
 }) {
   try {
@@ -18,6 +19,7 @@ export async function PreparedLetterEditor(props: {
       getWorkflowOptions(),
       props.id ? getWorkflowLetter(props.id) : Promise.resolve(undefined),
     ]);
+    if(props.billing && (!options.user.unit?.id || options.user.unit.id!==options.financeUnitId)) throw new Error("Akun tidak berwenang membuat Surat Pengantar Tagihan.");
     if (
       data &&
       (!data.isCreator ||

@@ -14,7 +14,7 @@ const data:MailboxData={items:[item],total:1,page:1,pageSize:10,pages:1};
 beforeEach(()=>vi.resetAllMocks());
 it('inbox menampilkan fakta terpisah dan tombol receipt eksplisit; render tidak melakukan mutasi',()=>{
  const html=renderToStaticMarkup(<MailboxClient folder="INBOX" data={data} query={query}/>);
- for(const text of ['Kotak Masuk','Pengirim Sah','001-IN/SIA','Dokumen final','Terkirim','Dibaca','Diterima','Konfirmasi Terima Surat','Belum Dibaca','Belum Diterima','Sudah Diterima'])expect(html).toContain(text);
+ for(const text of ['Kotak Masuk','Pengirim Sah','001-IN/SIA','Status surat','Pengiriman resmi','Dibaca','Diterima','Konfirmasi Terima Surat','Belum Dibaca','Belum Diterima','Sudah Diterima'])expect(html).toContain(text);
  expect(html).not.toContain('Selesai');expect(m.receive).not.toHaveBeenCalled();expect(html).toContain('sm:flex-row');expect(html).toContain('md:grid-cols-2');
 });
 it('CC ditampilkan terpisah tanpa tombol receipt utama atau kewajiban balas',()=>{

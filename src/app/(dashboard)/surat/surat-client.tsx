@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -69,33 +68,6 @@ export function SuratSayaClient({
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
-      <PageHeader
-        title="Surat Saya"
-        className="pb-0"
-        actions={
-          <div className="min-w-0 flex flex-wrap items-center gap-2">
-            <Link href="/surat/ambil-nomor">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-8 sm:h-9 px-3 text-xs font-semibold"
-              >
-                Ambil Nomor
-              </Button>
-            </Link>
-            <Link href="/surat/buat">
-              <Button
-                variant="primary"
-                size="sm"
-                className="h-8 sm:h-9 px-3.5 text-xs font-semibold bg-brand-red hover:bg-[#8F0808] shadow-xs"
-              >
-                + Buat Surat
-              </Button>
-            </Link>
-          </div>
-        }
-      />
-
       {/* Tabs Filter Status */}
       <div className="flex flex-wrap gap-1.5 sm:gap-2">
         {[
@@ -139,7 +111,7 @@ export function SuratSayaClient({
           <option value="ALL">Semua jenis surat</option>
           <option value="INTERNAL">Internal</option>
           <option value="EXTERNAL">Eksternal</option>
-          <option value="BILLING">Surat Penagihan</option>
+          <option value="BILLING">Surat Pengantar Tagihan</option>
         </select>
       </div>
 

@@ -1,3 +1,4 @@
+import {CorrespondenceHeader} from '@/components/letters/correspondence-header';
 import {ActionNotice} from "@/components/ui/action-notice";
 import { getLettersAction } from "@/server/actions/letters";
 import { SuratSayaClient } from "./surat-client";
@@ -6,7 +7,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{status?
   try {
     const status = (await searchParams).status;
     const data = await getLettersAction(status);
-    return <SuratSayaClient initialData={data} initialStatus={status} />;
+    return <><CorrespondenceHeader active="/surat"/><SuratSayaClient initialData={data} initialStatus={status}/></>;
   } catch {
     return (
       <ActionNotice>

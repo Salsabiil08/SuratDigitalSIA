@@ -82,7 +82,7 @@ export interface UserRoleInfo {
 /**
  * Mengambil informasi peran dan izin akses menu pengguna saat ini.
  * Disesuaikan dengan matriks wewenang:
- * - Surat Penagihan: Finance, GM, Dirut, SM
+ * - Surat Pengantar Tagihan: Finance, GM, Dirut, SM
  * - Ajukan Pengesahan: seluruh staff, seluruh GM, dan SM (Dirut tidak)
  * - Antrean Pengesahan: hanya Dirut dan SM yang menandatangani
  * - Disposisi Masuk: semua user kecuali Dirut
@@ -95,7 +95,7 @@ export async function getCurrentUserRoleAction(): Promise<UserRoleInfo> {
   const unitCode = user.unit?.code || '';
   const isSuperAdmin = !!user?.isSuperAdmin;
 
-  // Surat Penagihan mengikuti unit pengaju yang ditetapkan perusahaan.
+  // Surat Pengantar Tagihan mengikuti unit pengaju yang ditetapkan perusahaan.
   const { data: billingType } = await (await createClient()).from('letter_types').select('creator_unit_id').eq('category','BILLING').eq('is_active',true).maybeSingle();
   const canCreateBilling = !!user?.unit?.id && user.unit.id === billingType?.creator_unit_id;
 

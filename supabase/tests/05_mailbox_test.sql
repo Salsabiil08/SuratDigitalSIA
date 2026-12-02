@@ -68,6 +68,16 @@ begin
  perform configure_internal_delivery(manager,cc,unit,false,null,null,'Cabut delegasi outbox');
  perform set_config('request.jwt.claim.sub',cc::text,true);set local role authenticated;
  j:=list_internal_mailbox('OUTBOX');assert(j->>'total')::integer=0;reset role;
+ -- Cancelled dispatches retain their authorized history and notify the original recipients.
+ update organizational_units set head_assignment_id=(select id from app.active_assignment(cc)) where id=unit;
+ select letter_id into l from internal_dispatches where id=dcc;
+ assert cancel_letter_workflow(a,l,'REQUEST','Surat tidak berlaku')='PENDING';
+ assert cancel_letter_workflow(cc,l,'APPROVE',null)='EXECUTED';
+ assert (select count(*) from notifications where letter_id=l and recipient_id=r and event_type='CANCELLATION_EXECUTED')=1;
+ perform set_config('request.jwt.claim.sub',r::text,true);set local role authenticated;
+ j:=list_internal_mailbox('INBOX','CANCELLED');assert (j->>'total')::integer=1;assert j->'items'->0->>'dispatch_id'=dcc::text;reset role;
+ perform set_config('request.jwt.claim.sub',a::text,true);set local role authenticated;
+ j:=list_internal_mailbox('OUTBOX','CANCELLED');assert (j->>'total')::integer=1;reset role;
  -- Error permission harus error, bukan payload kosong sukses.
  revoke select on internal_dispatches from authenticated;
  perform set_config('request.jwt.claim.sub',r::text,true);set local role authenticated;

@@ -38,14 +38,7 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
 
   const access = user?.access;
   const suratItems: NavItem[] = [];
-  if (access?.correspondence) suratItems.push(
-    { label: 'Surat Saya', href: '/surat' },
-    { label: 'Kotak Masuk', href: '/kotak-masuk' },
-    { label: 'Kotak Keluar', href: '/kotak-keluar' },
-    { label: 'Buat Surat', href: '/surat/buat' },
-    { label: 'Ambil Nomor', href: '/surat/ambil-nomor' },
-  );
-  if (access?.billing) suratItems.push({ label: 'Surat Penagihan', href: '/tagihan/buat' });
+  if (access?.correspondence) suratItems.push({label:'Persuratan',href:'/surat'});
   if (access?.review) suratItems.push({ label: 'Pemeriksaan Surat', href: '/pemeriksaan' });
   if (access?.approvals) suratItems.push({ label: 'Persetujuan', href: '/persetujuan' });
   if (access?.signatures) suratItems.push({ label: 'Tanda Tangan', href: '/pengesahan' });
@@ -131,7 +124,7 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
               </div>
             )}
             {group.items.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = pathname === item.href || (item.href==='/surat' && (pathname.startsWith('/surat/') || ['/kotak-masuk','/kotak-keluar','/tagihan/buat'].includes(pathname)));
               return (
                 <Link
                   key={item.href}

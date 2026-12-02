@@ -1,6 +1,6 @@
 export type MailboxFolder='INBOX'|'OUTBOX';
-export type MailboxFilter='ALL'|'UNREAD'|'UNRECEIVED'|'RECEIVED';
-export const MAILBOX_FILTERS:Record<MailboxFilter,string>={ALL:'Semua',UNREAD:'Belum Dibaca',UNRECEIVED:'Belum Diterima',RECEIVED:'Sudah Diterima'};
+export type MailboxFilter='ALL'|'UNREAD'|'UNRECEIVED'|'RECEIVED'|'CANCELLED';
+export const MAILBOX_FILTERS:Record<MailboxFilter,string>={ALL:'Semua',UNREAD:'Belum Dibaca',UNRECEIVED:'Belum Diterima',RECEIVED:'Sudah Diterima',CANCELLED:'Dibatalkan'};
 export interface MailboxQuery{filter:MailboxFilter;q:string;page:number;pageSize:number}
 export interface MailboxRecipient{profile_id:string;name:string;role:'PRIMARY'|'CC';read_at:string|null;received_at:string|null;requires_response:boolean;replied_at?:string|null;commented_at?:string|null}
 export interface MailboxItem{dispatch_id:string;letter_id:string;sender_id:string;sender_name:string;subject:string;official_number:string;sent_at:string;finalized_at:string|null;letter_status:string;recipients:MailboxRecipient[]}

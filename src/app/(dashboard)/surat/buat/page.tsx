@@ -2,7 +2,8 @@ import { PreparedLetterEditor } from "@/components/letters/prepared-letter-edito
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ disposisi?: string }>;
+  searchParams: Promise<{ disposisi?: string;jenis?: string }>;
 }) {
-  return <PreparedLetterEditor dispositionId={(await searchParams).disposisi} />;
+  const {disposisi,jenis}=await searchParams;
+  return <PreparedLetterEditor dispositionId={disposisi} initialType={!disposisi&&jenis==="eksternal"?"KRE":"IN"}/>;
 }

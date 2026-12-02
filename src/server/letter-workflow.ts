@@ -3,7 +3,7 @@ import { getLetterhead } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
 import {storeAttachment,removeAttachments} from "@/server/attachments";
 import {validateBillingItems,billingItemsWithSharedPayment} from '@/domain/billing';
-import {sanitizeLetterHtml,plainTextHtml,letterText,escapeText} from '@/domain/rich-text';
+import {sanitizeLetterHtml,plainTextHtml,letterText} from '@/domain/rich-text';
 import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -168,11 +168,13 @@ export async function saveDraft(
   attachment?: File | null,
 ) {
   input={...input};
-  if(input.source === "CREATE") {
+  if(input.source==="UPLOAD" && input.letterTypeCode!=="Tag" && attachment?.size)throw new Error("Ambil Nomor tidak menerima lampiran tambahan.");
+  if(input.source === "CREATE" && input.letterTypeCode !== "Tag") {
     input.content=sanitizeLetterHtml(input.contentFormat === "HTML" ? input.content||"" : plainTextHtml(input.content||""));
     input.contentFormat="HTML";
     if(!letterText(input.content).trim())throw new Error("Isi surat wajib diisi.");
   }
+  if(input.source==="CREATE"&&input.letterTypeCode==="Tag"){input.content=undefined;input.contentFormat=undefined;}
   const user = await requireUser();
   let old: any = null;
   if (input.id) {
@@ -272,9 +274,9 @@ export async function saveDraft(
       name = v.original_name || "Dokumen";
     } else throw new Error("Unggah dokumen PDF/DOCX terlebih dahulu.");
   } else {
-    if (!input.content?.trim()) throw new Error("Isi surat wajib diisi.");
+    if (input.letterTypeCode !== "Tag" && !input.content?.trim()) throw new Error("Isi surat wajib diisi.");
     // Only canonical, allow-listed rich text reaches DOCX and storage.
-    const escaped = input.content;
+    const escaped = input.letterTypeCode==="Tag" ? undefined : input.content;
     const rec = people.find((p) => p.id === input.recipientUserId);
     let billingData: import('@/lib/docx-generator').LetterDocxData['billing'];
     if (input.letterTypeCode === 'Tag') {
@@ -316,7 +318,7 @@ export async function saveDraft(
         : [input.recipientOrg, input.recipientAddress]
             .filter(Boolean)
             .join("\n"),
-      contentHtml: billingData ? escaped.replace("bank yang tercantum",escapeText(billingData.bankName)) : escaped,
+      contentHtml: escaped,
       billing: billingData,
       signatureCount: signers.length,
       signers: signers.map((s) => ({ name: s!.name, title: s!.title })),

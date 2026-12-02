@@ -5,6 +5,8 @@ import {ActionNotice} from "@/components/ui/action-notice";
 import { useCallback, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {createPortal} from "react-dom";
+import {MasterDialog} from "@/components/master/management";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { plainTextHtml, sanitizeLetterHtml } from "@/domain/rich-text";
 import { DraftInput, SignatureArea, jakartaDate } from "@/domain/workflow";
@@ -78,11 +80,13 @@ export function LetterEditor({
   dispositionId,
   dispositionSeed,
   initialOptions,
+  initialType,
   initialData,
 }: {
   manualReservation?:import("@/server/manual-numbers").ManualNumber;
   source?: "CREATE" | "UPLOAD";
   billing?: boolean;
+  initialType?: "IN" | "KRE";
   id?: string;
   dispositionId?: string;
   dispositionSeed?:{dispositionId:string;recipientId:string;subject:string};
@@ -93,6 +97,27 @@ export function LetterEditor({
   const manualNumber=manualReservation || initialData?.manualNumber;
   const numberOnlyImport=(initialData?.letter.source ?? source)==="UPLOAD" && !manualNumber;
   const options = initialOptions;
+  const [accounts,setAccounts]=useState(options.paymentAccounts||[]);
+  const [accountSlot,setAccountSlot]=useState<number|null>(null);
+  function applyAccount(slot:number, account:(typeof accounts)[number]){
+    const bank=options.banks.find(bank=>bank.id===account.bank_id);
+    if(!bank)return;
+    setInput(old=>{
+      if(!old.billing)return old;
+      const payment={bankName:bank.name,payeeName:account.holder_name,accountNumber:account.account_number};
+      return {...old,billing:slot===-1
+        ? {...old.billing,bankId:bank.id,bankName:bank.name,accountHolder:account.holder_name,accountNumber:account.account_number}
+        : {...old.billing,items:old.billing.items.map((row,index)=>index===slot?{...row,...payment}:row)}};
+    });
+  }
+  function chooseAccount(slot:number,id:string){
+    if(id==='new'){setAccountSlot(slot);return;}
+    const account=accounts.find(account=>account.id===id);
+    if(account)applyAccount(slot,account);
+  }
+  const accountOptions=<><option value="">Isi manual atau pilih rekening</option>{accounts.map(account=>
+    <option key={account.id} value={account.id}>{options.banks.find(bank=>bank.id===account.bank_id)?.name} · {account.holder_name} · {account.account_number}</option>)}
+    <option value="new">+ Tambah Rekening</option></>;
   const [input, setInput] = useState<DraftInput>(() =>
     initialData
       ? draftFromData(initialData)
@@ -104,7 +129,7 @@ export function LetterEditor({
           reviewerId: "",
           reviewRequested: false,
           dispositionId,
-          letterTypeCode: manualReservation?.typeCode || (billing ? "Tag" : "IN"),
+          letterTypeCode: manualReservation?.typeCode || (billing ? "Tag" : initialType || "IN"),
           subject: manualReservation?.subject || dispositionSeed?.subject||(billing ? "Permintaan Pembayaran" : ""),
           letterDate: jakartaDate(),
           dateReason: "",
@@ -112,7 +137,7 @@ export function LetterEditor({
           recipientName: "",
           recipientOrg: "",
           recipientAddress: "",
-          content: billing ? "<p>Mohon dapat disetujui pembayaran melalui bank yang tercantum, sebagai berikut:</p>" : "",
+          content: "",
           contentFormat: "HTML",
           signatureMode: manualReservation ? "EXTERNAL" : "IN_APP",
           signerIds: manualReservation?.reserved_signer_id ? [manualReservation.reserved_signer_id] : [],
@@ -220,6 +245,8 @@ export function LetterEditor({
     setBusy(true);
     setError("");
     try {
+      if(!id && input.source==="UPLOAD" && !file)throw new Error("Unggah surat sebelum menyimpan.");
+      if(!id && isBill && !attachment)throw new Error("Unggah bukti tagihan sebelum menyimpan.");
       if(manualNumber && !input.manualNumberConfirmed)throw new Error("Konfirmasi nomor pada dokumen unggahan terlebih dahulu.");
       if (senderRequired) throw new Error(senderHint);
       const ids = r05 ? (internal ? [] : [senderId!]) : input.signerIds.slice(0, count);
@@ -285,43 +312,6 @@ export function LetterEditor({
         className="space-y-5"
       >
         {manualNumber && <Card className="p-5 space-y-3"><h2 className="font-bold">Nomor Surat</h2><p className="font-mono break-all">{manualNumber.official_number}</p><label className="flex gap-2 text-sm"><input type="checkbox" required checked={!!input.manualNumberConfirmed} onChange={e=>change("manualNumberConfirmed",e.target.checked)}/>Saya sudah mencantumkan nomor ini pada dokumen yang diunggah.</label></Card>}
-        {input.source==='UPLOAD' && <Card className="p-5 space-y-4"><h2 className="font-bold">Unggah Surat</h2>
-              <Field
-                label={
-                  id
-                    ? "Ganti Dokumen Impor (opsional)"
-                    : "Dokumen Impor (PDF/DOCX, maks. 3 MB)"
-                }
-                htmlFor="document-file"
-                hint={manualNumber ? "Unggah surat yang sudah Anda beri nomor. Isi dokumen dipertahankan." : "File disimpan sebagai arsip sumber. Setelah nomor terbit, salin dan masukkan nomor ke dokumen asli."}
-              >
-                <Input
-                  id="document-file"
-                  type="file"
-                  accept=".pdf,.docx"
-                  required={!id}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] || null;
-                    setFile(f);
-                    change("manualNumberConfirmed",false);
-                    if(f){setInput(old=>({...old,numberArea:undefined,areas:[],stampArea:undefined}));setStampPrepared(false);}
-                    if (f)
-                      setCurrentFormat(
-                        f.name.toLowerCase().endsWith(".pdf") ? "PDF" : "DOCX",
-                      );
-                  }}
-                />
-              </Field>
-              {id && (
-                <a
-                  className="text-brand-red underline text-sm"
-                  href={`/api/letters/${id}/document?download=1`}
-                >
-                  Unduh versi impor untuk koreksi
-                </a>
-              )}
-
-        </Card>}
         <Card className="p-5 space-y-4">
           <h2 className="font-bold">Data Surat</h2>
           <div className="grid sm:grid-cols-2 gap-4">
@@ -334,7 +324,7 @@ export function LetterEditor({
               >
                 <option value="IN">Internal</option>
                 <option value="KRE">Eksternal</option>
-                {(isBill || canImportBilling) && <option value="Tag">Surat Penagihan</option>}
+                {(isBill || canImportBilling) && <option value="Tag">Surat Pengantar Tagihan</option>}
               </Select>
             </Field>
             <Field label="Pembuat Surat">
@@ -472,12 +462,49 @@ export function LetterEditor({
             />
           </Field>
         </Card>
-        <Card className="p-5 space-y-4">
-          <h2 className="font-bold">{input.source==='UPLOAD'?'Lampiran':'Dokumen dan Isi'}</h2>
-          {input.source === "CREATE" && (
+        {input.source==='UPLOAD' && <Card className="p-5 space-y-4"><h2 className="font-bold">Unggah Surat</h2>
+              <Field
+                label={
+                  id
+                    ? "Ganti Dokumen Impor (opsional)"
+                    : "Dokumen Impor (PDF/DOCX, maks. 3 MB)"
+                }
+                htmlFor="document-file"
+                hint={manualNumber ? "Unggah surat yang sudah Anda beri nomor. Isi dokumen dipertahankan." : "File disimpan sebagai arsip sumber. Setelah nomor terbit, salin dan masukkan nomor ke dokumen asli."}
+              >
+                <Input
+                  id="document-file"
+                  type="file"
+                  accept=".pdf,.docx"
+                  required={!id}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    setFile(f);
+                    change("manualNumberConfirmed",false);
+                    if(f){setInput(old=>({...old,numberArea:undefined,areas:[],stampArea:undefined}));setStampPrepared(false);}
+                    if (f)
+                      setCurrentFormat(
+                        f.name.toLowerCase().endsWith(".pdf") ? "PDF" : "DOCX",
+                      );
+                  }}
+                />
+              </Field>
+              {id && (
+                <a
+                  className="text-brand-red underline text-sm"
+                  href={`/api/letters/${id}/document?download=1`}
+                >
+                  Unduh versi impor untuk koreksi
+                </a>
+              )}
+
+        </Card>}
+        {(isBill || input.source==='CREATE') && <Card className="p-5 space-y-4">
+          <h2 className="font-bold">{isBill?'Bukti Tagihan':'Dokumen dan Isi'}</h2>
+          {!isBill && input.source === "CREATE" && (
             <>
               <Field
-                label={isBill ? "Kalimat Pengantar Pembayaran" : "Isi Surat"}
+                label="Isi Surat"
                 htmlFor="letter-content"
                 required
               >
@@ -505,10 +532,11 @@ export function LetterEditor({
             <Input
               id="attachment-file"
               type="file"
+              required={isBill&&!id}
               onChange={(e) => setAttachment(e.target.files?.[0] || null)}
             />
           </Field>
-        </Card>
+        </Card>}
         {isBill && input.source==='CREATE' && input.billing && (
           <Card className="p-5 space-y-4">
             <h2 className="font-bold">Rincian Permintaan Pembayaran</h2>
@@ -518,15 +546,10 @@ export function LetterEditor({
               Gunakan bank dan rekening yang sama untuk semua rincian
             </label>
             {input.billing.sharedPayment!==false && <>
-            {!!options.paymentAccounts?.length && <Field label="Rekening tersimpan" htmlFor="shared-account">
-              <Select id="shared-account" value="" onChange={event=>{
-                const account=options.paymentAccounts.find(item=>item.id===event.target.value);
-                if(!account)return;
-                const bank=options.banks.find(item=>item.id===account.bank_id);
-                if(!bank)return;
-                change('billing',{...input.billing!,bankId:bank.id,bankName:bank.name,accountNumber:account.account_number,accountHolder:account.holder_name});
-              }}><option value="">Isi manual atau pilih rekening</option>{options.paymentAccounts.map(account=><option key={account.id} value={account.id}>{account.holder_name} · {account.account_number}</option>)}</Select>
-            </Field>}
+            <Field label="Rekening tersimpan" htmlFor="shared-account">
+              <Select id="shared-account" value={accounts.find(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber)?.id||''}
+                onChange={event=>chooseAccount(-1,event.target.value)}>{accountOptions}</Select>
+            </Field>
             <Field label="Bank Penyalur Pembayaran" htmlFor="bank" required>
               <Select
                 id="bank"
@@ -571,13 +594,9 @@ export function LetterEditor({
             {input.billing.items.map((item, index) => (
               <div className="grid sm:grid-cols-3 gap-3" key={index}>
                 <div className="sm:col-span-3 flex items-center justify-between gap-3"><h3 className="font-semibold">Rincian {index + 1}</h3>{input.billing!.items.length>1 && <Button type="button" variant="ghost" size="sm" aria-label={`Hapus rincian ${index+1}`} onClick={()=>change('billing',{...input.billing!,items:input.billing!.items.filter((_,i)=>i!==index)})}>Hapus</Button>}</div>
-                {input.billing!.sharedPayment===false && !!options.paymentAccounts?.length && <Field label="Rekening tersimpan" htmlFor={`stored-account-${index}`}>
-                  <Select id={`stored-account-${index}`} value="" onChange={event=>{
-                    const account=options.paymentAccounts.find(row=>row.id===event.target.value);
-                    const bank=options.banks.find(row=>row.id===account?.bank_id);
-                    if(!account||!bank)return;
-                    change('billing',{...input.billing!,items:input.billing!.items.map((row,i)=>i===index?{...row,bankName:bank.name,payeeName:account.holder_name,accountNumber:account.account_number}:row)});
-                  }}><option value="">Isi manual atau pilih rekening</option>{options.paymentAccounts.map(account=><option key={account.id} value={account.id}>{account.holder_name} · {account.account_number}</option>)}</Select>
+                {input.billing!.sharedPayment===false && <Field label="Rekening tersimpan" htmlFor={`stored-account-${index}`}>
+                  <Select id={`stored-account-${index}`} value={accounts.find(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||''}
+                    onChange={event=>chooseAccount(index,event.target.value)}>{accountOptions}</Select>
                 </Field>}
                 {input.billing!.sharedPayment===false && ([
                   ['payeeName','Penerima pembayaran'],
@@ -742,6 +761,19 @@ export function LetterEditor({
           </Link>
         </div>
       </form>
+      {accountSlot!==null && createPortal(<MasterDialog title="Tambah Rekening" close={()=>setAccountSlot(null)} save={async form=>{
+        const {addBillingPaymentAccount}=await import("@/server/actions/payment-accounts");
+        const result=await addBillingPaymentAccount(form);
+        if(!result.account)return {error:result.error};
+        const account=result.account;
+        setAccounts(previous=>[...previous,account]);
+        applyAccount(accountSlot,account);
+        return {};
+      }}>
+        <Field label="Bank" htmlFor="new-account-bank" required><Select id="new-account-bank" name="bank" required defaultValue=""><option value="" disabled>Pilih bank aktif</option>{options.banks.map(bank=><option key={bank.id} value={bank.id}>{bank.name}</option>)}</Select></Field>
+        <Field label="Nama pemilik" htmlFor="new-account-holder" required><Input id="new-account-holder" name="holder" required maxLength={500}/></Field>
+        <Field label="Nomor rekening" htmlFor="new-account-number" required><Input id="new-account-number" name="account" required maxLength={100}/></Field>
+      </MasterDialog>,document.body)}
     </div>
   );
 }
