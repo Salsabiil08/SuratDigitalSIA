@@ -11,6 +11,7 @@ import { Chip } from "@/components/ui/chip";
 import { Field, Input, Textarea, Select } from "@/components/ui/field";
 import {
   getDispositionsAction,
+  decideDispositionRequestAction,
   createDispositionAction,
   updateDispositionAction,
   updateDispositionStatusAction,
@@ -37,11 +38,11 @@ export function DisposisiClient({
   selectedTaskId?:string;
 }) {
   const [data, setData] = useState(initialData),
-    [tab, setTab] = useState<"INBOX" | "OUTBOX">(
-      selectedTaskId&&initialData.outbox.some(d=>d.id===selectedTaskId)?"OUTBOX":initialData.canReceiveDisposition ? "INBOX" : "OUTBOX",
+    [tab, setTab] = useState<"PENDING" | "INBOX" | "OUTBOX">(
+      selectedTaskId && initialData.inbox.some(d=>d.id===selectedTaskId) ? "INBOX" : selectedTaskId && initialData.outbox.some(d=>d.id===selectedTaskId) ? "OUTBOX" : selectedTaskId || initialData.pending.length ? "PENDING" : initialData.inbox.length ? "INBOX" : initialData.outbox.length ? "OUTBOX" : "PENDING",
     );
   const source=initialData.availableLetters.find(l=>l.id===sourceLetterId);
-  const [show, setShow] = useState(!!source),
+  const [show, setShow] = useState(false),
     [editing, setEditing] = useState<DispositionItem | null>(null),
     [selected, setSelected] = useState<DispositionItem | null>(null),
     [note, setNote] = useState(""),
@@ -177,7 +178,11 @@ export function DisposisiClient({
     setRequires(d.requiresLetter);
     setShow(true);
   }
-  const list = tab === "INBOX" ? data.inbox : data.outbox;
+  const [decision, setDecision] = useState<"APPROVED"|"REJECTED"|"FOLLOW_UP">("APPROVED");
+  const [decisionTask, setDecisionTask] = useState<DispositionItem | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const list = tab === "PENDING" ? data.pending : tab === "INBOX" ? data.inbox : data.outbox;
   const units = Array.from(
     new Map(
       data.availableProfiles.map((p) => [p.unitCode, p.unitName]),
@@ -185,49 +190,64 @@ export function DisposisiClient({
   );
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Disposisi"
-        actions={
-          data.canCreateDisposition ? (
-            <Button size="sm" onClick={openCreate}>
-              + Buat Disposisi
-            </Button>
-          ) : undefined
-        }
-      />
-      {sourceLetterId&&!source&&<ActionNotice>Surat ini tidak tersedia untuk dibuatkan disposisi oleh akun Anda.</ActionNotice>}
-      {selectedTaskId&&![...data.inbox,...data.outbox].some(d=>d.id===selectedTaskId)&&<ActionNotice>Disposisi tidak tersedia untuk akun Anda.</ActionNotice>}
+      <PageHeader title="Disposisi" />
+      {selectedTaskId&&![...data.pending,...data.inbox,...data.outbox].some(d=>d.id===selectedTaskId)&&<ActionNotice>Disposisi tidak tersedia untuk akun Anda.</ActionNotice>}
       {message && (
         <ActionNotice kind={messageKind}>
           {message}
         </ActionNotice>
       )}
       <div className="flex flex-wrap gap-2">
-        {data.canReceiveDisposition && (
-          <Button
-            variant={tab === "INBOX" ? "primary" : "secondary"}
-            size="sm"
-            onClick={() => setTab("INBOX")}
-          >
-            Disposisi Masuk ({data.inbox.length})
-          </Button>
-        )}
-        {data.canCreateDisposition && (
-          <Button
-            variant={tab === "OUTBOX" ? "primary" : "secondary"}
-            size="sm"
-            onClick={() => setTab("OUTBOX")}
-          >
-            Disposisi Keluar ({data.outbox.length})
-          </Button>
-        )}
+        <Button variant={tab === "PENDING" ? "primary" : "secondary"} size="sm" onClick={() => setTab("PENDING")}>Menunggu Persetujuan ({data.pending.length})</Button>
+        <Button variant={tab === "INBOX" ? "primary" : "secondary"} size="sm" onClick={() => setTab("INBOX")}>Disposisi Masuk ({data.inbox.length})</Button>
+        <Button variant={tab === "OUTBOX" ? "primary" : "secondary"} size="sm" onClick={() => setTab("OUTBOX")}>Disposisi Keluar ({data.outbox.length})</Button>
       </div>
       {!list.length && !loadFailed && (
         <Card className="p-8 text-center text-sm text-neutral-500">
-          Belum ada disposisi {tab === "INBOX" ? "masuk" : "keluar"}.
+          Belum ada disposisi pada tab ini.
         </Card>
       )}
       {syncError&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm">{syncError}</p>}
+      {decisionTask && <Card className="p-5">
+        <form className="space-y-3" onSubmit={async event=>{
+          event.preventDefault();
+          if(busy) return;
+          setBusy(true);
+          try {
+            const result=await decideDispositionRequestAction({id:decisionTask.id,revision:decisionTask.revision,decision,note:decisionNote,assignee:decision==="FOLLOW_UP"?assignee:undefined});
+            if(!result.success) throw new Error(result.error);
+            setDecisionTask(null);
+            setMessageKind("success");
+            setMessage("Keputusan disposisi tersimpan.");
+            await refresh();
+          } catch(error) {
+            setMessageKind("error");
+            setMessage(error instanceof Error ? error.message : "Keputusan belum berhasil.");
+          } finally { setBusy(false); }
+        }}>
+          <h2 className="font-semibold">{decisionTask.subject}</h2>
+          <Field label="Keputusan" htmlFor="disposition-decision">
+            <Select id="disposition-decision" value={decision} onChange={event=>setDecision(event.target.value as typeof decision)}>
+              <option value="APPROVED">Disetujui</option>
+              <option value="REJECTED">Ditolak</option>
+              <option value="FOLLOW_UP">Perlu Tindak Lanjut</option>
+            </Select>
+          </Field>
+          <Field label={decision==="APPROVED"?"Catatan disposisi":decision==="REJECTED"?"Alasan penolakan":"Instruksi tindak lanjut"} htmlFor="decision-note" required={decision!=="APPROVED"}>
+            <Textarea id="decision-note" value={decisionNote} maxLength={5000} required={decision!=="APPROVED"} onChange={event=>setDecisionNote(event.target.value)} />
+          </Field>
+          {decision==="FOLLOW_UP"&&<Field label="Penanggung jawab" htmlFor="decision-assignee" required>
+            <Select id="decision-assignee" value={assignee} required onChange={event=>setAssignee(event.target.value)}>
+              <option value="">Pilih penanggung jawab</option>
+              {data.availableProfiles.map(profile=><option key={profile.id} value={profile.id}>{profile.fullName} — {profile.roleInfo}</option>)}
+            </Select>
+          </Field>}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy}>Simpan Keputusan</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={()=>setDecisionTask(null)}>Batal</Button>
+          </div>
+        </form>
+      </Card>}
       {list.map((d) => (
         <Card id={`disposisi-${d.id}`} key={d.id} className="p-5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -236,7 +256,15 @@ export function DisposisiClient({
               {priorities[d.priority]}
             </Chip>
           </div>
-          <DispositionStatusBanner task={d}/>
+          {tab === "PENDING" ? <p>Menunggu keputusan penerima surat.</p>
+            : d.requestDecision === "APPROVED" ? <p>Disetujui · Selesai</p>
+            : d.requestDecision === "REJECTED" ? <p>Ditolak · Selesai</p>
+            : <DispositionStatusBanner task={d}/>}
+          {d.requestNote && d.requestNote !== d.instruction && <p className="whitespace-pre-wrap text-sm">{d.requestNote}</p>}
+          {d.canDecide && <Button size="sm" onClick={() => {
+            setDecision("APPROVED"); setDecisionNote(""); setAssignee(""); setDecisionTask(d);
+          }}>Berikan Keputusan</Button>}
+          {d.requestDecision && d.status === "DONE" && d.letterId && <a className="text-sm text-brand-red underline" href={`/api/dispositions/${d.id}/result`}>Unduh surat dan hasil disposisi</a>}
           <p className="text-sm whitespace-pre-wrap">{d.instruction}</p>
           {d.dueDate&&<p className="text-xs text-neutral-500">Batas waktu: {new Date(d.dueDate+'T00:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})}</p>}
           {d.letterId && (
@@ -271,12 +299,12 @@ export function DisposisiClient({
           )}
           {d.integrated&&<div className="space-y-2 text-sm">
           {d.files.map(f=><p key={f.id}><a className="text-brand-red underline" href={`/api/dispositions/${d.id}/attachments/${f.id}`}>Unduh lampiran hasil — {f.file_name}</a></p>)}
-          {tab==='INBOX'&&['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(d.status)&&<label className="block">Tambah lampiran (semua jenis file, maks. 1 MB)<input type="file" className="block w-full min-w-0 max-w-full" disabled={busy} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setMessage("");setBusy(true);try{const form=new FormData();form.set('file',f);form.set('key',intent(`upload-${d.id}`,{name:f.name,size:f.size,modified:f.lastModified}));const res=await fetch(`/api/dispositions/${d.id}/attachments`,{method:'POST',body:form});const j=await res.json();if(!res.ok)throw new Error(j.error);await refresh();setMessageKind('success');setMessage('Lampiran hasil tersimpan; belum diajukan untuk pemeriksaan.');}catch(err){setMessageKind('error');setMessage(err instanceof Error?err.message:'Unggah gagal.');}finally{setBusy(false);e.target.value='';}}}/></label>}
+          {tab==='INBOX'&&d.canExecute&&['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(d.status)&&<label className="block">Tambah lampiran (semua jenis file, maks. 1 MB)<input type="file" className="block w-full min-w-0 max-w-full" disabled={busy} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setMessage("");setBusy(true);try{const form=new FormData();form.set('file',f);form.set('key',intent(`upload-${d.id}`,{name:f.name,size:f.size,modified:f.lastModified}));const res=await fetch(`/api/dispositions/${d.id}/attachments`,{method:'POST',body:form});const j=await res.json();if(!res.ok)throw new Error(j.error);await refresh();setMessageKind('success');setMessage('Lampiran hasil tersimpan; belum diajukan untuk pemeriksaan.');}catch(err){setMessageKind('error');setMessage(err instanceof Error?err.message:'Unggah gagal.');}finally{setBusy(false);e.target.value='';}}}/></label>}
           {d.submissions.length>0&&<details><summary className="cursor-pointer font-semibold">Riwayat hasil dan pemeriksaan</summary>
           {d.submissions.map(s=><div key={s.id} className="border rounded-xl p-3"><p>Hasil diajukan: {new Date(s.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB — {s.note}</p>{s.decision&&<p>{s.decision.decision==='RETURN'?'Perbaikan diminta':'Diterima / Selesai'}: {s.decision.note||'Hasil diterima'} — {new Date(s.decision.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB</p>}</div>)}</details>}
           </div>}
           <div className="flex flex-wrap gap-2">
-            {tab === "INBOX" &&
+            {tab === "INBOX" && d.canExecute &&
               ["NEW", "IN_PROGRESS", "REVISION_REQUESTED"].includes(
                 d.status,
               ) && (

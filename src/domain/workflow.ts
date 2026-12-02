@@ -29,6 +29,7 @@ export interface DraftInput {
   letterDate: string;
   dateReason?: string;
   recipientUserId?: string;
+  includeDisposition?: boolean;
   recipientName?: string;
   recipientOrg?: string;
   recipientAddress?: string;

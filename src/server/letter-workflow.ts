@@ -176,6 +176,9 @@ export async function saveDraft(
   }
   if(input.source==="CREATE"&&input.letterTypeCode==="Tag"){input.content=undefined;input.contentFormat=undefined;}
   const user = await requireUser();
+  const canRequestDisposition = input.source === "CREATE" && input.letterTypeCode === "IN";
+  if (canRequestDisposition) input.includeDisposition = input.includeDisposition === true;
+  else if (input.includeDisposition) throw new Error("Disposisi hanya tersedia saat membuat surat internal.");
   let old: any = null;
   if (input.id) {
     old = await readLetter(input.id);
@@ -304,6 +307,7 @@ export async function saveDraft(
         city: input.originCity,
         senderName: officialSender.name,
         senderTitle: officialSender.title,
+        dispositionRecipientTitle: input.includeDisposition ? rec?.title : undefined,
       } : undefined,
       letterDate:
         (input.letterTypeCode === "Tag" || officialSender ? "" : "Aceh Besar, ") +
@@ -349,7 +353,7 @@ export async function saveDraft(
       data.billing.items.reduce((s: any, i: any) => s + Number(i.amount), 0),
     );
   const { data: id, error } = await createAdminClient().rpc(
-    input.manualNumberId ? "save_manual_numbered_draft" : numberOnlyImport ? "save_number_only_import" : "save_letter_draft",
+    input.manualNumberId ? "save_manual_numbered_draft" : numberOnlyImport ? "save_number_only_import" : canRequestDisposition ? "save_internal_draft_with_disposition" : "save_letter_draft",
     {
       ...(input.manualNumberId ? {p_reservation:input.manualNumberId,p_confirmed:input.manualNumberConfirmed===true} : {}),
       p_actor: user.id,

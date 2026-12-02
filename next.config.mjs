@@ -5,6 +5,7 @@ const nextConfig = {
   serverExternalPackages: ['@sparticuz/chromium', 'puppeteer-core'],
   outputFileTracingIncludes: {
     '/surat/**': ['./node_modules/@sparticuz/chromium/bin/**/*','./node_modules/docx-preview/dist/docx-preview.min.js','./node_modules/jszip/dist/jszip.min.js'],
+    '/api/dispositions/*/result': ['./node_modules/@sparticuz/chromium/bin/**/*','./node_modules/docx-preview/dist/docx-preview.min.js','./node_modules/jszip/dist/jszip.min.js'],
   },
 };
 

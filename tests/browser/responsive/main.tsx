@@ -33,7 +33,7 @@ else if(page==='approval')content=<PersetujuanClient initialData={[{id:'a',lette
 else if(page==='organization')content=<OrganisasiClient initialUnits={[{id:'u',name:long,code:'FIN',isActive:true}]} initialPositions={[{id:'p',name:long,code:'SM',level:3,isActive:true}]}/>;
 else if(page==='profile')content=<><PageHeader title="Profil Akun"/><PasswordForm/></>;
 else if(page==='sign')content=<Card className="p-5"><SignPanel letter={{id:'l',source:'UPLOAD',signature_areas:[]}} request={{id:'s',sign_order:1}} onSaved={()=>{}}/></Card>;
-else if(page==='disposition')content=<DisposisiClient initialData={{inbox:[task],outbox:[],availableLetters:[],availableProfiles:[],canCreateDisposition:false,canReceiveDisposition:true} as any}/>;
+else if(page==='disposition')content=<DisposisiClient initialData={{pending:[],inbox:[task],outbox:[],availableLetters:[],availableProfiles:[],canCreateDisposition:false,canReceiveDisposition:true} as any}/>;
 else if(page==='inbox'||page==='outbox')content=<MailboxClient folder={page==='inbox'?'INBOX':'OUTBOX'} data={mailbox} query={{filter:'ALL',q:'',page:1,pageSize:10}}/>;
 else content=<><PageHeader title="Dashboard dan Administrasi"/><LiveClock/><Card className="p-5"><Table><TableBody><TableRow><TableCell>{long}</TableCell><TableCell>{long+'@example.test'}</TableCell><TableCell>Aktif</TableCell></TableRow></TableBody></Table></Card></>;
 createRoot(document.getElementById('root')!).render(<ActionNoticeProvider><DashboardShell sidebarUser={sidebar} initialNotifications={notifications} unreadNotificationsCount={6}><section data-fixture-page={page} className="w-full min-w-0">{content}</section></DashboardShell></ActionNoticeProvider>);

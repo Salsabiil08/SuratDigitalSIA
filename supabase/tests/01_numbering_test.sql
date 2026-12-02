@@ -24,7 +24,7 @@ begin
  assert(select status='CANCELLED' and official_number=iss.official_number from letters where id=l3);
  assert(select status='CANCELLED' from number_issuances where letter_id=l3);
  assert(select count(*)>=3 from audit_logs where action='NUMBER_ISSUED');
- disp:=disposition_workflow(sm,'CREATE',null,null,jsonb_build_object('recipientId',fin,'subject','Tindak lanjut','instruction','Kerjakan','requiresLetter',false));
+ disp:=disposition_workflow_pre_r05_requests(sm,'CREATE',null,null,jsonb_build_object('recipientId',fin,'subject','Tindak lanjut','instruction','Kerjakan','requiresLetter',false));
  select revision into dr from dispositions where id=disp;
  perform disposition_workflow(fin,'SUBMIT',disp,dr,jsonb_build_object('note','Hasil pekerjaan'));
  select revision into dr from dispositions where id=disp;

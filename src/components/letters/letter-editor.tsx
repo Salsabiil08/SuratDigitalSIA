@@ -35,6 +35,7 @@ function draftFromData(
     id: l.id,
     officialSenderId:l.official_sender_id || undefined,
     originCity:l.origin_city || "",
+    includeDisposition: l.include_disposition === true,
     categoryCode: l.document_category?.code || "",
     reviewerId: "",
     approvalRequired: l.content_approval_required || false,
@@ -461,6 +462,10 @@ export function LetterEditor({
               <Input id="origin-city" required={!internal} maxLength={100} value={input.originCity||""} onChange={event=>change("originCity",event.target.value)} />
             </Field>}
           </div>}
+          {internal && input.source === "CREATE" && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={input.includeDisposition === true} onChange={event=>change("includeDisposition",event.target.checked)} />
+            Sertakan Disposisi
+          </label>}
           <Field label="Perihal" htmlFor="letter-subject" required>
             <Input
               id="letter-subject"

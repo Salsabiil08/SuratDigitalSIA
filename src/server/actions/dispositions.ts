@@ -31,6 +31,11 @@ export interface DispositionItem {
   letterId?: string;
   recipientId: string;
   editable: boolean;
+  requested: boolean;
+  requestDecision?: "APPROVED" | "REJECTED" | "FOLLOW_UP";
+  requestNote?: string;
+  canDecide: boolean;
+  canExecute?: boolean;
   letterNumber?: string;
   responseLetterId?: string;
   responseLabel?: string;
@@ -49,6 +54,7 @@ export interface DispositionItem {
   createdAt: string;
 }
 export interface DispositionsData {
+  pending: DispositionItem[];
   inbox: DispositionItem[];
   outbox: DispositionItem[];
   availableLetters: Array<{
@@ -73,6 +79,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
   error?: string;
 }> {
   const empty: DispositionsData = {
+    pending: [],
     inbox: [],
     outbox: [],
     availableLetters: [],
@@ -92,7 +99,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
           .select(
             "*,giver:profiles!giver_id(full_name),recipient:profiles!recipient_id(full_name),letter:letters!dispositions_letter_id_fkey(official_number),response:letters!dispositions_response_letter_id_fkey(id,status,signature_status,finalized_at)",
           )
-          .or(`giver_id.eq.${user.id},recipient_id.eq.${user.id}`)
+          .or(`giver_id.eq.${user.id},recipient_id.eq.${user.id},requester_id.eq.${user.id}`)
           .order("created_at", { ascending: false }),
         db.rpc('list_disposition_sources',{p_letter:sourceLetterId||null}),
       ]);
@@ -111,7 +118,12 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         id: d.id,
         revision: d.revision,
         recipientId: d.recipient_id,
-        editable: d.giver_id === user.id && d.status === "NEW" && !d.response_letter_id && !d.submitted_at && !(submissions||[]).some(s=>s.disposition_id===d.id),
+        requested: !!d.requester_id,
+        requestDecision: d.request_decision,
+        requestNote: d.request_note,
+        canExecute: d.recipient_id === user.id,
+        canDecide: !!d.requester_id && !d.request_decision && d.giver_id === user.id,
+        editable: !d.requester_id && d.giver_id === user.id && d.status === "NEW" && !d.response_letter_id && !d.submitted_at && !(submissions||[]).some(s=>s.disposition_id===d.id),
         subject: d.subject,
         instruction: d.instruction,
         priority: d.priority,
@@ -147,8 +159,10 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
     return {
       success: true,
       data: {
-        inbox: items.filter((_, i) => disps![i].recipient_id === user.id),
-        outbox: items.filter((_, i) => disps![i].giver_id === user.id),
+        pending: items.filter(item => item.requested && !item.requestDecision),
+        inbox: items.filter((item, i) => (!item.requested || !!item.requestDecision) &&
+          (disps![i].recipient_id === user.id || disps![i].requester_id === user.id)),
+        outbox: items.filter((item, i) => (!item.requested || !!item.requestDecision) && disps![i].giver_id === user.id),
         availableLetters: (letters || []).map((l:any) => ({
           id: l.id,
           officialNumber: l.official_number || "Belum bernomor",
@@ -173,6 +187,23 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
       data: empty,
       error: e instanceof Error ? e.message : "Gagal memuat disposisi.",
     };
+  }
+}
+export async function decideDispositionRequestAction(input: {
+  id: string; revision: number; decision: "APPROVED" | "REJECTED" | "FOLLOW_UP"; note: string; assignee?: string;
+}) {
+  try {
+    const user = await requireUser();
+    const { error } = await createAdminClient().rpc("decide_disposition_request", {
+      p_actor: user.id, p_id: input.id, p_revision: input.revision, p_decision: input.decision,
+      p_note: input.note, p_assignee: input.assignee || null,
+    });
+    if (error) throw new Error(error.message);
+    revalidatePath("/disposisi");
+    revalidatePath("/surat/[id]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "Keputusan belum dapat disimpan." };
   }
 }
 export async function createDispositionAction(input: CreateDispositionInput) {

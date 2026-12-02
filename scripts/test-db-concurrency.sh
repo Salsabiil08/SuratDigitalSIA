@@ -85,7 +85,7 @@ $PSQL <<'SQL'
 create table test_support.disposition_target(source_id uuid,task_id uuid);
 do $$ declare ds uuid;begin ds:=test_support.disposition_origin('a0000000-0000-0000-0000-000000000006','a0000000-0000-0000-0000-000000000004');insert into test_support.disposition_target(source_id) select letter_id from internal_dispatches where id=ds;end $$;
 SQL
-seq 1 20 | xargs -P 20 -I{} $PSQL -c "select disposition_workflow('a0000000-0000-0000-0000-000000000004','CREATE',null,null,jsonb_build_object('recipientId','a0000000-0000-0000-0000-000000000005','subject','Konkurensi disposisi','instruction','Catatan hasil','priority','NORMAL','requiresLetter',false,'letterId',source_id,'operationKey','b0000000-0000-0000-0000-000000000007')) from test_support.disposition_target" >/dev/null
+seq 1 20 | xargs -P 20 -I{} $PSQL -c "select disposition_workflow_pre_r05_requests('a0000000-0000-0000-0000-000000000004','CREATE',null,null,jsonb_build_object('recipientId','a0000000-0000-0000-0000-000000000005','subject','Konkurensi disposisi','instruction','Catatan hasil','priority','NORMAL','requiresLetter',false,'letterId',source_id,'operationKey','b0000000-0000-0000-0000-000000000007')) from test_support.disposition_target" >/dev/null
 $PSQL <<'SQL'
 update test_support.disposition_target set task_id=(select disposition_id from disposition_operations where operation_key='b0000000-0000-0000-0000-000000000007');
 SQL
@@ -108,7 +108,7 @@ SQL
 echo "DISPOSISI KONKUREN LULUS: 20 retry buat/ajukan/terima, satu tugas/pengajuan/keputusan/event"
 $PSQL <<'SQL'
 create table test_support.disposition_result_target(task_id uuid);
-insert into test_support.disposition_result_target select disposition_workflow('a0000000-0000-0000-0000-000000000004','CREATE',null,null,jsonb_build_object('recipientId','a0000000-0000-0000-0000-000000000005','subject','Surat hasil konkuren','instruction','Siapkan surat hasil','priority','NORMAL','requiresLetter',true,'letterId',source_id,'operationKey','b0000000-0000-0000-0000-000000000010')) from test_support.disposition_target;
+insert into test_support.disposition_result_target select disposition_workflow_pre_r05_requests('a0000000-0000-0000-0000-000000000004','CREATE',null,null,jsonb_build_object('recipientId','a0000000-0000-0000-0000-000000000005','subject','Surat hasil konkuren','instruction','Siapkan surat hasil','priority','NORMAL','requiresLetter',true,'letterId',source_id,'operationKey','b0000000-0000-0000-0000-000000000010')) from test_support.disposition_target;
 SQL
 seq 1 20 | xargs -P 20 -I{} $PSQL -c "select test_support.disposition_result('a0000000-0000-0000-0000-000000000005',task_id,'b0000000-0000-0000-0000-000000000011') from test_support.disposition_result_target" >/dev/null
 $PSQL <<'SQL'

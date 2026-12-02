@@ -18,7 +18,17 @@ it('renders internal official sender and user-written content without default gr
   expect(xml).toContain('Pengirim Resmi');
   expect(xml).toContain('27 November 2026');
   expect(xml).toContain('Isi buatan pengguna.');
-  expect(xml).not.toMatch(/Dengan hormat|Demikian|Aceh Besar|SIGNATURE_/);
+  expect(xml).not.toMatch(/Dengan hormat|Demikian|Aceh Besar|SIGNATURE_|Disposisi/);
+});
+
+it('renders the optional disposition box with the actual recipient position', async () => {
+  const xml = await documentXml({
+    r05: { kind: 'INTERNAL', senderName: 'Pengirim', senderTitle: 'General Manager', dispositionRecipientTitle: 'Senior Manager' },
+    contentText: 'Isi surat.',
+  });
+  expect(xml).toContain('Disposisi Senior Manager');
+  expect(xml).toContain('w:tblBorders');
+  expect(xml).not.toContain('Direktur Utama');
 });
 
 it('formats the external city and date together', async () => {

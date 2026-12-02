@@ -451,7 +451,7 @@ describe("Disposisi: surat kembali untuk diperiksa pemberi", { concurrent: false
     ]);
   it("staf dan admin tanpa jabatan tidak dapat memberi disposisi, GM tidak lintas unit", async () => {
     const create = (n: number, r: number) =>
-      rows("select disposition_workflow($1,'CREATE',null,null,$2::jsonb)", [
+      rows("select disposition_workflow_pre_r05_requests($1,'CREATE',null,null,$2::jsonb) disposition_workflow", [
         actor(n),
         JSON.stringify({
           recipientId: actor(r),

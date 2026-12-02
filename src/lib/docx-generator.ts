@@ -16,6 +16,7 @@ export interface LetterDocxData {
     city?: string;
     senderName: string;
     senderTitle: string;
+    dispositionRecipientTitle?: string;
   };
   billing?: {
     bankName: string;
@@ -177,6 +178,15 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
       <w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="260"/></w:pPr>
         <w:r><w:t>Hormat kami,</w:t><w:br/><w:t>${escapeXml(internalSender.senderName)}</w:t></w:r>
       </w:p>
+      ${internalSender.dispositionRecipientTitle ? `
+      <w:p><w:pPr><w:keepNext/><w:spacing w:before="220"/></w:pPr>
+        <w:r><w:rPr><w:b/></w:rPr><w:t>Disposisi ${escapeXml(internalSender.dispositionRecipientTitle)}</w:t></w:r>
+      </w:p>
+      <w:tbl><w:tblPr><w:tblW w:w="9497" w:type="dxa"/><w:tblBorders>
+        <w:top w:val="single"/><w:left w:val="single"/><w:bottom w:val="single"/><w:right w:val="single"/>
+      </w:tblBorders></w:tblPr><w:tr><w:trPr><w:trHeight w:val="900" w:hRule="atLeast"/></w:trPr>
+        <w:tc><w:p/></w:tc>
+      </w:tr></w:tbl><w:p/>` : ''}
       ${sectPrXml}
     </w:body>` : undefined;
 

@@ -10,16 +10,16 @@ begin
  insert into delivery_policy_managers values(dir);perform configure_internal_delivery(dir,null,null,null,null,true,'CC fixture disposisi');
  ds:=test_support.disposition_origin(fin,gm,array[sm,adm]);select letter_id into src from internal_dispatches where id=ds;select to_jsonb(l) into original from letters l where id=src;
  payload:=jsonb_build_object('recipientId',staff,'subject','Tindak lanjut','instruction','Siapkan surat hasil','priority','NORMAL','requiresLetter',true,'letterId',src,'operationKey',key);
- failed:=false;begin perform disposition_workflow(sm,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed,'CC SM bukan mandat disposisi sumber';
- failed:=false;begin perform disposition_workflow(adm,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed;
- failed:=false;begin perform disposition_workflow(staff,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed;
- failed:=false;begin perform disposition_workflow(gm,'CREATE',null,null,payload||jsonb_build_object('recipientId',fin));exception when others then failed:=true;end;assert failed,'GM tidak lintas unit';
+ failed:=false;begin perform disposition_workflow_pre_r05_requests(sm,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed,'CC SM bukan mandat disposisi sumber';
+ failed:=false;begin perform disposition_workflow_pre_r05_requests(adm,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed;
+ failed:=false;begin perform disposition_workflow_pre_r05_requests(staff,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed;
+ failed:=false;begin perform disposition_workflow_pre_r05_requests(gm,'CREATE',null,null,payload||jsonb_build_object('recipientId',fin));exception when others then failed:=true;end;assert failed,'GM tidak lintas unit';
  foreach tbl in array array['notifications','audit_logs','disposition_operations'] loop
   execute format('create trigger fault before insert on %I for each row execute function test_support.fail_disposition_stage()',tbl);
-  failed:=false;begin perform disposition_workflow(gm,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed;
+  failed:=false;begin perform disposition_workflow_pre_r05_requests(gm,'CREATE',null,null,payload);exception when others then failed:=true;end;assert failed;
   execute format('drop trigger fault on %I',tbl);assert not exists(select 1 from dispositions where source_dispatch_id=ds);
  end loop;
- task:=disposition_workflow(gm,'CREATE',null,null,payload);assert disposition_workflow(gm,'CREATE',null,null,payload)=task;
+ task:=disposition_workflow_pre_r05_requests(gm,'CREATE',null,null,payload);assert disposition_workflow_pre_r05_requests(gm,'CREATE',null,null,payload)=task;
  assert(select count(*)=1 from audit_logs where action='DISPOSITION_CREATE' and entity_id=task::text);
  select revision into rev from dispositions where id=task;
  submit_data:=jsonb_build_object('operationKey',gen_random_uuid(),'recipientId',staff,'subject','Arahan diperbaiki','instruction','Gunakan format laporan terbaru','priority','IMPORTANT','dueDate','2026-12-01','requiresLetter',true);
@@ -32,7 +32,7 @@ begin
  assert(select count(*)=1 from notifications where disposition_id=task and title='Disposisi diperbarui' and not is_read);
  select revision into rev from dispositions where id=task;
  failed:=false;begin perform disposition_workflow(staff,'EDIT',task,rev,submit_data||jsonb_build_object('operationKey',gen_random_uuid()));exception when others then failed:=true;end;assert failed,'Pelaksana tidak dapat mengubah arahan keluar';
- failed:=false;begin perform disposition_workflow(gm,'CREATE',null,null,payload||jsonb_build_object('instruction','Diubah'));exception when others then failed:=true;end;assert failed;
+ failed:=false;begin perform disposition_workflow_pre_r05_requests(gm,'CREATE',null,null,payload||jsonb_build_object('instruction','Diubah'));exception when others then failed:=true;end;assert failed;
  perform set_config('request.jwt.claim.sub',gm::text,true);set local role authenticated;
  j:=get_disposition_letter_context(src);assert(j->>'canCreate')::boolean;assert jsonb_array_length(j->'tasks')=1;
  assert(select count(*)=1 from letter_versions where letter_id=src),'Disposisi bukan hak membaca arsip versi';reset role;
@@ -98,7 +98,7 @@ begin
  assert(select count(*)=2 from disposition_result_links where disposition_id=task);assert not exists(select 1 from official_reply_sends);assert(select to_jsonb(l)=original from letters l where id=src);
  -- Catatan saja sah bila pemberi tidak mewajibkan surat; tidak otomatis due date.
  payload:=payload||jsonb_build_object('operationKey',gen_random_uuid(),'requiresLetter',false);
- note_task:=disposition_workflow(gm,'CREATE',null,null,payload);select revision into rev from dispositions where id=note_task;
+ note_task:=disposition_workflow_pre_r05_requests(gm,'CREATE',null,null,payload);select revision into rev from dispositions where id=note_task;
  perform disposition_workflow(staff,'SUBMIT',note_task,rev,jsonb_build_object('note','Hasil catatan','operationKey',gen_random_uuid()));
  select revision into rev from dispositions where id=note_task;perform disposition_workflow(gm,'ACCEPT',note_task,rev,jsonb_build_object('operationKey',gen_random_uuid()));
  assert(select due_date is null and status='DONE' from dispositions where id=note_task);
