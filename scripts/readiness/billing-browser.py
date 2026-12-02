@@ -26,6 +26,17 @@ async def main():
    await page.locator('#documentNumber-0').fill('1900000110')
    await page.locator('#item-0').fill('Biaya operasional pengurusan IUP OP')
    await page.locator('#amount-0').fill('10000000')
+   await page.locator('#attachment-file').set_input_files({'name':'bukti.txt','mimeType':'text/plain','buffer':b'Bukti fixture'})
+   await page.locator('#shared-account').select_option('new')
+   dialog=page.get_by_role('dialog',name='Tambah Rekening')
+   await dialog.locator('#new-account-bank').select_option('mandiri')
+   await dialog.locator('#new-account-holder').fill('Rekening Baru')
+   await dialog.locator('#new-account-number').fill('000077')
+   await dialog.get_by_role('button',name='Simpan',exact=True).click()
+   await dialog.wait_for(state='hidden')
+   assert await page.locator('#shared-account').input_value()=='new-account'
+   assert await page.locator('#payment-account').input_value()=='000077'
+   assert await page.locator('#item-0').input_value()=='Biaya operasional pengurusan IUP OP'
    selects=page.locator('select');all_ids=await selects.evaluate_all('(els)=>els.map(x=>x.id)')
    # Slot order remains SM then director; position in the document is independent.
    for ident in all_ids:
@@ -35,7 +46,7 @@ async def main():
    assert len(saved)==1,await page.locator('body').inner_text()
    assert saved[0]['signerIds']==['sm','dir'] and saved[0]['mandatoryApproverIds']==['sm','dir']
    assert await page.locator('#signer-0').count()==0 and await page.locator('#signer-1').count()==0
-   assert len(saved[0]['billing']['items'])==1 and saved[0]['billing']['items'][0]['documentNumber']=='1900000110'
+   assert len(saved[0]['billing']['items'])==1 and saved[0]['billing']['items'][0]['documentNumber']=='1900000110' and saved[0]['billing']['accountNumber']=='000077'
    await page.get_by_role('button',name='Tambah Rincian',exact=True).click()
    assert await page.locator('#item-1').count()==1
    await page.get_by_role('button',name='Hapus rincian 2',exact=True).click()
