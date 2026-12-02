@@ -284,6 +284,9 @@ export function LetterEditor({
   const canBackdate = ["GM", "SM", "DIR"].includes(
     options?.user.position?.code || "",
   );
+  const billingDate = isBill && input.source === "CREATE";
+  const today = jakartaDate();
+  const keepsPreviousDate = oldDate && input.letterDate === oldDate && oldDate < today;
   return (
     <div className="max-w-6xl w-full space-y-5">
       <PageHeader
@@ -349,20 +352,21 @@ export function LetterEditor({
             htmlFor="letter-date"
             required
             hint={
-              canBackdate
+              !billingDate && canBackdate
                 ? "Tanggal sebelumnya diizinkan dengan alasan dan dicatat dalam audit."
-                : "Tanggal mundur hanya untuk GM/SM/Direktur berwenang. Hubungi kepala unit bila diperlukan."
+                : undefined
             }
           >
             <Input
               id="letter-date"
               type="date"
+              min={billingDate ? (keepsPreviousDate ? oldDate : today) : undefined}
               value={input.letterDate}
               onChange={(e) => change("letterDate", e.target.value)}
               required
             />
           </Field>
-          {(input.letterDate < jakartaDate() ||
+          {!billingDate && (input.letterDate < today ||
             (input.letterDate !== oldDate && !!oldDate)) && (
             <Field
               label="Alasan penetapan/perubahan tanggal"

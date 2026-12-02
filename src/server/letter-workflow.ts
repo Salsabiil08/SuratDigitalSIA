@@ -188,12 +188,16 @@ export async function saveDraft(
   }
   if(old?.manual_number_reservation_id) input.manualNumberId=old.manual_number_reservation_id;
   if(input.manualNumberId && (input.source!=="UPLOAD" || input.manualNumberConfirmed!==true)) throw new Error("Konfirmasi nomor pada dokumen unggahan terlebih dahulu.");
-  if (!old || input.letterDate !== old.letter_date)
+  if (!old || input.letterDate !== old.letter_date) {
+    if (input.source === "CREATE" && input.letterTypeCode === "Tag" && input.letterDate < jakartaDate()) {
+      throw new Error("Tanggal surat tagihan harus hari ini atau setelahnya.");
+    }
     validateLetterDate(
       input.letterDate,
       ["GM", "SM", "DIR"].includes(user.position?.code || ""),
       input.dateReason,
     );
+  }
   if (input.source !== "CREATE" && input.source !== "UPLOAD")
     throw new Error("Sumber surat tidak valid.");
   if (old && input.source !== old.source)
