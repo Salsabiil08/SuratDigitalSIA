@@ -11,11 +11,11 @@ async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
   for name,width,height in [('desktop',1366,768),('mobile',390,844)]:
-   state={'id':'task','recipientId':'staff','editable':True,'revision':1,'subject':'Tugas pengujian UI','instruction':'Siapkan catatan hasil','priority':'NORMAL','status':'NEW','requiresLetter':False,'responseEditable':False,'responseFinal':False,'integrated':True,'sourceAccessible':False,'files':[],'submissions':[],'giverName':'Ahmad Penguji','recipientName':'Rina Penguji','createdAt':'2026-11-23T01:00:00Z'};actions=[]
+   state={'id':'task','recipientId':'staff','canExecute':True,'editable':True,'revision':1,'subject':'Tugas pengujian UI','instruction':'Siapkan catatan hasil','priority':'NORMAL','status':'NEW','requiresLetter':False,'responseEditable':False,'responseFinal':False,'integrated':True,'sourceAccessible':False,'files':[],'submissions':[],'giverName':'Ahmad Penguji','recipientName':'Rina Penguji','createdAt':'2026-11-23T01:00:00Z'};actions=[]
    context=await browser.new_context(viewport={'width':width,'height':height})
    async def data(route):
     giver='actor=giver' in route.request.url
-    await route.fulfill(json={'success':True,'data':{'inbox':[] if giver else [state],'outbox':[state] if giver else [],'availableLetters':[],'availableProfiles':[],'canCreateDisposition':False,'canReceiveDisposition':not giver}})
+    await route.fulfill(json={'success':True,'data':{'pending':[],'inbox':[] if giver else [state],'outbox':[state] if giver else [],'availableLetters':[],'availableProfiles':[],'canCreateDisposition':False,'canReceiveDisposition':not giver}})
    async def act(route):
     payload=route.request.post_data_json;action=payload['action'];actions.append(action);await asyncio.sleep(.15)
     if action=='START':state['status']='IN_PROGRESS';state['editable']=False

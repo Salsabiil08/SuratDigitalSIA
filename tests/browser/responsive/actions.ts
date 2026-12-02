@@ -8,3 +8,5 @@ export async function createUnitAction(){return {success:false};}export async fu
 export async function getDispositionsAction(){return {success:false};}export async function createDispositionAction(){return {success:false};}export async function updateDispositionStatusAction(){return {success:false};}export async function receiveInternalLetterAction(){return {success:true};}
 
 export async function updateDispositionAction(){return {success:false,error:'Perubahan tidak digunakan pada fixture ini.'};}
+
+export async function decideDispositionRequestAction(){return {success:false};}

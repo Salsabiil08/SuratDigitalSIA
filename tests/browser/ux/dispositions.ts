@@ -3,3 +3,5 @@ export async function updateDispositionStatusAction(data:unknown){return (await 
 export async function createDispositionAction(){return {success:false,error:'Pembuatan tidak digunakan pada pengujian ini.'};}
 
 export async function updateDispositionAction(data:unknown){return (await fetch('/ux-edit'+location.search,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})).json();}
+
+export async function decideDispositionRequestAction(){return {success:false};}
