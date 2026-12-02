@@ -319,10 +319,11 @@ export function LetterEditor({
               <Select
                 id="letter-type"
                 value={input.letterTypeCode}
-                disabled={!!id || billing || !!manualNumber}
+                disabled={!!id || !!manualNumber}
                 onChange={(e) => {
                   const type=e.target.value as DraftInput["letterTypeCode"];
-                  if(type==="Tag" && input.source==="CREATE" && canChooseBilling)router.push("/tagihan/buat");
+                  if(billing && type!=="Tag")router.push(type==="KRE"?"/surat/buat?jenis=eksternal":"/surat/buat");
+                  else if(type==="Tag" && input.source==="CREATE" && canChooseBilling && !billing)router.push("/tagihan/buat");
                   else setType(type);
                 }}
               >
