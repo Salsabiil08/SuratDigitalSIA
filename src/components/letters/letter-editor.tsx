@@ -115,9 +115,9 @@ export function LetterEditor({
     const account=accounts.find(account=>account.id===id);
     if(account)applyAccount(slot,account);
   }
-  const accountOptions=<><option value="">Isi manual atau pilih rekening</option>{accounts.map(account=>
-    <option key={account.id} value={account.id}>{options.banks.find(bank=>bank.id===account.bank_id)?.name} · {account.holder_name} · {account.account_number}</option>)}
-    <option value="new">+ Tambah Rekening</option></>;
+  const accountOptions=<><option value="" disabled>Pilih rekening pembayaran</option>{accounts.map(account=>
+    <option key={account.id} value={account.id}>{options.banks.find(bank=>bank.id===account.bank_id)?.name} — {account.holder_name} — {account.account_number}</option>)}
+    <option value="new">+ Tambah Rekening Baru</option></>;
   const [input, setInput] = useState<DraftInput>(() =>
     initialData
       ? draftFromData(initialData)
@@ -195,7 +195,7 @@ export function LetterEditor({
   }
   const internal = input.letterTypeCode === "IN";
   const isBill = input.letterTypeCode === "Tag";
-  const canImportBilling=input.source==='UPLOAD' && !!options.financeUnitId && options.user.unit?.id===options.financeUnitId;
+  const canChooseBilling=!!options.financeUnitId && options.user.unit?.id===options.financeUnitId && !dispositionSeed;
   const recipient=options.people.find(p=>p.id===input.recipientUserId);
   const peer=peerInternal(input.letterTypeCode,options.user.position?.level||0,recipient?.level||0);
   const r05 = !!options.organizationUnits && !isBill;
@@ -320,11 +320,15 @@ export function LetterEditor({
                 id="letter-type"
                 value={input.letterTypeCode}
                 disabled={!!id || billing || !!manualNumber}
-                onChange={(e) => setType(e.target.value as any)}
+                onChange={(e) => {
+                  const type=e.target.value as DraftInput["letterTypeCode"];
+                  if(type==="Tag" && input.source==="CREATE" && canChooseBilling)router.push("/tagihan/buat");
+                  else setType(type);
+                }}
               >
                 <option value="IN">Internal</option>
                 <option value="KRE">Eksternal</option>
-                {(isBill || canImportBilling) && <option value="Tag">Surat Pengantar Tagihan</option>}
+                {(isBill || canChooseBilling) && <option value="Tag">Surat Pengantar Tagihan</option>}
               </Select>
             </Field>
             <Field label="Pembuat Surat">
@@ -545,67 +549,23 @@ export function LetterEditor({
               <input type="checkbox" checked={input.billing.sharedPayment!==false} onChange={event=>change("billing",{...input.billing!,sharedPayment:event.target.checked})}/>
               Gunakan bank dan rekening yang sama untuk semua rincian
             </label>
-            {input.billing.sharedPayment!==false && <>
-            <Field label="Rekening tersimpan" htmlFor="shared-account">
-              <Select id="shared-account" value={accounts.find(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber)?.id||''}
-                onChange={event=>chooseAccount(-1,event.target.value)}>{accountOptions}</Select>
-            </Field>
-            <Field label="Bank Penyalur Pembayaran" htmlFor="bank" required>
-              <Select
-                id="bank"
-                value={input.billing.bankId}
-                onChange={(e) =>
-                  change("billing", {
-                    ...input.billing!,
-                    bankId: e.target.value,
-                    items:input.billing!.items.map(item=>({...item,bankName:options.banks.find(bank=>bank.id===e.target.value)?.name||input.billing!.bankName||''})),
-                  })
-                }
-              >
-                <option value="">Isi nama bank / pilih bank terdaftar</option>
-                {options?.banks.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
+            {input.billing.sharedPayment!==false && <Field label="Rekening Pembayaran" htmlFor="shared-account">
+              <Select id="shared-account" required value={accounts.find(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber)?.id||(input.billing.accountNumber?'existing':'')}
+                onChange={event=>chooseAccount(-1,event.target.value)}>
+                {accountOptions}
+                {input.billing.accountNumber && !accounts.some(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber) && <option value="existing" disabled>{input.billing.bankName || options.banks.find(bank=>bank.id===input.billing!.bankId)?.name} — {input.billing.accountHolder} — {input.billing.accountNumber}</option>}
               </Select>
-            </Field>
-            {!input.billing.bankId && (
-              <Field label="Nama Bank" htmlFor="new-bank" required>
-                <Input
-                  id="new-bank"
-                  value={input.billing.bankName || ""}
-                  onChange={(e) =>
-                    change("billing", {
-                      ...input.billing!,
-                      bankName: e.target.value,
-                      items:input.billing!.items.map(item=>({...item,bankName:e.target.value})),
-                    })
-                  }
-                  required
-                />
-              </Field>
-            )}
-            <div className="grid sm:grid-cols-2 gap-3">
-              <Field label="Penerima Pembayaran" htmlFor="payment-payee" required><Input id="payment-payee" value={input.billing.accountHolder} required maxLength={500} onChange={e=>change('billing',{...input.billing!,accountHolder:e.target.value,items:input.billing!.items.map(item=>({...item,payeeName:e.target.value}))})}/></Field>
-              <Field label="No. Rekening Penerima" htmlFor="payment-account" required><Input id="payment-account" value={input.billing.accountNumber} required maxLength={500} onChange={e=>change('billing',{...input.billing!,accountNumber:e.target.value,items:input.billing!.items.map(item=>({...item,accountNumber:e.target.value}))})}/></Field>
-            </div>
-            </>}
+            </Field>}
             {input.billing.items.map((item, index) => (
               <div className="grid sm:grid-cols-3 gap-3" key={index}>
                 <div className="sm:col-span-3 flex items-center justify-between gap-3"><h3 className="font-semibold">Rincian {index + 1}</h3>{input.billing!.items.length>1 && <Button type="button" variant="ghost" size="sm" aria-label={`Hapus rincian ${index+1}`} onClick={()=>change('billing',{...input.billing!,items:input.billing!.items.filter((_,i)=>i!==index)})}>Hapus</Button>}</div>
-                {input.billing!.sharedPayment===false && <Field label="Rekening tersimpan" htmlFor={`stored-account-${index}`}>
-                  <Select id={`stored-account-${index}`} value={accounts.find(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||''}
-                    onChange={event=>chooseAccount(index,event.target.value)}>{accountOptions}</Select>
+                {input.billing!.sharedPayment===false && <Field label="Rekening Pembayaran" htmlFor={`stored-account-${index}`}>
+                  <Select id={`stored-account-${index}`} required value={accounts.find(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||(item.accountNumber?'existing':'')}
+                    onChange={event=>chooseAccount(index,event.target.value)}>
+                    {accountOptions}
+                    {item.accountNumber && !accounts.some(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber) && <option value="existing" disabled>{item.bankName} — {item.payeeName} — {item.accountNumber}</option>}
+                  </Select>
                 </Field>}
-                {input.billing!.sharedPayment===false && ([
-                  ['payeeName','Penerima pembayaran'],
-                  ['bankName','Bank'],
-                  ['accountNumber','No. Rekening'],
-                ] as const).map(([field,label])=><Field key={field} label={label} htmlFor={`payment-${field}-${index}`} required>
-                  <Input id={`payment-${field}-${index}`} value={item[field]||''} required maxLength={500}
-                    onChange={event=>change('billing',{...input.billing!,items:input.billing!.items.map((row,i)=>i===index?{...row,[field]:event.target.value}:row)})}/>
-                </Field>)}
                 <Field label="No. Dokumen" htmlFor={`documentNumber-${index}`} required>
                   <Input id={`documentNumber-${index}`} value={item.documentNumber||''} required maxLength={120} onChange={e=>{const items=[...input.billing!.items];items[index]={...item,documentNumber:e.target.value};change('billing',{...input.billing!,items});}}/>
                 </Field>

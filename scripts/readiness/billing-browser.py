@@ -20,9 +20,6 @@ async def main():
    assert await page.locator('#letter-review-needed,#letter-reviewer').count()==0
    assert await page.locator('#recipient-address').count()==0
    assert await page.locator('#item-0').count()==1 and await page.locator('#item-1').count()==0
-   await page.locator('#bank').select_option('mandiri')
-   await page.locator('#payment-payee').fill('Penerima Pengujian')
-   await page.locator('#payment-account').fill('000045')
    await page.locator('#documentNumber-0').fill('1900000110')
    await page.locator('#item-0').fill('Biaya operasional pengurusan IUP OP')
    await page.locator('#amount-0').fill('10000000')
@@ -35,7 +32,6 @@ async def main():
    await dialog.get_by_role('button',name='Simpan',exact=True).click()
    await dialog.wait_for(state='hidden')
    assert await page.locator('#shared-account').input_value()=='new-account'
-   assert await page.locator('#payment-account').input_value()=='000077'
    assert await page.locator('#item-0').input_value()=='Biaya operasional pengurusan IUP OP'
    selects=page.locator('select');all_ids=await selects.evaluate_all('(els)=>els.map(x=>x.id)')
    # Slot order remains SM then director; position in the document is independent.
@@ -49,6 +45,17 @@ async def main():
    assert len(saved[0]['billing']['items'])==1 and saved[0]['billing']['items'][0]['documentNumber']=='1900000110' and saved[0]['billing']['accountNumber']=='000077'
    await page.get_by_role('button',name='Tambah Rincian',exact=True).click()
    assert await page.locator('#item-1').count()==1
+   await page.get_by_label('Gunakan bank dan rekening yang sama untuk semua rincian').uncheck()
+   await page.locator('#stored-account-0').select_option('new-account')
+   await page.locator('#stored-account-1').select_option('new')
+   await dialog.wait_for()
+   await dialog.locator('#new-account-bank').select_option('mandiri')
+   await dialog.locator('#new-account-holder').fill('Rekening Rincian')
+   await dialog.locator('#new-account-number').fill('000088')
+   await dialog.get_by_role('button',name='Simpan',exact=True).click()
+   await dialog.wait_for(state='hidden')
+   assert await page.locator('#stored-account-0').input_value()=='new-account'
+   assert await page.locator('#stored-account-1').input_value()=='new-account-000088'
    await page.get_by_role('button',name='Hapus rincian 2',exact=True).click()
    assert await page.locator('#item-1').count()==0
    await page.screenshot(path=str(out/('billing-form-'+name+'.png')),full_page=True)
