@@ -23,16 +23,17 @@ describe('identitas surat R.05', () => {
     expect(hasOrganizationSuffix('Ahmad Fauzi (Ahmad)',positions,units)).toBe(false);
   });
 
-  it('merender nama penerima tebal dan jabatan pada baris berbeda serta nama pengirim saja', async () => {
+  it('merender identitas di metadata korespondensi dan nama pengirim saja di bagian penutup', async () => {
     const bytes = await generateLetterDocx({
       r05:{kind:'INTERNAL',senderName:'Nama Pengirim',senderTitle:'Jabatan Khusus Pengirim'},
       recipientName:'Ahmad Fauzi',recipientPosition:'GM Accounting',
       signatureCount:0,contentText:'Isi surat',
     });
     const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
-    expect(xml).toMatch(/<w:b\/>[^]*?<w:t>Ahmad Fauzi<\/w:t><\/w:r>\s*<\/w:p>\s*<w:p>[^]*?<w:t>GM Accounting<\/w:t><\/w:r>\s*<\/w:p>\s*<w:p>[^]*?<w:t>di Tempat/);
+    expect(xml).toContain(': Ahmad Fauzi — GM Accounting');
     expect(xml).toContain('Nama Pengirim');
-    expect(xml).not.toContain('Jabatan Khusus Pengirim');
+    expect(xml).toContain(': Nama Pengirim — Jabatan Khusus Pengirim');
+    expect(xml).toContain('<w:t>Nama Pengirim</w:t>');
     expect(xml).not.toContain('{{SIGNATURE_');
   });
 });

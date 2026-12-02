@@ -10,8 +10,11 @@ async function documentXml(data: LetterDocxData) {
 it('renders internal official sender and user-written content without default greetings', async () => {
   const xml = await documentXml({
     r05: { kind: 'INTERNAL', senderName: 'Pengirim Resmi', senderTitle: 'General Manager' },
-    letterDate: '27 November 2026', signatureCount: 0, contentText: 'Isi buatan pengguna.',
+    officialNumber: '{{OFFICIAL_NUMBER}}', letterDate: '27 November 2026', signatureCount: 0, contentText: 'Isi buatan pengguna.',
   });
+  for (const field of ['KORESPONDENSI INTERN', 'No. {{OFFICIAL_NUMBER}}', 'Kepada', 'Dari', 'Perihal']) {
+    expect(xml).toContain(field);
+  }
   expect(xml).toContain('Pengirim Resmi');
   expect(xml).toContain('27 November 2026');
   expect(xml).toContain('Isi buatan pengguna.');

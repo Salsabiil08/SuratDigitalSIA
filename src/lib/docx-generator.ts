@@ -96,7 +96,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
   // Data variabel surat
   const officialNumber = data.officialNumber || '[Akan terbit melalui sistem SIADocs setelah disetujui]';
   const legacyDate = data.letterDate || 'Aceh Besar, ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-  const letterDate = data.r05?.kind === 'EXTERNAL'
+  const letterDate = data.r05 && data.r05.kind !== 'BILLING'
     ? [data.r05.city?.trim(), data.letterDate].filter(Boolean).join(', ')
     : data.r05 ? data.letterDate || '' : legacyDate;
   const subject = data.subject || '[Tuliskan Perihal Surat Resmi di Sini]';
@@ -143,8 +143,45 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
         </w:r>
       </w:p>`;
 
+  const internalSender = data.r05?.kind === 'INTERNAL' ? data.r05 : undefined;
+  const internalBody = internalSender ? `
+    <w:body>
+      <w:p><w:pPr><w:jc w:val="center"/><w:keepNext/></w:pPr>
+        <w:r><w:rPr><w:b/></w:rPr><w:t>KORESPONDENSI INTERN</w:t></w:r>
+      </w:p>
+      <w:p><w:pPr><w:jc w:val="center"/><w:keepNext/></w:pPr>
+        <w:r><w:t>No. ${escapeXml(officialNumber)}</w:t></w:r>
+      </w:p>
+      <w:p><w:pPr><w:jc w:val="right"/><w:keepNext/></w:pPr>
+        <w:r><w:t>${escapeXml(letterDate)}</w:t></w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr><w:tblW w:w="9497" w:type="dxa"/></w:tblPr>
+        <w:tblGrid><w:gridCol w:w="1400"/><w:gridCol w:w="8097"/></w:tblGrid>
+        ${[
+          ['Kepada', [recipientName, data.recipientPosition].filter(Boolean).join(' — ')],
+          ['Dari', [internalSender.senderName, internalSender.senderTitle].filter(Boolean).join(' — ')],
+          ['Perihal', subject],
+        ].map(([label, value]) => `
+          <w:tr>
+            <w:tc><w:tcPr><w:tcW w:w="1400" w:type="dxa"/></w:tcPr>
+              <w:p><w:r><w:t>${label}</w:t></w:r></w:p>
+            </w:tc>
+            <w:tc><w:tcPr><w:tcW w:w="8097" w:type="dxa"/></w:tcPr>
+              <w:p><w:r><w:t>: ${escapeXml(value)}</w:t></w:r></w:p>
+            </w:tc>
+          </w:tr>`).join('')}
+      </w:tbl>
+      <w:p/>
+      ${contentBodyXml}
+      <w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="260"/></w:pPr>
+        <w:r><w:t>Hormat kami,</w:t><w:br/><w:t>${escapeXml(internalSender.senderName)}</w:t></w:r>
+      </w:p>
+      ${sectPrXml}
+    </w:body>` : undefined;
+
   // Rakit w:body lengkap
-  const bodyXml = data.billing ? billingLetterBody(data, sectPrXml) : `
+  const bodyXml = data.billing ? billingLetterBody(data, sectPrXml) : internalBody ?? `
     <w:body>
       <!-- Ruang Meta Surat (Nomor, Lampiran, Perihal, Tanggal) -->
       <w:tbl>
@@ -346,7 +383,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
 
   // Rekonstruksi document.xml dengan w:body baru
   let finalBody = bodyXml;
-  if (data.signaturePlaceholders && data.signatureCount && !data.billing) {
+  if (data.signaturePlaceholders && data.signatureCount && !data.billing && !internalSender) {
     let slot = 0;
     finalBody = finalBody.replace(/(<w:p><w:pPr><w:jc w:val="center"\/><w:spacing w:after="720"\/>[\s\S]*?<\/w:p>)/g, (block) => {
       slot++;

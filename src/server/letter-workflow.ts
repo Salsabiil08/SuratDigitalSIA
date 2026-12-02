@@ -217,7 +217,9 @@ export async function saveDraft(
     if (!creator || !recipient) throw new Error("Pilih penerima dengan jabatan dan unit aktif.");
     const { senderId } = resolveInternalSender(creator, recipient, members, organizationUnits, input.officialSenderId);
     officialSender = people.find(person => person.id === senderId);
-    input = { ...input, officialSenderId: senderId, originCity: undefined, signerIds: [], mandatoryApproverIds: [], additionalApproverIds: [], areas: [], stampArea: undefined, signatureMode: "IN_APP" };
+    const originCity = input.source === "CREATE" ? input.originCity?.trim() : undefined;
+    if (originCity && originCity.length > 100) throw new Error("Kota surat maksimal 100 karakter.");
+    input = { ...input, officialSenderId: senderId, originCity, signerIds: [], mandatoryApproverIds: [], additionalApproverIds: [], areas: [], stampArea: undefined, signatureMode: "IN_APP" };
   } else if (input.letterTypeCode === "KRE") {
     officialSender = people.find(person => person.id === input.officialSenderId && person.signer);
     if (!officialSender) throw new Error("Pilih pengirim resmi SM atau Direktur yang berwenang.");

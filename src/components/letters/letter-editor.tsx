@@ -457,8 +457,8 @@ export function LetterEditor({
             <Field label="Pemberi Persetujuan">
               <output id="automatic-approver" className="text-sm" aria-label="Pemberi Persetujuan">{approverName}</output>
             </Field>
-            {!internal && <Field label="Kota surat" htmlFor="origin-city" required>
-              <Input id="origin-city" required maxLength={100} value={input.originCity||""} onChange={event=>change("originCity",event.target.value)} />
+            {(!internal || input.source === "CREATE") && <Field label="Kota surat" htmlFor="origin-city" required={!internal}>
+              <Input id="origin-city" required={!internal} maxLength={100} value={input.originCity||""} onChange={event=>change("originCity",event.target.value)} />
             </Field>}
           </div>}
           <Field label="Perihal" htmlFor="letter-subject" required>
