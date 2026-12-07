@@ -50,7 +50,8 @@ async function horizontalLines(page: PDFPageProxy, ops: Record<string, number>) 
 
 /** Mencari label "Disposisi <Jabatan>" terakhir pada surat asal dan kotak di bawahnya (bila ada). */
 async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
-  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  // Dimuat saat runtime dari node_modules (bukan di-bundle webpack); berkasnya disertakan lewat outputFileTracingIncludes.
+  const pdfjs = await import(/* webpackIgnore: true */ "pdfjs-dist/legacy/build/pdf.mjs");
   const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
   try {
     const doc = await task.promise;
