@@ -1,12 +1,9 @@
-import { PDFDocument } from "pdf-lib";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DOCUMENT_BUCKET, hashBytes, storeBytes } from "@/server/letter-workflow";
-import { generateLetterDocx } from "@/lib/docx-generator";
-import { getLetterhead } from "@/server/letterhead";
-import { renderFinalPdf } from "@/server/render-final-pdf";
+import { DispositionResultError, placeDispositionResult } from "@/server/disposition-overlay";
 
 export const maxDuration = 60;
 
@@ -54,22 +51,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
     const result = task.request_decision === "APPROVED" ? "Disetujui"
       : task.request_decision === "REJECTED" ? "Ditolak" : "Tindak lanjut selesai — hasil diterima";
-    const report = await generateLetterDocx({
-      r05: { kind: "INTERNAL", senderName: "", senderTitle: "" },
-      officialNumber: dispatch.official_number,
-      letterDate: new Date(task.reviewed_at || task.request_decided_at).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }),
-      subject: `Hasil disposisi — ${task.subject}`,
-      contentText: [
-        `Keputusan: ${result}`,
-        task.request_note && `Catatan atau arahan: ${task.request_note}`,
-        task.follow_up_note && `Hasil tindak lanjut: ${task.follow_up_note}`,
-        task.review_note && `Catatan pemeriksaan: ${task.review_note}`,
-      ].filter(Boolean).join("\n"),
-    }, await getLetterhead("IN"));
-    const supplement = await PDFDocument.load(await renderFinalPdf(report));
-    const combined = await PDFDocument.load(original);
-    for (const page of await combined.copyPages(supplement, supplement.getPageIndices())) combined.addPage(page);
-    const output = await combined.save();
+    const resultText = [
+      `Keputusan: ${result}`,
+      task.request_note && `Catatan atau arahan: ${task.request_note}`,
+      task.follow_up_note && `Hasil tindak lanjut: ${task.follow_up_note}`,
+      task.review_note && `Catatan pemeriksaan: ${task.review_note}`,
+    ].filter(Boolean).join("\n");
+    // Hasil ditulis di dalam kotak disposisi pada halaman surat. Tidak ada halaman tambahan.
+    const output = await placeDispositionResult(original, resultText);
     const stored = await storeBytes(actor.id, output, "PDF");
     const { error } = await admin.from("disposition_pdf_versions").insert({
       disposition_id: id, source_dispatch_id: task.source_dispatch_id, storage_path: stored.path, file_hash: stored.hash,
@@ -79,7 +68,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (saved?.storage_path !== stored.path) await admin.storage.from(DOCUMENT_BUCKET).remove([stored.path]);
     if (!saved) throw new Error("Versi hasil belum tersimpan.");
     return reply(await download(saved.storage_path, saved.file_hash));
-  } catch {
+  } catch (error) {
+    if (error instanceof DispositionResultError) return new NextResponse(error.message, { status: 422 });
     return new NextResponse("Surat dan hasil disposisi belum dapat diunduh.", { status: 500 });
   }
 }
