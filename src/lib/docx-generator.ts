@@ -183,7 +183,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
         <w:r><w:rPr><w:b/></w:rPr><w:t>Disposisi ${escapeXml(internalSender.dispositionRecipientTitle)}</w:t></w:r>
       </w:p>
       <w:tbl><w:tblPr><w:tblW w:w="9497" w:type="dxa"/><w:tblBorders>
-        <w:top w:val="single"/><w:left w:val="single"/><w:bottom w:val="single"/><w:right w:val="single"/>
+        <w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>
       </w:tblBorders></w:tblPr><w:tr><w:trPr><w:trHeight w:val="900" w:hRule="atLeast"/></w:trPr>
         <w:tc><w:p/></w:tc>
       </w:tr></w:tbl><w:p/>` : ''}
