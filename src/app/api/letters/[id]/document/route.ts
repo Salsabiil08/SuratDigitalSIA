@@ -5,6 +5,7 @@ import { PDFDocument, rgb } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { readLetter, downloadVersion } from "@/server/letter-workflow";
+import { normalizeLetterheadPdfLogo } from "@/server/letterhead";
 import { fillOfficialNumber, DOCUMENT_MIME } from "@/lib/letter-document";
 import {correctLegacyBillingOutput} from '@/lib/legacy-billing-output';
 import { correctLegacyInternalOutput } from '@/lib/legacy-internal-output';
@@ -39,7 +40,13 @@ export async function GET(
     if(variant === 'unsigned' && doc.version.version_kind === 'SIGNED')throw new Error('Versi surat tanpa tanda tangan belum tersedia.');
     if(variant === 'signed' && doc.version.version_kind !== 'SIGNED')throw new Error('Surat bertanda tangan belum tersedia.');
     // Verify the original snapshot first; corrections below affect only the presentation copy.
+    const original = new URL(request.url).searchParams.get('original') === '1';
     let bytes = (letter.number_only_import || letter.manual_number_reservation_id || letter.finalized_at && !blank) ? doc.bytes : await fillOfficialNumber(doc.bytes,doc.format,letter.official_number,blank,doc.version.version_kind==="DRAFT"?letter.number_area:undefined);
+    // Existing generated external/billing PDFs are normalized on the served copy only.
+    // The immutable Supabase snapshot and its audit hash are never overwritten.
+    if(!original&&!letter.number_only_import&&letter.source!=='UPLOAD'&&doc.format==='PDF') {
+      bytes=await normalizeLetterheadPdfLogo(bytes,letter.type?.category);
+    }
     if(context.recipientRole && context.dispatch && request.method==='GET'){
       const matches=doc.version.id===context.dispatch.version_id && doc.version.file_hash===context.dispatch.file_hash;
       if(!matches&&!context.fullVersionAccess)throw new Error('Snapshot pengiriman tidak sesuai.');
@@ -84,7 +91,6 @@ export async function GET(
       }
       bytes = Buffer.from(await pdf.save());
     }
-    const original = new URL(request.url).searchParams.get('original') === '1';
     const internalOutput = original || letter.official_sender_id || letter.source==='UPLOAD' ? bytes : await correctLegacyInternalOutput(bytes, letter, doc.format);
     const {bytes:output,corrected} = original || letter.official_sender_id || letter.source==='UPLOAD' ? {bytes:internalOutput,corrected:false} : await correctLegacyBillingOutput(internalOutput,letter,doc.format);
     return new NextResponse(new Uint8Array(output), {
