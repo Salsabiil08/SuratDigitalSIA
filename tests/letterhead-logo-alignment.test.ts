@@ -27,7 +27,7 @@ it('replaces only the official SIG image and preserves the logo box and all othe
     {width:1500000,height:450000},
     {width:300000,height:300000},
   ]);
-  expect(header).toContain('<a:srcRect l="34000" t="20000" r="34000" b="54000"/>');
+  expect(header).toContain('<a:srcRect l="29000" t="21500" r="31000" b="48000"/>');
   expect(relationships).toContain('Target="media/siadocs-sig-official.png"');
   expect(relationships).toContain('Id="SIA"');
   expect(relationships).toContain('Target="media/sia.png"');
