@@ -36,8 +36,8 @@ async function pathBounds(page: PDFPageProxy, ops: Record<string, number>) {
     else if (fn === ops.transform && isMatrix(args)) ctm = multiply(args, ctm);
     else if (fn === ops.constructPath && Array.isArray(args) && isBounds(args[2])) {
       const [x0, y0, x1, y1] = Array.from(args[2] as ArrayLike<number>);
-      const point = (x: number, y: number) => [
-        ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5],
+      const point = (x: number | undefined, y: number | undefined) => [
+        ctm[0] * (x ?? 0) + ctm[2] * (y ?? 0) + ctm[4], ctm[1] * (x ?? 0) + ctm[3] * (y ?? 0) + ctm[5],
       ] as const;
       const corners = [point(x0, y0), point(x0, y1), point(x1, y0), point(x1, y1)];
       const xs = corners.map(([x]) => x), ys = corners.map(([, y]) => y);
