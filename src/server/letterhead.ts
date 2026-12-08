@@ -8,7 +8,7 @@ const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex'
 const SIG_LOGO_URL='https://sig.id/storage/downloads/logo-sig/sig-latar-putih.png';
 const SIG_MEDIA_PATH='word/media/siadocs-sig-official.png';
 const SIG_REL_TARGET='media/siadocs-sig-official.png';
-const SIG_CROP_XML='<a:srcRect l="34000" t="20000" r="34000" b="54000"/>'; 
+const SIG_CROP_XML='<a:srcRect l="29000" t="21500" r="31000" b="48000"/>'; 
 let officialSigLogoPromise:Promise<Uint8Array>|null=null;
 
 async function getOfficialSigLogo(override?:Uint8Array) {
@@ -109,15 +109,15 @@ export async function normalizeLetterheadPdfLogo(bytes:Uint8Array,category:strin
     if(width<500||width>650||height<700||height>900)continue;
     const x=width*0.12;
     const logoWidth=width*0.08;
-    const logoHeight=logoWidth/(0.32*1024/(0.26*768));
+    const logoHeight=logoWidth/(0.40*1024/(0.305*768));
     const top=height*0.027;
     const y=height-top-logoHeight;
     page.drawRectangle({
       x:x-1,y:y-1,width:logoWidth+2,height:logoHeight+2,
       color:rgb(1,1,1),borderColor:rgb(1,1,1),borderWidth:0,
     });
-    const fullWidth=logoWidth/0.32;
-    const fullHeight=logoHeight/0.26;
+    const fullWidth=logoWidth/0.40;
+    const fullHeight=logoHeight/0.305;
     page.pushOperators(
       pushGraphicsState(),
       rectangle(x,y,logoWidth,logoHeight),
@@ -125,8 +125,8 @@ export async function normalizeLetterheadPdfLogo(bytes:Uint8Array,category:strin
       endPath(),
     );
     page.drawImage(logo,{
-      x:x-0.34*fullWidth,
-      y:y-0.54*fullHeight,
+      x:x-0.29*fullWidth,
+      y:y-0.48*fullHeight,
       width:fullWidth,
       height:fullHeight,
     });
