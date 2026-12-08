@@ -179,14 +179,29 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
         <w:r><w:t>Hormat kami,</w:t><w:br/><w:t>${escapeXml(internalSender.senderName)}</w:t></w:r>
       </w:p>
       ${internalSender.dispositionRecipientTitle ? `
-      <w:p><w:pPr><w:keepNext/><w:spacing w:before="220"/></w:pPr>
+      <w:p><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="220" w:after="40"/></w:pPr>
         <w:r><w:rPr><w:b/></w:rPr><w:t>Disposisi ${escapeXml(internalSender.dispositionRecipientTitle)}</w:t></w:r>
       </w:p>
-      <w:tbl><w:tblPr><w:tblW w:w="9497" w:type="dxa"/><w:tblBorders>
-        <w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>
-      </w:tblBorders></w:tblPr><w:tr><w:trPr><w:trHeight w:val="900" w:hRule="atLeast"/></w:trPr>
-        <w:tc><w:p/></w:tc>
-      </w:tr></w:tbl><w:p/>` : ''}
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="9497" w:type="dxa"/>
+          <w:tblLayout w:type="fixed"/>
+          <w:tblBorders>
+            <w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+            <w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+            <w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+            <w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          </w:tblBorders>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="9497"/></w:tblGrid>
+        <w:tr>
+          <w:trPr><w:trHeight w:val="900" w:hRule="atLeast"/><w:cantSplit/></w:trPr>
+          <w:tc>
+            <w:tcPr><w:tcW w:w="9497" w:type="dxa"/></w:tcPr>
+            <w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl><w:p/>` : ''}
       ${sectPrXml}
     </w:body>` : undefined;
 

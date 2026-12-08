@@ -1,3 +1,4 @@
+import { PDFDocument } from "pdf-lib";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -46,8 +47,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       },
     });
     const previous = await getSaved();
-    if (previous) return reply(await download(previous.storage_path, previous.file_hash));
     const original = await download(dispatch.storage_path, dispatch.file_hash);
+    // Cache lama yang menambahkan halaman disposisi harus dirender ulang.
+    if (previous) {
+      const cached = await download(previous.storage_path, previous.file_hash);
+      const [cachedPdf, sourcePdf] = await Promise.all([
+        PDFDocument.load(cached, { updateMetadata: false }),
+        PDFDocument.load(original, { updateMetadata: false }),
+      ]);
+      if (cachedPdf.getPageCount() === sourcePdf.getPageCount()) return reply(cached);
+    }
 
     const result = task.request_decision === "APPROVED" ? "Disetujui"
       : task.request_decision === "REJECTED" ? "Ditolak" : "Tindak lanjut selesai — hasil diterima";
@@ -59,6 +68,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     ].filter(Boolean).join("\n");
     // Hasil ditulis di dalam kotak disposisi pada halaman surat. Tidak ada halaman tambahan.
     const output = await placeDispositionResult(original, resultText);
+    // Cache lama bersifat immutable pada schema saat ini; jangan menimpa arsipnya.
+    if (previous) return reply(output);
     const stored = await storeBytes(actor.id, output, "PDF");
     const { error } = await admin.from("disposition_pdf_versions").insert({
       disposition_id: id, source_dispatch_id: task.source_dispatch_id, storage_path: stored.path, file_hash: stored.hash,

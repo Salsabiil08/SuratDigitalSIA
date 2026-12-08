@@ -20,14 +20,22 @@ async function letter(options: { label?: boolean; box?: boolean } = { label: tru
 }
 
 describe("hasil disposisi di dalam kotak surat", () => {
-  it("menggambar kotak dan menulis hasil di halaman yang sama bila PDF belum punya kotak", async () => {
-    const out = await placeDispositionResult(await letter({ label: true }), TEXT);
-    expect((await PDFDocument.load(out)).getPageCount()).toBe(1);
+  it("menolak PDF yang hanya memiliki label tanpa kotak template", async () => {
+    await expect(placeDispositionResult(await letter({ label: true }), TEXT)).rejects.toBeInstanceOf(DispositionResultError);
   });
 
   it("mengisi kotak yang sudah ada tanpa menambah halaman", async () => {
     const out = await placeDispositionResult(await letter({ label: true, box: true }), TEXT);
-    expect((await PDFDocument.load(out)).getPageCount()).toBe(1);
+    const parsed = await PDFDocument.load(out);
+    expect(parsed.getPageCount()).toBe(1);
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const task = pdfjs.getDocument({ data: new Uint8Array(out), verbosity: 0 });
+    try {
+      const content = await (await task.promise).getPage(1).then((page) => page.getTextContent());
+      const rendered = content.items.filter((item) => "str" in item).map((item) => item.str).join(" ");
+      expect(rendered).toContain("Keputusan: Disetujui");
+      expect(rendered).toContain("Catatan atau arahan: Saya setujui dan ajukan");
+    } finally { await task.destroy(); }
   });
 
   it("menolak bila label disposisi tidak ada, tanpa halaman cadangan", async () => {

@@ -5,13 +5,13 @@ import type { PDFPageProxy } from "pdfjs-dist";
 export class DispositionResultError extends Error {}
 
 type Box = { x: number; y: number; width: number; height: number }; // koordinat PDF (asal kiri-bawah)
-type Found = { pageIndex: number; labelX: number; labelBaseline: number; box: Box | null };
+type Found = { pageIndex: number; labelX: number; labelBaseline: number; box: Box };
 
-const BOTTOM_MARGIN = 48;
 const PADDING = 6;
-const MIN_BOX_HEIGHT = 45; // setara 900 twips pada kotak disposisi di template
 const FONT_SIZES = [10.5, 10, 9.5, 9, 8.5, 8];
 const MAX_BOX_GAP = 60; // jarak maksimum label ke garis atas kotak (pt)
+const MIN_DETECTED_BOX_HEIGHT = 40;
+const MAX_DETECTED_BOX_HEIGHT = 140;
 
 type Matrix = [number, number, number, number, number, number];
 const multiply = (m: Matrix, n: Matrix): Matrix => [
@@ -48,7 +48,7 @@ async function horizontalLines(page: PDFPageProxy, ops: Record<string, number>) 
   return lines;
 }
 
-/** Mencari label "Disposisi <Jabatan>" terakhir pada surat asal dan kotak di bawahnya (bila ada). */
+/** Mencari label "Disposisi <Jabatan>" terakhir dan kotak yang memang sudah ada di bawahnya. */
 async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
   // Dimuat saat runtime dari node_modules (bukan di-bundle webpack); berkasnya disertakan lewat outputFileTracingIncludes.
   const pdfjs = await import(/* webpackIgnore: true */ "pdfjs-dist/legacy/build/pdf.mjs");
@@ -66,13 +66,22 @@ async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
 
       // Kotak = dua garis mendatar terdekat di bawah label, selebar kotak.
       const below = (await horizontalLines(page, pdfjs.OPS as unknown as Record<string, number>))
-        .filter((l) => l.y < labelBaseline && labelBaseline - l.y <= MAX_BOX_GAP + 400 && Math.abs(l.x - labelX) < 12)
+        .filter((line) => line.y < labelBaseline
+          && labelBaseline - line.y > 0
+          && labelBaseline - line.y <= MAX_BOX_GAP
+          && Math.abs(line.x - labelX) < 12)
         .sort((a, b) => b.y - a.y);
-      const top = below.find((l) => labelBaseline - l.y <= MAX_BOX_GAP);
-      const bottom = top && below.find((l) => l.y < top.y - 20 && Math.abs(l.width - top.width) < 4);
-      const box = top && bottom
-        ? { x: top.x, y: bottom.y, width: top.width, height: top.y + top.height - bottom.y }
-        : null;
+      const top = below[0];
+      const bottom = top && below.find((line) => {
+        const height = top.y - line.y;
+        return height >= MIN_DETECTED_BOX_HEIGHT
+          && height <= MAX_DETECTED_BOX_HEIGHT
+          && Math.abs(line.x - top.x) < 4
+          && Math.abs(line.width - top.width) < 4;
+      });
+      if (!top || !bottom) return null;
+      const box = { x: top.x, y: bottom.y, width: top.width, height: top.y + top.height - bottom.y };
+      if (box.width < 120 || box.height < MIN_DETECTED_BOX_HEIGHT) return null;
       return { pageIndex: n - 1, labelX, labelBaseline, box };
     }
     return null;
@@ -108,26 +117,21 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
  */
 export async function placeDispositionResult(original: Uint8Array, text: string): Promise<Uint8Array> {
   const found = await findDisposition(original).catch(() => null);
-  if (!found) throw new DispositionResultError("Surat asal tidak memiliki kotak disposisi, sehingga hasil tidak dapat dituliskan.");
+  if (!found) throw new DispositionResultError("Kotak disposisi pada surat asal tidak terdeteksi. PDF asli tidak diubah.");
 
   const pdf = await PDFDocument.load(original, { updateMetadata: false });
   const page = pdf.getPage(found.pageIndex);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const existing = found.box;
-  const left = existing ? existing.x : found.labelX;
-  const boxWidth = existing ? existing.width : page.getWidth() - 2 * found.labelX;
-  const top = existing ? existing.y + existing.height : found.labelBaseline - 8;
-  const floor = existing ? existing.y : BOTTOM_MARGIN;
+  const box = found.box;
+  const left = box.x;
+  const boxWidth = box.width;
+  const top = box.y + box.height;
 
   for (const size of FONT_SIZES) {
     const lineHeight = size * 1.35;
     const lines = wrap(text, font, size, boxWidth - 2 * PADDING);
     const needed = lines.length * lineHeight + 2 * PADDING;
-    if (existing ? needed > existing.height : top - Math.max(MIN_BOX_HEIGHT, needed) < floor) continue;
-    if (!existing) {
-      const height = Math.max(MIN_BOX_HEIGHT, needed);
-      page.drawRectangle({ x: left, y: top - height, width: boxWidth, height, borderColor: rgb(0, 0, 0), borderWidth: 0.75 });
-    }
+    if (needed > box.height || lines.some((line) => font.widthOfTextAtSize(line, size) > boxWidth - 2 * PADDING)) continue;
     lines.forEach((line, i) =>
       page.drawText(line, { x: left + PADDING, y: top - PADDING - size - i * lineHeight + 2, size, font, color: rgb(0, 0, 0) }),
     );
