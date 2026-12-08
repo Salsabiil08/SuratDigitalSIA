@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { requireSuperAdmin } from '@/server/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { storeBytes } from '@/server/letter-workflow';
-import { validateLetterhead, validateDispositionLetterhead } from '@/server/letterhead';
+import { sanitizeLetterhead, validateLetterhead, validateDispositionLetterhead } from '@/server/letterhead';
 import { PageHeader } from '@/components/ui/page-header';
 import { MasterLetterManagement, type LetterheadVersion } from './management-client';
 
@@ -16,7 +16,7 @@ async function publish(form:FormData) {
   if(!(file instanceof File)||!file.size||file.size>3*1024*1024||!/^([^/\\\p{Cc}]{1,250})\.docx$/iu.test(file.name))
     return {error:'Pilih berkas DOCX kop maksimal 3 MB dengan nama yang valid.'};
   try {
-    const bytes=new Uint8Array(await file.arrayBuffer());
+    const bytes=await sanitizeLetterhead(new Uint8Array(await file.arrayBuffer()));
     if(variant==='WITH_DISPOSITION')await validateDispositionLetterhead(bytes);else await validateLetterhead(bytes);
     const document=await storeBytes(actor.id,bytes,'DOCX');
     const db=createAdminClient();
