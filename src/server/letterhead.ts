@@ -14,17 +14,24 @@ export async function validateLetterhead(bytes:Uint8Array) {
   if(relations.some(xml=>/TargetMode\s*=\s*["']External["']/i.test(xml)))throw new Error('Gunakan kop dengan gambar lokal di dalam DOCX.');
 }
 
-/** Remove machine-specific Word attached-template references while keeping all embedded images/layout intact. */
+/** Remove a machine-specific attached Word template link without changing the visible letterhead. */
 export async function sanitizeLetterhead(bytes:Uint8Array) {
   const zip=await JSZip.loadAsync(bytes);
   const settingsFile=zip.file('word/settings.xml');
   const relsFile=zip.file('word/_rels/settings.xml.rels');
   if(settingsFile&&relsFile) {
-    let settings=await settingsFile.async('string');
-    let rels=await relsFile.async('string');
-    const attached=settings.match(/<w:attachedTemplate\\b[^>]*\\br:id=[\"']([^\"']+)[\"'][^>]*\\/?\\s*>/);
-    if(attached) {
-      const id=attached[1]!.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\export type LetterheadVariant = 'STANDARD' | 'WITH_DISPOSITION';');
+    const settings=(await settingsFile.async('string')).replace(/<w:attachedTemplate\\b[^>]*\\/>/g,'');
+    const rels=(await relsFile.async('string')).replace(
+      /<Relationship\\b(?=[^>]*\\bType=[\"'][^\"']*\\/attachedTemplate[\"'])(?=[^>]*\\bTargetMode=[\"']External[\"'])[^>]*\\/>/g,
+      '',
+    );
+    zip.file('word/settings.xml',settings);
+    zip.file('word/_rels/settings.xml.rels',rels);
+  }
+  return new Uint8Array(await zip.generateAsync({type:'uint8array'}));
+}
+
+export type LetterheadVariant = 'STANDARD' | 'WITH_DISPOSITION';');
       const relation=new RegExp('<Relationship\\\\b(?=[^>]*\\\\bId=[\"\\']'+id+'[\"\\'])(?=[^>]*\\\\bType=[\"\\'][^\"\\']*\\\\/attachedTemplate[\"\\'])[^>]*/>');
       rels=rels.replace(relation,'');
       settings=settings.replace(attached[0],'');
