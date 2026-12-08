@@ -28,12 +28,12 @@ it('replaces only the official SIG image and preserves the logo box and all othe
     {width:300000,height:300000},
   ]);
   expect(header).toContain('<a:srcRect l="10000" t="27000" r="10000" b="27000"/>');
-  expect(relationships).toContain('Target="media/siadocs-sig-official.jpg"');
+  expect(relationships).toContain('Target="media/siadocs-sig-official.png"');
   expect(relationships).toContain('Id="SIA"');
   expect(relationships).toContain('Target="media/sia.png"');
-  expect(Buffer.from(await result.file('word/media/siadocs-sig-official.jpg')!.async('nodebuffer'))).toEqual(officialLogo);
+  expect(Buffer.from(await result.file('word/media/siadocs-sig-official.png')!.async('nodebuffer'))).toEqual(officialLogo);
   expect(await result.file('word/media/sia.png')!.async('nodebuffer')).toEqual(Buffer.from([4,5,6]));
-  expect((await result.file('[Content_Types].xml')!.async('string'))).toContain('Extension="jpg"');
+  expect((await result.file('[Content_Types].xml')!.async('string'))).toContain('Extension="png"');
   expect(header).toContain(sia);
   expect(header).toContain(decoration);
 });
