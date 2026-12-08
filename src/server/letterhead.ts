@@ -34,3 +34,12 @@ export async function downloadLetterhead(path:string,hash:string) {
   if(digest(bytes)!==hash)throw new Error('Berkas master kop tidak sesuai catatan.');
   return bytes;
 }
+
+/** Template disposisi harus menyediakan label dan tabel berkotak di dokumen utama. */
+export async function validateDispositionLetterhead(bytes:Uint8Array) {
+  await validateLetterhead(bytes);
+  const zip=await JSZip.loadAsync(bytes);
+  const body=await zip.file('word/document.xml')?.async('string')||'';
+  if(!/Disposisi\\s+[\\s\\S]{1,100}?<\\/w:t>/i.test(body) || !/<w:tblBorders>[\\s\\S]*?<\\/w:tblBorders>/.test(body) || !/<w:tbl>[\\s\\S]*?<\\/w:tbl>/.test(body))
+    throw new Error('Kop khusus disposisi wajib memuat judul Disposisi dan tabel kotak disposisi ber-border pada halaman surat.');
+}
