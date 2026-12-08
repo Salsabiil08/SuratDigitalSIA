@@ -45,7 +45,7 @@ export async function GET(
     // Existing generated external/billing PDFs are normalized on the served copy only.
     // The immutable Supabase snapshot and its audit hash are never overwritten.
     if(!original&&!letter.number_only_import&&letter.source!=='UPLOAD'&&doc.format==='PDF') {
-      bytes=await normalizeLetterheadPdfLogo(bytes,letter.type?.category);
+      bytes=Buffer.from(await normalizeLetterheadPdfLogo(bytes,letter.type?.category));
     }
     if(context.recipientRole && context.dispatch && request.method==='GET'){
       const matches=doc.version.id===context.dispatch.version_id && doc.version.file_hash===context.dispatch.file_hash;
