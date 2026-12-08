@@ -20,9 +20,9 @@ export async function sanitizeLetterhead(bytes:Uint8Array) {
   const settingsFile=zip.file('word/settings.xml');
   const relsFile=zip.file('word/_rels/settings.xml.rels');
   if(settingsFile&&relsFile) {
-    const settings=(await settingsFile.async('string')).replace(/<w:attachedTemplate\\b[^>]*\\/>/g,'');
+    const settings=(await settingsFile.async('string')).replace(/<w:attachedTemplate\b[^>]*\/>/g,'');
     const rels=(await relsFile.async('string')).replace(
-      /<Relationship\\b(?=[^>]*\\bType=[\"'][^\"']*\\/attachedTemplate[\"'])(?=[^>]*\\bTargetMode=[\"']External[\"'])[^>]*\\/>/g,
+      /<Relationship\b(?=[^>]*\bType=["'][^"']*\/attachedTemplate["'])(?=[^>]*\bTargetMode=["']External["'])[^>]*\/>/g,
       '',
     );
     zip.file('word/settings.xml',settings);
