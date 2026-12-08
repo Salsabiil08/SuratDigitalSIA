@@ -24,6 +24,7 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array) {
     let xml=await file.async('string');
     const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
     const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
+    if(logoDrawings.length<2)continue;
     const sigLogo=logoDrawings[0];
     if(!sigLogo)continue;
     const extent=sigLogo.match(/<wp:extent\b([^>]*)\/>/);
