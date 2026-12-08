@@ -4,10 +4,13 @@ import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
 import { CANONICAL_HEADER_SHA256, LETTERHEAD_SVG } from '@/lib/letterhead-preview';
 import { hashBytes } from '@/server/letter-workflow';
+import { normalizeLetterheadLogos } from '@/server/letterhead';
 
 const browserScripts = join(process.cwd(), 'node_modules');
 
-export async function renderFinalPdf(bytes: Uint8Array) {
+export async function renderFinalPdf(inputBytes: Uint8Array) {
+  // Render a normalized presentation copy; do not rewrite the stored signed source.
+  const bytes = await normalizeLetterheadLogos(inputBytes);
   const archive = await JSZip.loadAsync(bytes);
   const header = await archive.file('word/header1.xml')?.async('uint8array');
   const body = await archive.file('word/document.xml')?.async('string') || '';
