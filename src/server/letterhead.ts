@@ -14,21 +14,21 @@ const EMU_PER_INCH=914400;
 export async function normalizeLetterheadLogos(bytes:Uint8Array) {
   const zip=await JSZip.loadAsync(bytes);
   let changed=false;
-  const headers=Object.keys(zip.files).filter(path=>/^word\\/header\\d+\\.xml$/.test(path));
+  const headers=Object.keys(zip.files).filter(path=>/^word\/header\d+\.xml$/.test(path));
   for(const path of headers) {
     const file=zip.file(path);
     if(!file)continue;
     let xml=await file.async('string');
-    const drawings=xml.match(/<wp:(?:inline|anchor)\\b[\\s\\S]*?<\\/wp:(?:inline|anchor)>/g)||[];
-    const logoDrawings=drawings.filter(drawing=>/<a:blip\\b/.test(drawing)&&/<wp:extent\\b/.test(drawing));
+    const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
+    const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
     // SIG is the first (left-hand) logo in the external and billing templates.
     // Preserve the SIA logo and all other header formatting exactly as authored.
     if(logoDrawings.length!==2)continue;
     const sigLogo=logoDrawings[0]!;
-    const extent=sigLogo.match(/<wp:extent\\b([^>]*)\\/>/);
+    const extent=sigLogo.match(/<wp:extent\b([^>]*)\/>/);
     if(!extent)continue;
-    const cx=Number(extent[1]?.match(/\\bcx="(\\d+)"/)?.[1]);
-    const cy=Number(extent[1]?.match(/\\bcy="(\\d+)"/)?.[1]);
+    const cx=Number(extent[1]?.match(/\bcx="(\d+)"/)?.[1]);
+    const cy=Number(extent[1]?.match(/\bcy="(\d+)"/)?.[1]);
     if(!cx||!cy)continue;
     const maxHeight=Math.round(0.32*EMU_PER_INCH);
     const maxWidth=Math.round(0.95*EMU_PER_INCH);
@@ -37,11 +37,11 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array) {
     let width=Math.round(height*ratio);
     if(width>maxWidth){width=maxWidth;height=Math.round(width/ratio);}
     const resize=(tag:string)=>tag
-      .replace(/\\bcx="\\d+"/, `cx="${width}"`)
-      .replace(/\\bcy="\\d+"/, `cy="${height}"`);
+      .replace(/\bcx="\d+"/, 'cx="'+width+'"')
+      .replace(/\bcy="\d+"/, 'cy="'+height+'"');
     const normalized=sigLogo
       .replace(extent[0],resize(extent[0]))
-      .replace(/<a:ext\\b[^>]*\\/>/,tag=>resize(tag));
+      .replace(/<a:ext\b[^>]*\/>/,tag=>resize(tag));
     if(normalized===sigLogo)continue;
     xml=xml.replace(sigLogo,normalized);
     zip.file(path,xml);
