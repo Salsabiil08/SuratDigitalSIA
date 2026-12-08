@@ -46,8 +46,9 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array) {
       if(!/<a:blip\b/.test(drawing))return drawing;
       const extent=drawing.match(/<wp:extent\b([^>]*)\/>/);
       if(!extent)return drawing;
-      const cx=Number(extent[1].match(/\bcx="(\d+)"/)?.[1]);
-      const cy=Number(extent[1].match(/\bcy="(\d+)"/)?.[1]);
+      const attributes=extent[1]??"";
+      const cx=Number(attributes.match(/\bcx="(\d+)"/)?.[1]);
+      const cy=Number(attributes.match(/\bcy="(\d+)"/)?.[1]);
       if(!cx||!cy)return drawing;
       const targetHeight=Math.round(0.42*EMU_PER_INCH);
       const maxWidth=Math.round(1.9*EMU_PER_INCH);
