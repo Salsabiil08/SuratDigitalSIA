@@ -16,8 +16,9 @@ it('resizes only the left SIG logo and preserves SIA logo and header layout',asy
   const header=await result.file('word/header1.xml')!.async('string');
   const extents=Array.from(header.matchAll(/<wp:extent cx="(\d+)" cy="(\d+)"\/>/g),m=>({width:Number(m[1]),height:Number(m[2])}));
   expect(extents).toHaveLength(2);
-  expect(extents[0]!.height).toBe(Math.round(0.32*914400));
+  expect(extents[0]!.height).toBe(Math.round(0.58*914400));
   expect(extents[0]!.width/extents[0]!.height).toBeCloseTo(2);
+  expect(extents[0]!.width).toBe(Math.round(0.58*914400*2));
   expect(extents[1]).toEqual({width:1500000,height:450000});
   expect(header).not.toContain('<w:jc');
   expect(header).not.toContain('<w:vAlign');
