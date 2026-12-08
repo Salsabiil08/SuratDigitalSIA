@@ -74,7 +74,7 @@ export function MasterLetterManagement({versions,banks,publish,saveBank}:{
       addLabel="Tambah Bank" onAdd={()=>setBank('new')} onEdit={setBank}/>}
     {dialog?.kind==='upload'&&<MasterDialog title={`Unggah kop · ${selectedType?.label}`} close={()=>setDialog(null)} save={publish} submit="Unggah dan Aktifkan">
       <input type="hidden" name="jenis" value={dialog.type}/><input type="hidden" name="variant" value={dialog.variant}/>
-      <Field label="Berkas kop DOCX" htmlFor="new-letterhead" required hint="Maksimal 3 MB. Letakkan kop di bagian header Word.{dialog.variant==='WITH_DISPOSITION'?' Wajib berisi judul Disposisi dan tabel kotak disposisi ber-border.':''}">
+      <Field label="Berkas kop DOCX" htmlFor="new-letterhead" required hint="Maksimal 3 MB. Letakkan kop di bagian header Word. Untuk varian disposisi, sistem otomatis menambahkan label dan kotak disposisi pada isi surat.">
         <Input id="new-letterhead" name="kop" type="file" accept=".docx" required/>
       </Field>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" required className="mt-1"/>
