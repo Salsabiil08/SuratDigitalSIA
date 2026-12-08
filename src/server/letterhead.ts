@@ -7,9 +7,9 @@ const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex'
 const EMU_PER_INCH=914400;
 
 /**
- * Normalize the two image logos in external/billing letterhead headers.
+ * Resize only the left-hand SIG logo in external/billing letterhead headers.
  * Work on a downloaded copy only: the original Storage object and its hash remain untouched.
- * Single-logo headers (including the internal letterhead) are deliberately left unchanged.
+ * SIA and single-logo headers (including the internal letterhead) remain unchanged.
  */
 export async function normalizeLetterheadLogos(bytes:Uint8Array) {
   const zip=await JSZip.loadAsync(bytes);
