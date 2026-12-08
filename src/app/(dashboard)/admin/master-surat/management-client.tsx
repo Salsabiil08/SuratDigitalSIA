@@ -8,12 +8,13 @@ import { Card } from '@/components/ui/card';
 import { Field, Input, Select } from '@/components/ui/field';
 import { Tabs } from '@/components/ui/tabs';
 
-export type LetterheadVersion={id:string;type:string;version:number;is_active:boolean;fileName:string|null;uploadedAt:string|null;uploadedBy:string|null};
+export type LetterheadVersion={id:string;type:string;variant:'STANDARD'|'WITH_DISPOSITION';version:number;is_active:boolean;fileName:string|null;uploadedAt:string|null;uploadedBy:string|null};
 type Bank={id:string;code:string|null;name:string;is_active:boolean};
 const types=[
-  {id:'IN',label:'Surat Internal'},
-  {id:'KRE',label:'Surat Eksternal'},
-  {id:'Tag',label:'Surat Pengantar Tagihan'},
+  {id:'IN',variant:'STANDARD' as const,label:'Surat Internal'},
+  {id:'IN',variant:'WITH_DISPOSITION' as const,label:'Surat Internal dengan Disposisi'},
+  {id:'KRE',variant:'STANDARD' as const,label:'Surat Eksternal'},
+  {id:'Tag',variant:'STANDARD' as const,label:'Surat Pengantar Tagihan'},
 ];
 const dateTime=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'});
 const url=(row:LetterheadVersion)=>`/api/admin/kop/${row.id}`;
@@ -27,7 +28,7 @@ function Metadata({row}:{row:LetterheadVersion}) {
   </dl>;
 }
 
-type KopDialog={kind:'upload'|'history';type:string}|{kind:'preview';row:LetterheadVersion};
+type KopDialog={kind:'upload'|'history';type:string;variant:'STANDARD'|'WITH_DISPOSITION'}|{kind:'preview';row:LetterheadVersion};
 
 export function MasterLetterManagement({versions,banks,publish,saveBank}:{
   versions:LetterheadVersion[];banks:Bank[];publish:SaveMaster;saveBank:SaveMaster;
@@ -35,15 +36,15 @@ export function MasterLetterManagement({versions,banks,publish,saveBank}:{
   const [tab,setTab]=useState('kop');
   const [dialog,setDialog]=useState<KopDialog|null>(null);
   const [bank,setBank]=useState<Bank|'new'|null>(null);
-  const selectedType=dialog && 'type' in dialog ? types.find(type=>type.id===dialog.type) : undefined;
+  const selectedType=dialog && 'type' in dialog ? types.find(type=>type.id===dialog.type&&type.variant===dialog.variant) : undefined;
 
   return <>
     <Tabs tabs={[{id:'kop',label:'Kop Surat'},{id:'bank',label:'Master Bank'}]} activeTab={tab} onChange={setTab}/>
     {tab==='kop' ? <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
       {types.map(type=>{
-        const active=versions.find(row=>row.type===type.id&&row.is_active);
-        const hasHistory=versions.some(row=>row.type===type.id);
-        return <Card key={type.id} className="flex min-w-0 flex-col gap-4 p-4">
+        const active=versions.find(row=>row.type===type.id&&row.variant===type.variant&&row.is_active);
+        const hasHistory=versions.some(row=>row.type===type.id&&row.variant===type.variant);
+        return <Card key={`${type.id}-${type.variant}`} className="flex min-w-0 flex-col gap-4 p-4">
           <div className="flex items-start justify-between gap-2">
             <h2 className="font-bold">{type.label}</h2>
             {active&&<MasterStatus active/>}
@@ -57,12 +58,12 @@ export function MasterLetterManagement({versions,banks,publish,saveBank}:{
             <p>Unggah berkas DOCX untuk jenis surat ini.</p>
           </div>}
           <div className="mt-auto flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={()=>setDialog({kind:'upload',type:type.id})}>{active?'Ganti Kop':'Unggah Kop'}</Button>
+            <Button size="sm" onClick={()=>setDialog({kind:'upload',type:type.id,variant:type.variant})}>{active?'Ganti Kop':'Unggah Kop'}</Button>
             {active&&<>
               <Button size="sm" variant="secondary" onClick={()=>setDialog({kind:'preview',row:active})}>Lihat Pratinjau</Button>
               <a href={url(active)} className="rounded-lg px-2 py-2 text-sm font-semibold text-brand-red underline">Unduh</a>
             </>}
-            {hasHistory&&<Button size="sm" variant="ghost" onClick={()=>setDialog({kind:'history',type:type.id})}>Riwayat Versi</Button>}
+            {hasHistory&&<Button size="sm" variant="ghost" onClick={()=>setDialog({kind:'history',type:type.id,variant:type.variant})}>Riwayat Versi</Button>}
           </div>
         </Card>;
       })}
@@ -72,19 +73,19 @@ export function MasterLetterManagement({versions,banks,publish,saveBank}:{
     ]} searchText={row=>`${row.code||''} ${row.name}`} searchLabel="Cari kode atau nama bank"
       addLabel="Tambah Bank" onAdd={()=>setBank('new')} onEdit={setBank}/>}
     {dialog?.kind==='upload'&&<MasterDialog title={`Unggah kop · ${selectedType?.label}`} close={()=>setDialog(null)} save={publish} submit="Unggah dan Aktifkan">
-      <input type="hidden" name="jenis" value={dialog.type}/>
-      <Field label="Berkas kop DOCX" htmlFor="new-letterhead" required hint="Maksimal 3 MB. Letakkan kop di bagian header Word.">
+      <input type="hidden" name="jenis" value={dialog.type}/><input type="hidden" name="variant" value={dialog.variant}/>
+      <Field label="Berkas kop DOCX" htmlFor="new-letterhead" required hint="Maksimal 3 MB. Letakkan kop di bagian header Word. Untuk varian disposisi, sistem otomatis menambahkan label dan kotak disposisi pada isi surat.">
         <Input id="new-letterhead" name="kop" type="file" accept=".docx" required/>
       </Field>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" required className="mt-1"/>
-        <span>Aktifkan kop ini untuk surat baru. Versi sebelumnya tetap tersedia dalam riwayat.</span>
+        <span>Aktifkan kop ini untuk surat baru dengan varian yang dipilih. Versi sebelumnya tetap tersedia dalam riwayat.</span>
       </label>
     </MasterDialog>}
     {dialog?.kind==='preview'&&<MasterDialog title={`Pratinjau kop · Versi ${dialog.row.version}`} close={()=>setDialog(null)}>
       <DocumentPreview url={url(dialog.row)+'?preview=1'} format="DOCX"/>
     </MasterDialog>}
     {dialog?.kind==='history'&&<MasterDialog title={`Riwayat versi · ${selectedType?.label}`} close={()=>setDialog(null)}>
-      <ul className="space-y-3">{versions.filter(row=>row.type===dialog.type).map(row=><li key={row.id} className="space-y-3 rounded-xl border p-4">
+      <ul className="space-y-3">{versions.filter(row=>row.type===dialog.type&&row.variant===dialog.variant).map(row=><li key={row.id} className="space-y-3 rounded-xl border p-4">
         <div className="flex items-center justify-between gap-2"><p className="font-semibold">Versi {row.version}</p><MasterStatus active={row.is_active}/></div>
         <Metadata row={row}/>
         <div className="flex items-center gap-2">

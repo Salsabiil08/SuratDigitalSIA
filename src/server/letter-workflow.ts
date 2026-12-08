@@ -335,7 +335,7 @@ export async function saveDraft(
       signerName: signers[0]?.name || user.fullName,
       signerTitle: signers[0]?.title || user.unit?.name,
       signaturePlaceholders: true,
-    },await getLetterhead(input.letterTypeCode));
+    },await getLetterhead(input.letterTypeCode, input.letterTypeCode === 'IN' && input.includeDisposition ? 'WITH_DISPOSITION' : 'STANDARD'));
     format = "DOCX";
   }
   const numberOnlyImport=input.source==="UPLOAD" && !input.manualNumberId;

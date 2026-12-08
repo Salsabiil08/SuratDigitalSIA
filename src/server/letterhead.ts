@@ -14,11 +14,13 @@ export async function validateLetterhead(bytes:Uint8Array) {
   if(relations.some(xml=>/TargetMode\s*=\s*["']External["']/i.test(xml)))throw new Error('Gunakan kop dengan gambar lokal di dalam DOCX.');
 }
 
-export async function getLetterhead(code:string) {
+export type LetterheadVariant = 'STANDARD' | 'WITH_DISPOSITION';
+
+export async function getLetterhead(code:string, variant:LetterheadVariant='STANDARD') {
   const db=createAdminClient();
   const {data,error}=await db.from('letter_templates')
     .select('template_path,template_hash,letter_types!inner(code)')
-    .eq('letter_types.code',code).eq('is_active',true).not('template_path','is',null).maybeSingle();
+    .eq('letter_types.code',code).eq('template_variant',variant).eq('is_active',true).not('template_path','is',null).maybeSingle();
   if(error)throw new Error('Master kop belum dapat dimuat.');
   if(!data)return undefined;
   return downloadLetterhead(data.template_path,data.template_hash);
@@ -31,4 +33,11 @@ export async function downloadLetterhead(path:string,hash:string) {
   const bytes=new Uint8Array(await object.data.arrayBuffer());
   if(digest(bytes)!==hash)throw new Error('Berkas master kop tidak sesuai catatan.');
   return bytes;
+}
+
+/** Validasi varian disposisi tetap memakai validasi kop DOCX standar.
+ * Isi surat dan kotak disposisi dibentuk oleh generator SIADocs, bukan disalin dari body unggahan.
+ */
+export async function validateDispositionLetterhead(bytes:Uint8Array) {
+  await validateLetterhead(bytes);
 }

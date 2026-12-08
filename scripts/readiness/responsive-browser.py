@@ -72,7 +72,7 @@ async def main():
    await page.locator('#official-sender').select_option('second-gm')
    check(await page.locator('#automatic-approver').inner_text()=='Pejabat GM Kedua',('R05',width,'selected eligible sender approves'))
    await page.goto(base+'/?page=master-letter')
-   check(await page.get_by_text('Belum ada kop aktif',exact=True).count()==3,('master kop',width,'empty states per type'))
+   check(await page.get_by_text('Belum ada kop aktif',exact=True).count()==4,('master kop',width,'empty states per type'))
    await page.get_by_role('button',name='Unggah Kop',exact=True).first.click()
    modal=page.get_by_role('dialog')
    await modal.get_by_role('button',name='Unggah dan Aktifkan').click()
