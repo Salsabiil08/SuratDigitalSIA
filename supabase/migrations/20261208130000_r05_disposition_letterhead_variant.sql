@@ -22,7 +22,7 @@ begin
   if p_type is distinct from 'IN' or p_variant is distinct from 'WITH_DISPOSITION' then
     raise exception 'Varian kop disposisi hanya tersedia untuk Surat Internal.';
   end if;
-  if p_filename is null or length(p_filename)>255 or p_filename !~* '\\.docx$'
+  if p_filename is null or length(p_filename)>255 or p_filename !~* '\.docx$'
      or p_filename ~ '[[:cntrl:]/\\]' then
     raise exception 'Nama berkas DOCX tidak valid.';
   end if;
