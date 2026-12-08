@@ -60,7 +60,8 @@ export async function downloadVersion(letter: any, materialize = true) {
     throw new Error("Hash dokumen berbeda dari catatan versi.");
   // Normalize only the presentation copy after verifying the immutable stored hash.
   // The original Storage object, version metadata, and audit evidence are untouched.
-  const bytes = version.file_format === "DOCX"
+  const needsSigLogo = letter.type?.category === "EXTERNAL" || letter.type?.category === "BILLING" || letter.type?.code === "KRE";
+  const bytes = version.file_format === "DOCX" && needsSigLogo && letter.source !== "UPLOAD" && !letter.number_only_import
     ? Buffer.from(await normalizeLetterheadLogos(storedBytes))
     : storedBytes;
   return {
