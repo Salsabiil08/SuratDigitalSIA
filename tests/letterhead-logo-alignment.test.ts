@@ -15,7 +15,7 @@ it('normalizes the first SIG logo even when the header contains more than two im
   const normalized=await normalizeLetterheadLogos(original);
   const result=await JSZip.loadAsync(normalized);
   const header=await result.file('word/header1.xml')!.async('string');
-  const extents=Array.from(header.matchAll(/<wp:extent cx="(\\d+)" cy="(\\d+)"\\/>/g),m=>({width:Number(m[1]),height:Number(m[2])}));
+  const extents=Array.from(header.matchAll(/<wp:extent cx="(\d+)" cy="(\d+)"\/>/g),m=>({width:Number(m[1]),height:Number(m[2])}));
   expect(extents).toHaveLength(3);
   expect(extents[0]!.width).toBe(Math.round(1.35*914400));
   expect(extents[0]!.height).toBe(Math.round(0.675*914400));
