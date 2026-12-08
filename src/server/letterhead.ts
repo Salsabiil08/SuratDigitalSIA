@@ -31,18 +31,9 @@ export async function sanitizeLetterhead(bytes:Uint8Array) {
   return new Uint8Array(await zip.generateAsync({type:'uint8array'}));
 }
 
-export type LetterheadVariant = 'STANDARD' | 'WITH_DISPOSITION';');
-      const relation=new RegExp('<Relationship\\\\b(?=[^>]*\\\\bId=[\"\\']'+id+'[\"\\'])(?=[^>]*\\\\bType=[\"\\'][^\"\\']*\\\\/attachedTemplate[\"\\'])[^>]*/>');
-      rels=rels.replace(relation,'');
-      settings=settings.replace(attached[0],'');
-      zip.file('word/settings.xml',settings);
-      zip.file('word/_rels/settings.xml.rels',rels);
-    }
-  }
-  return new Uint8Array(await zip.generateAsync({type:'uint8array'}));
-}
-
 export type LetterheadVariant = 'STANDARD' | 'WITH_DISPOSITION';
+
+
 
 export async function getLetterhead(code:string, variant:LetterheadVariant='STANDARD') {
   const db=createAdminClient();
