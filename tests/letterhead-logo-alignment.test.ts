@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { normalizeLetterheadLogos } from '../src/server/letterhead';
 
-const drawing=(name:string,cx:number,cy:number)=>\`<w:p><w:r><w:drawing><wp:inline><wp:extent cx="\${cx}" cy="\${cy}"/><wp:docPr name="\${name}"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="\${name}"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="\${cx}" cy="\${cy}"/></a:xfrm></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>\`;
+const drawing=(name:string,cx:number,cy:number)=>'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr name="'+name+'"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="'+name+'"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 
 it('replaces only the official SIG image and preserves the logo box and all other header content',async()=>{
   const zip=new JSZip();
@@ -11,7 +11,7 @@ it('replaces only the official SIG image and preserves the logo box and all othe
   const sig=drawing('SIG',900000,450000);
   const sia=drawing('SIA',1500000,450000);
   const decoration=drawing('DECORATION',300000,300000);
-  zip.file('word/header1.xml',\`<w:hdr><w:tbl><w:tr><w:tc><w:tcPr></w:tcPr>\${sig}</w:tc><w:tc><w:tcPr></w:tcPr>\${sia}</w:tc><w:tc>\${decoration}</w:tc></w:tr></w:tbl></w:hdr>\`);
+  zip.file('word/header1.xml','<w:hdr><w:tbl><w:tr><w:tc><w:tcPr></w:tcPr>'+sig+'</w:tc><w:tc><w:tcPr></w:tcPr>'+sia+'</w:tc><w:tc>'+decoration+'</w:tc></w:tr></w:tbl></w:hdr>');
   zip.file('word/_rels/header1.xml.rels','<Relationships><Relationship Id="SIG" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/sig-old.png"/><Relationship Id="SIA" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/sia.png"/></Relationships>');
   zip.file('word/media/sig-old.png',Buffer.from([1,2,3]));
   zip.file('word/media/sia.png',Buffer.from([4,5,6]));
@@ -40,7 +40,7 @@ it('replaces only the official SIG image and preserves the logo box and all othe
 
 it('leaves a single-logo header unchanged',async()=>{
   const zip=new JSZip();
-  zip.file('word/header1.xml',\`<w:hdr>\${drawing('SIA',1500000,450000)}</w:hdr>\`);
+  zip.file('word/header1.xml','<w:hdr>'+drawing('SIA',1500000,450000)+'</w:hdr>');
   const original=new Uint8Array(await zip.generateAsync({type:'uint8array'}));
   const normalized=await normalizeLetterheadLogos(original);
   expect(Buffer.from(normalized).equals(Buffer.from(original))).toBe(true);
