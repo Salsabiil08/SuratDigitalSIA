@@ -23,10 +23,10 @@ begin
     raise exception 'Varian kop disposisi hanya tersedia untuk Surat Internal.';
   end if;
   if p_filename is null or length(p_filename)>255 or p_filename !~* '\\.docx$'
-     or p_filename ~ '[[:cntrl:]/\\\\]' then
+     or p_filename ~ '[[:cntrl:]/\\]' then
     raise exception 'Nama berkas DOCX tidak valid.';
   end if;
-  if split_part(coalesce(p_path,''),'/',1)<>p_actor::text
+  if p_path is null or p_hash is null or split_part(coalesce(p_path,''),'/',1)<>p_actor::text
      or p_hash !~ '^[0-9a-f]{64}$'
      or not exists(select 1 from storage.objects where bucket_id='letter-documents' and name=p_path) then
     raise exception 'Berkas kop belum sah.';
