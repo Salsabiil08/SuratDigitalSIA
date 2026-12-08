@@ -1,5 +1,5 @@
 import { positionWithUnit } from '@/domain/person-identity';
-import { getLetterhead } from "@/server/letterhead";
+import { getLetterhead, normalizeLetterheadLogos } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
 import {storeAttachment,removeAttachments} from "@/server/attachments";
 import {validateBillingItems,billingItemsWithSharedPayment} from '@/domain/billing';
@@ -55,9 +55,14 @@ export async function downloadVersion(letter: any, materialize = true) {
     .download(version.storage_path);
   if (error || !data)
     throw new Error("Dokumen belum dapat diambil. Silakan coba kembali.");
-  const bytes = Buffer.from(await data.arrayBuffer());
-  if (version.file_hash && hashBytes(bytes) !== version.file_hash)
+  const storedBytes = Buffer.from(await data.arrayBuffer());
+  if (version.file_hash && hashBytes(storedBytes) !== version.file_hash)
     throw new Error("Hash dokumen berbeda dari catatan versi.");
+  // Normalize only the presentation copy after verifying the immutable stored hash.
+  // The original Storage object, version metadata, and audit evidence are untouched.
+  const bytes = version.file_format === "DOCX"
+    ? Buffer.from(await normalizeLetterheadLogos(storedBytes))
+    : storedBytes;
   return {
     bytes: materialize && !letter.manual_number_reservation_id && !letter.number_only_import
       ? await fillOfficialNumber(
