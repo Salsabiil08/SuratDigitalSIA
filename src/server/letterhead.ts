@@ -5,49 +5,61 @@ import { inspectDocument } from '@/lib/letter-document';
 
 const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex');
 const EMU_PER_INCH=914400;
+const SIG_LOGO_WIDTH=Math.round(1.35*EMU_PER_INCH);
+const SIG_LOGO_MAX_HEIGHT=Math.round(0.78*EMU_PER_INCH);
 
 /**
- * Resize only the left-hand SIG logo in two-logo letterhead headers, including existing document copies.
- * Work on a downloaded copy only: the original Storage object and its hash remain untouched.
- * SIA and single-logo headers remain unchanged.
+ * Normalize the left-hand SIG mark in external/billing letterhead headers.
+ * The uploaded templates may contain additional header drawings (for example
+ * decorative marks or image fallbacks), so the old "exactly two images" guard
+ * silently skipped the real production templates. The first image drawing in
+ * these approved two-logo templates is the SIG mark; later drawings (including
+ * the SIA logo) are deliberately left byte-for-byte unchanged.
+ *
+ * This is presentation-only: stored source bytes and their audit hashes remain
+ * untouched. downloadLetterhead() and downloadVersion() both use this function,
+ * so Master Kop and existing DOCX letters receive the same corrected copy.
  */
 export async function normalizeLetterheadLogos(bytes:Uint8Array) {
   const zip=await JSZip.loadAsync(bytes);
   let changed=false;
-  const headers=Object.keys(zip.files).filter(path=>/^word\/header\d+\.xml$/.test(path));
+  const headers=Object.keys(zip.files).filter(path=>/^word\\/header\\d+\\.xml$/.test(path));
   for(const path of headers) {
     const file=zip.file(path);
     if(!file)continue;
     let xml=await file.async('string');
-    const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
-    const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
-    // SIG is the first (left-hand) logo in the external and billing templates.
-    // Preserve the SIA logo and all other header formatting exactly as authored.
-    if(logoDrawings.length!==2)continue;
-    const sigLogo=logoDrawings[0]!;
-    const extent=sigLogo.match(/<wp:extent\b([^>]*)\/>/);
+    const drawings=xml.match(/<wp:(?:inline|anchor)\\b[\\s\\S]*?<\\/wp:(?:inline|anchor)>/g)||[];
+    const logoDrawings=drawings.filter(drawing=>/<a:blip\\b/.test(drawing)&&/<wp:extent\\b/.test(drawing));
+    // The SIG mark is the first left-to-right image in the external/billing header.
+    const sigLogo=logoDrawings[0];
+    if(!sigLogo)continue;
+    const extent=sigLogo.match(/<wp:extent\\b([^>]*)\\/>/);
     if(!extent)continue;
-    const cx=Number(extent[1]?.match(/\bcx="(\d+)"/)?.[1]);
-    const cy=Number(extent[1]?.match(/\bcy="(\d+)"/)?.[1]);
+    const cx=Number(extent[1]?.match(/\\bcx=["'](\\d+)["']/)?.[1]);
+    const cy=Number(extent[1]?.match(/\\bcy=["'](\\d+)["']/)?.[1]);
     if(!cx||!cy)continue;
-    const maxHeight=Math.round(0.58*EMU_PER_INCH);
-    const maxWidth=Math.round(1.45*EMU_PER_INCH);
+    // Match the official SIG mark's wide horizontal lockup while preserving
+    // the exact source aspect ratio and preventing a tall logo from overflowing.
     const ratio=cx/cy;
-    let height=maxHeight;
-    let width=Math.round(height*ratio);
-    if(width>maxWidth){width=maxWidth;height=Math.round(width/ratio);}
+    let width=SIG_LOGO_WIDTH;
+    let height=Math.round(width/ratio);
+    if(height>SIG_LOGO_MAX_HEIGHT) {
+      height=SIG_LOGO_MAX_HEIGHT;
+      width=Math.round(height*ratio);
+    }
     const resize=(tag:string)=>tag
-      .replace(/\bcx="\d+"/, 'cx="'+width+'"')
-      .replace(/\bcy="\d+"/, 'cy="'+height+'"');
+      .replace(/\\bcx=["']\\d+["']/, 'cx="'+width+'"')
+      .replace(/\\bcy=["']\\d+["']/, 'cy="'+height+'"');
     const normalized=sigLogo
       .replace(extent[0],resize(extent[0]))
-      .replace(/<a:ext\b[^>]*\/>/,tag=>resize(tag));
+      // Keep DrawingML's picture transform in sync with the outer extent.
+      .replace(/<a:ext\\b(?=[^>]*\\bcx=["']\\d+["'])(?=[^>]*\\bcy=["']\\d+["'])[^>]*\\/>/g,resize);
     if(normalized===sigLogo)continue;
     xml=xml.replace(sigLogo,normalized);
     zip.file(path,xml);
     changed=true;
   }
-  return changed?new Uint8Array(await zip.generateAsync({type:'uint8array'})):bytes;
+  return changed?new Uint8Array(await zip.generateAsync({type:'uint8array',compression:'DEFLATE'})):bytes;
 }
 
 export async function validateLetterhead(bytes:Uint8Array) {
