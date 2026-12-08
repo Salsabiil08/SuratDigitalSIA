@@ -42,9 +42,9 @@ export function MasterLetterManagement({versions,banks,publish,saveBank}:{
     <Tabs tabs={[{id:'kop',label:'Kop Surat'},{id:'bank',label:'Master Bank'}]} activeTab={tab} onChange={setTab}/>
     {tab==='kop' ? <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
       {types.map(type=>{
-        const active=versions.find(row=>row.type===type.id&&row.is_active);
-        const hasHistory=versions.some(row=>row.type===type.id);
-        return <Card key={type.id} className="flex min-w-0 flex-col gap-4 p-4">
+        const active=versions.find(row=>row.type===type.id&&row.variant===type.variant&&row.is_active);
+        const hasHistory=versions.some(row=>row.type===type.id&&row.variant===type.variant);
+        return <Card key={`${type.id}-${type.variant}`} className="flex min-w-0 flex-col gap-4 p-4">
           <div className="flex items-start justify-between gap-2">
             <h2 className="font-bold">{type.label}</h2>
             {active&&<MasterStatus active/>}
