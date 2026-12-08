@@ -21,39 +21,33 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array) {
     let xml=await file.async('string');
     const drawings=xml.match(/<wp:(?:inline|anchor)\\b[\\s\\S]*?<\\/wp:(?:inline|anchor)>/g)||[];
     const logoDrawings=drawings.filter(drawing=>/<a:blip\\b/.test(drawing)&&/<wp:extent\\b/.test(drawing));
-    // In the external and billing templates, SIG is the first (left-hand) logo.
-    // Keep the SIA logo and every other part of the header exactly as authored.
+    // SIG is the first (left-hand) logo in the external and billing templates.
+    // Preserve the SIA logo and all other header formatting exactly as authored.
     if(logoDrawings.length!==2)continue;
     const sigLogo=logoDrawings[0]!;
-    const normalized=sigLogo.replace(/<wp:extent\\b[^>]*\\/>/,tag=>{
-      const cx=Number(tag.match(/\\bcx="(\\d+)"/)?.[1]);
-      const cy=Number(tag.match(/\\bcy="(\\d+)"/)?.[1]);
-      if(!cx||!cy)return tag;
-      const maxHeight=Math.round(0.32*EMU_PER_INCH);
-      const maxWidth=Math.round(0.95*EMU_PER_INCH);
-      const ratio=cx/cy;
-      let height=maxHeight;
-      let width=Math.round(height*ratio);
-      if(width>maxWidth){width=maxWidth;height=Math.round(width/ratio);}
-      return tag.replace(/\\bcx="\\d+"/, `cx="${width}"`).replace(/\\bcy="\\d+"/, `cy="${height}"`);
-    }).replace(/<a:ext\\b[^>]*\\/>/,tag=>{
-      const extent=normalizedExtent(sigLogo);
-      return extent?tag.replace(/\\bcx="\\d+"/, `cx="${extent.cx}"`).replace(/\\bcy="\\d+"/, `cy="${extent.cy}"`):tag;
-    });
+    const extent=sigLogo.match(/<wp:extent\\b([^>]*)\\/>/);
+    if(!extent)continue;
+    const cx=Number(extent[1]?.match(/\\bcx="(\\d+)"/)?.[1]);
+    const cy=Number(extent[1]?.match(/\\bcy="(\\d+)"/)?.[1]);
+    if(!cx||!cy)continue;
+    const maxHeight=Math.round(0.32*EMU_PER_INCH);
+    const maxWidth=Math.round(0.95*EMU_PER_INCH);
+    const ratio=cx/cy;
+    let height=maxHeight;
+    let width=Math.round(height*ratio);
+    if(width>maxWidth){width=maxWidth;height=Math.round(width/ratio);}
+    const resize=(tag:string)=>tag
+      .replace(/\\bcx="\\d+"/, `cx="${width}"`)
+      .replace(/\\bcy="\\d+"/, `cy="${height}"`);
+    const normalized=sigLogo
+      .replace(extent[0],resize(extent[0]))
+      .replace(/<a:ext\\b[^>]*\\/>/,tag=>resize(tag));
     if(normalized===sigLogo)continue;
     xml=xml.replace(sigLogo,normalized);
     zip.file(path,xml);
     changed=true;
   }
   return changed?new Uint8Array(await zip.generateAsync({type:'uint8array'})):bytes;
-}
-
-function normalizedExtent(drawing:string) {
-  const tag=drawing.match(/<wp:extent\\b[^>]*\\/>/)?.[0];
-  if(!tag)return undefined;
-  const cx=Number(tag.match(/\\bcx="(\\d+)"/)?.[1]);
-  const cy=Number(tag.match(/\\bcy="(\\d+)"/)?.[1]);
-  return cx&&cy?{cx,cy}:undefined;
 }
 
 export async function validateLetterhead(bytes:Uint8Array) {
