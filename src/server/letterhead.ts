@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { PDFDocument, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from 'pdf-lib';
 import { createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { inspectDocument } from '@/lib/letter-document';
