@@ -14,59 +14,46 @@ const EMU_PER_INCH=914400;
 export async function normalizeLetterheadLogos(bytes:Uint8Array) {
   const zip=await JSZip.loadAsync(bytes);
   let changed=false;
-  const headers=Object.keys(zip.files).filter(path=>/^word\/header\d+\.xml$/.test(path));
+  const headers=Object.keys(zip.files).filter(path=>/^word\\/header\\d+\\.xml$/.test(path));
   for(const path of headers) {
     const file=zip.file(path);
     if(!file)continue;
     let xml=await file.async('string');
-    const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
-    const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
+    const drawings=xml.match(/<wp:(?:inline|anchor)\\b[\\s\\S]*?<\\/wp:(?:inline|anchor)>/g)||[];
+    const logoDrawings=drawings.filter(drawing=>/<a:blip\\b/.test(drawing)&&/<wp:extent\\b/.test(drawing));
+    // In the external and billing templates, SIG is the first (left-hand) logo.
+    // Keep the SIA logo and every other part of the header exactly as authored.
     if(logoDrawings.length!==2)continue;
-
-    xml=xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g,paragraph=>{
-      if(!/<wp:(?:inline|anchor)\b/.test(paragraph))return paragraph;
-      if(/<w:pPr\b[^>]*>/.test(paragraph)) {
-        return paragraph.replace(/<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>/,pPr=>{
-          if(/<w:jc\b/.test(pPr))return pPr.replace(/<w:jc\b[^>]*\/>/,'<w:jc w:val="center"/>');
-          return pPr.replace('</w:pPr>','<w:jc w:val="center"/></w:pPr>');
-        });
-      }
-      return paragraph.replace(/(<w:p\b[^>]*>)/,'$1<w:pPr><w:jc w:val="center"/></w:pPr>');
-    });
-
-    xml=xml.replace(/<w:tc\b[^>]*>[\s\S]*?<\/w:tc>/g,cell=>{
-      if(!/<wp:(?:inline|anchor)\b/.test(cell))return cell;
-      if(/<w:tcPr\b[^>]*>/.test(cell)) {
-        return cell.replace(/<w:tcPr\b[^>]*>/,'$&<w:vAlign w:val="center"/>');
-      }
-      return cell.replace(/(<w:tc\b[^>]*>)/,'$1<w:tcPr><w:vAlign w:val="center"/></w:tcPr>');
-    });
-
-    xml=xml.replace(/<wp:(inline|anchor)\b[\s\S]*?<\/wp:\1>/g,drawing=>{
-      if(!/<a:blip\b/.test(drawing))return drawing;
-      const extent=drawing.match(/<wp:extent\b([^>]*)\/>/);
-      if(!extent)return drawing;
-      const attributes=extent[1]??"";
-      const cx=Number(attributes.match(/\bcx="(\d+)"/)?.[1]);
-      const cy=Number(attributes.match(/\bcy="(\d+)"/)?.[1]);
-      if(!cx||!cy)return drawing;
-      const targetHeight=Math.round(0.42*EMU_PER_INCH);
-      const maxWidth=Math.round(1.9*EMU_PER_INCH);
+    const sigLogo=logoDrawings[0]!;
+    const normalized=sigLogo.replace(/<wp:extent\\b[^>]*\\/>/,tag=>{
+      const cx=Number(tag.match(/\\bcx="(\\d+)"/)?.[1]);
+      const cy=Number(tag.match(/\\bcy="(\\d+)"/)?.[1]);
+      if(!cx||!cy)return tag;
+      const maxHeight=Math.round(0.32*EMU_PER_INCH);
+      const maxWidth=Math.round(0.95*EMU_PER_INCH);
       const ratio=cx/cy;
-      let height=targetHeight;
+      let height=maxHeight;
       let width=Math.round(height*ratio);
       if(width>maxWidth){width=maxWidth;height=Math.round(width/ratio);}
-      const update=(tag:string)=>tag
-        .replace(/\bcx="\d+"/, `cx="${width}"`)
-        .replace(/\bcy="\d+"/, `cy="${height}"`);
-      let next=drawing.replace(extent[0],update(extent[0]));
-      next=next.replace(/<a:ext\b[^>]*\/>/,tag=>update(tag));
-      return next;
+      return tag.replace(/\\bcx="\\d+"/, `cx="${width}"`).replace(/\\bcy="\\d+"/, `cy="${height}"`);
+    }).replace(/<a:ext\\b[^>]*\\/>/,tag=>{
+      const extent=normalizedExtent(sigLogo);
+      return extent?tag.replace(/\\bcx="\\d+"/, `cx="${extent.cx}"`).replace(/\\bcy="\\d+"/, `cy="${extent.cy}"`):tag;
     });
+    if(normalized===sigLogo)continue;
+    xml=xml.replace(sigLogo,normalized);
     zip.file(path,xml);
     changed=true;
   }
   return changed?new Uint8Array(await zip.generateAsync({type:'uint8array'})):bytes;
+}
+
+function normalizedExtent(drawing:string) {
+  const tag=drawing.match(/<wp:extent\\b[^>]*\\/>/)?.[0];
+  if(!tag)return undefined;
+  const cx=Number(tag.match(/\\bcx="(\\d+)"/)?.[1]);
+  const cy=Number(tag.match(/\\bcy="(\\d+)"/)?.[1]);
+  return cx&&cy?{cx,cy}:undefined;
 }
 
 export async function validateLetterhead(bytes:Uint8Array) {
