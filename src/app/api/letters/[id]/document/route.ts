@@ -44,8 +44,13 @@ export async function GET(
     let bytes = (letter.number_only_import || letter.manual_number_reservation_id || letter.finalized_at && !blank) ? doc.bytes : await fillOfficialNumber(doc.bytes,doc.format,letter.official_number,blank,doc.version.version_kind==="DRAFT"?letter.number_area:undefined);
     // Existing generated external/billing PDFs are normalized on the served copy only.
     // The immutable Supabase snapshot and its audit hash are never overwritten.
-    if(!original&&!letter.number_only_import&&letter.source!=='UPLOAD'&&doc.format==='PDF') {
-      bytes=Buffer.from(await normalizeLetterheadPdfLogo(bytes,letter.type?.category));
+    if(!original&&!letter.number_only_import&&letter.source!=='UPLOAD'&&
+      (letter.type?.category==='EXTERNAL'||letter.type?.category==='BILLING')) {
+      if(doc.format==='PDF') {
+        bytes=Buffer.from(await normalizeLetterheadPdfLogo(bytes,letter.type.category));
+      } else if(doc.format==='DOCX') {
+        bytes=Buffer.from(await normalizeLetterheadLogos(bytes));
+      }
     }
     if(context.recipientRole && context.dispatch && request.method==='GET'){
       const matches=doc.version.id===context.dispatch.version_id && doc.version.file_hash===context.dispatch.file_hash;
