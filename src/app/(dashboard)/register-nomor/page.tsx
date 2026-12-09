@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Download } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Chip } from '@/components/ui/chip';
 import { Card } from '@/components/ui/card';
@@ -20,7 +21,16 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
   const searchLabel='Cari nomor atau perihal';
   const types=[{code:'',label:'Semua jenis'},{code:'IN',label:'Internal'},{code:'KRE',label:'Eksternal'},{code:'Tag',label:'Pengantar Tagihan'}];
   return <div className="min-w-0 space-y-3">
-    <PageHeader title={register.isAdmin?"Riwayat Surat Bernomor":"Register Nomor Surat"} actions={<Link className="text-sm text-brand-red underline" href="/api/register-nomor">Ekspor Semua ke Excel</Link>} />
+    <PageHeader
+      title={register.isAdmin?'Riwayat Surat Bernomor':'Register Nomor Surat'}
+      actions={
+        <a href="/api/register-nomor" download
+          className="btn-beauty btn-secondary-beauty inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-[#E4E4E0] bg-white px-4 py-2 text-sm font-semibold text-neutral-800 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red">
+          <Download size={16} aria-hidden="true" className="shrink-0 text-brand-red"/>
+          Ekspor Semua ke Excel
+        </a>
+      }
+    />
     <nav aria-label="Jenis surat" className="flex flex-wrap gap-2">
       {types.map(type=>{
         const next=new URLSearchParams(query);
