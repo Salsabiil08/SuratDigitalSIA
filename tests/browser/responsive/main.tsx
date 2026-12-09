@@ -26,7 +26,7 @@ else if(page==='master-letter')content=<MasterLetterManagement versions={[]} pub
 else if(page==='master-bank')content=<BankManagement banks={[
  {id:'bank-a',code:'RK-A',name:'Bank Uji A',is_active:true},
  {id:'bank-b',code:'RK-B',name:'Bank Uji B',is_active:false}
-]} saveBank={async()=>({})}/>;
+]} saveBank={async()=>({})} saveAccount={async()=>({})}/>;
 else if(page==='master-accounts')content=<PaymentAccountManagement accounts={[
  {id:'acc-a',bank_id:'bank-a',bankName:'Bank Uji A',holder_name:'Pemilik Uji',account_number:'0012',is_active:true}
 ]} banks={[{id:'bank-a',name:'Bank Uji A',is_active:true}]} save={async()=>({})}/>;

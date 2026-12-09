@@ -27,6 +27,9 @@ async def main():
    assert await page.locator('#shared-account option[value="inactive-bank-account"]').count()==0
    await page.locator('#shared-account').select_option('rekening-bni')
    assert await page.locator('#shared-account').input_value()=='rekening-bni'
+   await page.locator('#shared-account').select_option('legacy:legacy-test')
+   assert await page.locator('#shared-account').input_value()=='legacy:legacy-test'
+   assert not await page.get_by_role('dialog',name='Tambah Rekening').count()
    first=page.locator('#shared-account option:not([hidden])').first
    assert await first.inner_text()=='Tambah Rekening Baru'
    assert await page.get_by_role('button',name='Tambah Rekening',exact=True).count()==0
@@ -57,13 +60,15 @@ async def main():
    await page.locator('#stored-account-1').select_option('new')
    await dialog.wait_for()
    assert await dialog.locator('#new-account-bank').input_value()==''
-   await dialog.locator('#new-account-bank').select_option('mandiri')
+   await dialog.locator('#new-account-bank').select_option('new')
+   await dialog.locator('#new-account-bank-name').fill('Bank Baru Bersama')
    await dialog.locator('#new-account-holder').fill('Rekening Rincian')
    await dialog.locator('#new-account-number').fill('000088')
    await dialog.get_by_role('button',name='Simpan ke Master Rekening',exact=True).click()
    await dialog.wait_for(state='hidden')
    assert await page.locator('#stored-account-0').input_value()=='new-account'
    assert await page.locator('#stored-account-1').input_value()=='new-account-000088'
+   assert 'Bank Baru Bersama' in await page.locator('#stored-account-0 option[value="new-account-000088"]').inner_text()
    await page.get_by_role('button',name='Hapus rincian 2',exact=True).click()
    assert await page.locator('#item-1').count()==0
    await page.screenshot(path=str(out/('billing-form-'+name+'.png')),full_page=True)

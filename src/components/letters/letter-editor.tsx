@@ -1,6 +1,7 @@
 "use client";
 import { nameWithPosition, personOptionLabel } from "@/domain/person-identity";
 import { internalSenderOptions, organizationMember } from "@/domain/official-sender";
+import { NewPaymentAccountFields } from '@/components/master/new-payment-account-fields';
 import {ActionNotice} from "@/components/ui/action-notice";
 import { useCallback, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -98,23 +99,25 @@ export function LetterEditor({
   const manualNumber=manualReservation || initialData?.manualNumber;
   const numberOnlyImport=(initialData?.letter.source ?? source)==="UPLOAD" && !manualNumber;
   const options = initialOptions;
+  const [accountBanks,setAccountBanks]=useState(options.banks);
+  const canAddAccount=!!options.financeUnitId && options.user.unit?.id===options.financeUnitId
+    && ['STF','GM'].includes(options.user.position?.code||'');
   const [accounts,setAccounts]=useState(options.paymentAccounts||[]);
   const [accountSlot,setAccountSlot]=useState<{index:number;bankId:string}|null>(null);
   const [accountSaved,setAccountSaved]=useState(false);
-  const availableAccounts=accounts.filter(account=>options.banks.some(bank=>bank.id===account.bank_id));
-  function applyAccount(slot:number, account:(typeof accounts)[number]){
-    const bank=options.banks.find(bank=>bank.id===account.bank_id);
-    if(!bank)return;
+  const availableAccounts=accounts.filter(account=>accountBanks.some(bank=>bank.id===account.bank_id));
+  function applyAccount(slot:number, account:(typeof accounts)[number], bankName=accountBanks.find(bank=>bank.id===account.bank_id)?.name){
+    if(!bankName)return;
     setInput(old=>{
       if(!old.billing)return old;
-      const payment={bankName:bank.name,payeeName:account.holder_name,accountNumber:account.account_number};
+      const payment={bankName,payeeName:account.holder_name,accountNumber:account.account_number};
       return {...old,billing:slot===-1
-        ? {...old.billing,bankId:bank.id,bankName:bank.name,accountHolder:account.holder_name,accountNumber:account.account_number}
+        ? {...old.billing,bankId:account.bank_id,bankName,accountHolder:account.holder_name,accountNumber:account.account_number}
         : {...old.billing,items:old.billing.items.map((row,index)=>index===slot?{...row,...payment}:row)}};
     });
   }
   function chooseAccount(slot:number,id:string){
-    if(id==='new'||id.startsWith('bank:')){
+    if(canAddAccount&&(id==='new'||id.startsWith('bank:'))){
       setAccountSaved(false);
       setAccountSlot({index:slot,bankId:id==='new'?'':id.slice('bank:'.length)});
       return;
@@ -122,14 +125,14 @@ export function LetterEditor({
     const account=availableAccounts.find(account=>account.id===id);
     if(account)applyAccount(slot,account);
   }
-  const banksWithoutAccounts=options.banks.filter(bank=>!availableAccounts.some(account=>account.bank_id===bank.id));
+  const banksWithoutAccounts=accountBanks.filter(bank=>!availableAccounts.some(account=>account.bank_id===bank.id));
   const accountOptions=<>
     <option value="" disabled hidden>Pilih rekening pembayaran</option>
-    {!!options.banks.length && <option value="new">Tambah Rekening Baru</option>}
+    {canAddAccount && <option value="new">Tambah Rekening Baru</option>}
     {!!availableAccounts.length && <optgroup label="Rekening tersimpan">{availableAccounts.map(account=>
-      <option key={account.id} value={account.id}>{options.banks.find(bank=>bank.id===account.bank_id)?.name} ({account.holder_name}, {account.account_number})</option>)}
+      <option key={account.id} value={account.id}>{accountBanks.find(bank=>bank.id===account.bank_id)?.name} ({account.holder_name}, {account.account_number})</option>)}
     </optgroup>}
-    {!!banksWithoutAccounts.length && <optgroup label="Bank aktif tanpa rekening">{banksWithoutAccounts.map(bank=>
+    {canAddAccount && !!banksWithoutAccounts.length && <optgroup label="Bank aktif tanpa rekening">{banksWithoutAccounts.map(bank=>
       <option key={bank.id} value={`bank:${bank.id}`}>{bank.name}</option>)}
     </optgroup>}
   </>;
@@ -573,13 +576,13 @@ export function LetterEditor({
               <input type="checkbox" checked={input.billing.sharedPayment!==false} onChange={event=>change("billing",{...input.billing!,sharedPayment:event.target.checked})}/>
               Gunakan bank dan rekening yang sama untuk semua rincian
             </label>
-            {!options.banks.length && <p className="text-sm text-neutral-600">Belum ada bank aktif. Hubungi Super Admin untuk mengaktifkan bank di Master Bank.</p>}
+            {!accountBanks.length && <p className="text-sm text-neutral-600">Belum ada bank aktif.</p>}
             {accountSaved && <p role="status" className="text-sm text-emerald-700">Rekening disimpan ke Master Rekening dan dipilih untuk tagihan ini.</p>}
             {input.billing.sharedPayment!==false && <Field label="Rekening Pembayaran" htmlFor="shared-account">
                 <Select id="shared-account" required value={availableAccounts.find(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber)?.id||(input.billing.accountNumber?'existing':'')}
                   onChange={event=>chooseAccount(-1,event.target.value)}>
                   {accountOptions}
-                  {input.billing.accountNumber && !availableAccounts.some(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber) && <option value="existing" disabled>{input.billing.bankName || options.banks.find(bank=>bank.id===input.billing!.bankId)?.name} ({input.billing.accountHolder}, {input.billing.accountNumber})</option>}
+                  {input.billing.accountNumber && !availableAccounts.some(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber) && <option value="existing" disabled>{input.billing.bankName || accountBanks.find(bank=>bank.id===input.billing!.bankId)?.name} ({input.billing.accountHolder}, {input.billing.accountNumber})</option>}
                 </Select>
             </Field>}
             {input.billing.items.map((item, index) => (
@@ -587,10 +590,10 @@ export function LetterEditor({
                 <div className="sm:col-span-3 flex items-center justify-between gap-3"><h3 className="font-semibold">Rincian {index + 1}</h3>{input.billing!.items.length>1 && <Button type="button" variant="ghost" size="sm" aria-label={`Hapus rincian ${index+1}`} onClick={()=>change('billing',{...input.billing!,items:input.billing!.items.filter((_,i)=>i!==index)})}>Hapus</Button>}</div>
                 {input.billing!.sharedPayment===false && <div className="sm:col-span-3">
                   <Field label="Rekening Pembayaran" htmlFor={`stored-account-${index}`}>
-                    <Select id={`stored-account-${index}`} required value={availableAccounts.find(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||(item.accountNumber?'existing':'')}
+                    <Select id={`stored-account-${index}`} required value={availableAccounts.find(account=>accountBanks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||(item.accountNumber?'existing':'')}
                       onChange={event=>chooseAccount(index,event.target.value)}>
                       {accountOptions}
-                      {item.accountNumber && !availableAccounts.some(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber) && <option value="existing" disabled>{item.bankName} ({item.payeeName}, {item.accountNumber})</option>}
+                      {item.accountNumber && !availableAccounts.some(account=>accountBanks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber) && <option value="existing" disabled>{item.bankName} ({item.payeeName}, {item.accountNumber})</option>}
                     </Select>
                   </Field>
                 </div>}
@@ -754,14 +757,14 @@ export function LetterEditor({
         const result=await addBillingPaymentAccount(form);
         if(!result.account)return {error:result.error};
         const account=result.account;
+        setAccountBanks(previous=>previous.some(bank=>bank.id===account.bank_id)
+          ? previous : [...previous,{id:account.bank_id,name:account.bank_name}]);
         setAccounts(previous=>[...previous,account]);
-        applyAccount(accountSlot.index,account);
+        applyAccount(accountSlot.index,account,account.bank_name);
         setAccountSaved(true);
         return {};
       }}>
-        <Field label="Bank" htmlFor="new-account-bank" required><Select id="new-account-bank" name="bank" required defaultValue={accountSlot.bankId}><option value="" disabled>Pilih bank aktif</option>{options.banks.map(bank=><option key={bank.id} value={bank.id}>{bank.name}</option>)}</Select></Field>
-        <Field label="Nama pemilik" htmlFor="new-account-holder" required><Input id="new-account-holder" name="holder" required maxLength={500}/></Field>
-        <Field label="Nomor rekening" htmlFor="new-account-number" required><Input id="new-account-number" name="account" required maxLength={100}/></Field>
+        <NewPaymentAccountFields banks={accountBanks} initialBank={accountSlot.bankId}/>
       </MasterDialog>,document.body)}
     </div>
   );

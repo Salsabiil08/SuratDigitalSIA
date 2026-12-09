@@ -1,3 +1,4 @@
+import { paymentAccountCatalog } from '@/domain/payment-account-catalog';
 import { displayPositionTitle, positionWithUnit } from '@/domain/person-identity';
 import { getLetterhead, normalizeLetterheadLogos } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
@@ -115,7 +116,7 @@ export async function peopleOptions() {
       )
       .eq("is_active", true)
       .order("start_date", { ascending: false, nullsFirst: false }),
-    db.from("master_bank").select("id,name").eq("is_active", true).order("name").order("id"),
+    db.from("master_bank").select("id,name,code").eq("is_active", true).order("name").order("id"),
     db.from('letter_types').select('creator_unit_id').eq('category','BILLING').eq('is_active',true).maybeSingle(),
     db.from('organizational_units').select('id,parent_id').eq('is_active',true),
     db.from('document_categories').select('id,code,name').eq('is_active', true).in('code', ['PERMOHONAN','LAPORAN','PEMBERITAHUAN']),
@@ -166,7 +167,8 @@ export async function peopleOptions() {
     ? await db.from('master_payment_accounts').select('id,bank_id,holder_name,account_number').eq('is_active',true).order('holder_name')
     : null;
   if(accounts?.error) throw new Error("Master rekening belum dapat dimuat.");
-  return { user, people, paymentAccounts:accounts?.data||[], organizationUnits:(units||[]).map(unit=>({id:unit.id,parentId:unit.parent_id})), banks: banks || [], financeUnitId:billingType?.creator_unit_id || '', categories: categories || [], reviewRules, approverGrants };
+  const catalog=paymentAccountCatalog(banks||[],accounts?.data||[]);
+  return { user, people, paymentAccounts:accounts ? [...(accounts.data||[]),...catalog.legacy] : [], organizationUnits:(units||[]).map(unit=>({id:unit.id,parentId:unit.parent_id})), banks: catalog.banks, financeUnitId:billingType?.creator_unit_id || '', categories: categories || [], reviewRules, approverGrants };
 }
 export async function saveDraft(
   input: DraftInput,
