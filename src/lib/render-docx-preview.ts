@@ -1,4 +1,5 @@
-import {CANONICAL_HEADER_SHA256,LETTERHEAD_SVG} from "./letterhead-preview";
+import {canonicalLetterheadSvg} from "./letterhead-preview";
+import {SIG_LOGO_BASE64} from "./sig-logo-asset";
 
 export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promise<()=>void>{
         const doc = frame.contentDocument;
@@ -40,11 +41,12 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promi
           const rels=await zip.file('word/_rels/document.xml.rels')?.async('string')||'';
           const references=Array.from(body.matchAll(/<w:headerReference\b[^>]*r:id="([^"]+)"/g),m=>m[1]);
           const canonicalReference=references.length>0&&references.every(id=>id==='rId12')&&/<Relationship\b(?=[^>]*Id="rId12")(?=[^>]*Target="header1.xml")[^>]*\/>/.test(rels);
-          if(digest===CANONICAL_HEADER_SHA256&&canonicalReference){
+          const fallback = canonicalReference ? canonicalLetterheadSvg(new TextDecoder().decode(header), digest, SIG_LOGO_BASE64) : "";
+          if(fallback){
             for(const section of Array.from(doc.querySelectorAll<HTMLElement>('.docx-wrapper>section'))){
               const el=section.querySelector('header');if(!el)continue;
               el.replaceChildren();section.style.position='relative';
-              const logo=doc.createElement('img');logo.alt='Kop resmi PT Semen Indonesia Aceh';logo.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(LETTERHEAD_SVG);
+              const logo=doc.createElement('img');logo.alt='Kop resmi PT Semen Indonesia Aceh';logo.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(fallback);
               Object.assign(logo.style,{position:'absolute',top:'0',left:'0',width:'100%',height:'auto',pointerEvents:'none'});section.appendChild(logo);
               await logo.decode();
             }
