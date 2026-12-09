@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 
 const source = vi.hoisted(() => ({tables: {} as Record<string,unknown[]>,auth:vi.fn()}));
 vi.mock('@/server/auth',()=>({requireSuperAdmin:source.auth}));
+vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()})}));
 vi.mock('@/server/signing-assets',()=>({readSigningReadiness:async()=>({signers:[],stamps:[]})}));
 vi.mock('@/lib/supabase/admin',()=>({createAdminClient:()=>({
   from: (table:string) => {
@@ -12,9 +13,11 @@ vi.mock('@/lib/supabase/admin',()=>({createAdminClient:()=>({
     return query;
   },
 })}));
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AdminMonitoringDashboard } from '../src/app/(dashboard)/admin-monitoring-dashboard';
 import { monitoringFilters, readAdminMonitoring } from '../src/server/admin-monitoring';
 
-it('matches register numbering, excludes removed letters from process totals, and drills down with the applied filters',async()=>{
+it('matches register numbering, keeps history numbered, and drills down with the applied filters',async()=>{
   source.auth.mockResolvedValue({id:'admin',isSuperAdmin:true});
   const unit='f0000000-0000-0000-0000-000000000001';
   source.tables={
@@ -38,7 +41,7 @@ it('matches register numbering, excludes removed letters from process totals, an
   expect(result.readiness.find(row=>row.label==='Kop Surat')?.summary).toContain('0/1 varian');
   expect(result.rows.map(row=>row.number)).toEqual(['002','003']);
   const pending=await readAdminMonitoring(monitoringFilters({jenis:'Tag',proses:'IN_REVIEW',detail:'proses'}));
-  expect(pending.rows).toMatchObject([{id:'l2',number:null}]);
+  expect(pending.rows.map(row=>row.number)).toEqual(['002','003']);
   const empty=await readAdminMonitoring(monitoringFilters({jenis:'KRE'}));
   expect(empty.rows).toEqual([]);
   expect(empty.trend).toEqual([]);
@@ -54,12 +57,20 @@ it('requires Super Admin before reading cross-unit data',async()=>{
 it('shows at most five newest numbered entries without pagination',async()=>{
   source.auth.mockResolvedValue({id:'admin',isSuperAdmin:true});
   source.tables={
-    account_registrations:[],organizational_units:[],letter_types:[],letters:[],number_series:[],
+    account_registrations:[],organizational_units:[],
+    letter_types:[{id:'type',code:'IN',name:'Internal',is_active:true}],
+    letters:[{id:'letter',letter_type_id:'type',creator_unit_id:null,status:'NUMBERED'}],number_series:[],
     user_assignments:[],letter_templates:[],audit_logs:[],manual_number_reservations:[],
-    number_issuances:Array.from({length:8},(_,index)=>({id:'n'+index,letter_id:null,series_id:'s',official_number:String(index),issued_at:`2026-12-${String(index+1).padStart(2,'0')}T01:00:00Z`,status:'ISSUED'})),
+    number_issuances:Array.from({length:9},(_,index)=>({id:'n'+index,letter_id:index===8?null:'letter',official_number:String(index),issued_at:`2026-12-${String(index+1).padStart(2,'0')}T01:00:00Z`,status:'ISSUED'})),
   };
   const result=await readAdminMonitoring(monitoringFilters({}));
   expect(result.kpis.total).toBe(8);
   expect(result.rows).toHaveLength(5);
   expect(result.rows.map(row=>row.number)).toEqual(['7','6','5','4','3']);
+  const html=renderToStaticMarkup(await AdminMonitoringDashboard({params:{jenis:'IN',halaman:'2'}}));
+  expect(html).toContain('href="/admin/pengguna"');
+  expect(html).toContain('href="/register-nomor?jenis=IN"');
+  expect(html.match(/<tr\b/g)).toHaveLength(6);
+  expect(html).not.toContain('halaman=');
+  expect(html).not.toContain('Status Proses Surat');
 });
