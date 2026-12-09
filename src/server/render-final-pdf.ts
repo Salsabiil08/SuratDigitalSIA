@@ -2,21 +2,19 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
-import { CANONICAL_HEADER_SHA256, LETTERHEAD_SVG } from '@/lib/letterhead-preview';
+import { canonicalLetterheadSvg } from '@/lib/letterhead-preview';
+import { SIG_LOGO_BASE64 } from '@/lib/sig-logo-asset';
 import { hashBytes } from '@/server/letter-workflow';
-import { normalizeLetterheadLogos } from '@/server/letterhead';
 
 const browserScripts = join(process.cwd(), 'node_modules');
 
-export async function renderFinalPdf(inputBytes: Uint8Array) {
-  // Render a normalized presentation copy; do not rewrite the stored signed source.
-  const bytes = await normalizeLetterheadLogos(inputBytes);
+export async function renderFinalPdf(bytes: Uint8Array) {
   const archive = await JSZip.loadAsync(bytes);
   const header = await archive.file('word/header1.xml')?.async('uint8array');
   const body = await archive.file('word/document.xml')?.async('string') || '';
   const rels = await archive.file('word/_rels/document.xml.rels')?.async('string') || '';
   const refs = Array.from(body.matchAll(/<w:headerReference\b[^>]*r:id="([^"]+)"/g), match => match[1]);
-  const canonical = !!header && hashBytes(header)===CANONICAL_HEADER_SHA256 && refs.length>0
+  const canonical = refs.length>0
     && refs.every(ref=>ref==='rId12') && /<Relationship\b(?=[^>]*Id="rId12")(?=[^>]*Target="header1.xml")[^>]*\/>/.test(rels);
 
   const [puppeteer, bundle, zipBundle] = await Promise.all([
@@ -82,7 +80,7 @@ export async function renderFinalPdf(inputBytes: Uint8Array) {
         layout.append(document.createTextNode('@page '+name+'{size:'+(bounds.width+.1)+'px '+(bounds.height+.1)+'px;margin:0}'));
       }
       return sections.length;
-    },Buffer.from(bytes).toString('base64'),canonical?LETTERHEAD_SVG:'');
+    },Buffer.from(bytes).toString('base64'),canonical && header ? canonicalLetterheadSvg(Buffer.from(header).toString('utf8'), hashBytes(header), SIG_LOGO_BASE64) : '');
     const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:15000});
     const parsed=await PDFDocument.load(pdf,{updateMetadata:false});
     if(parsed.getPageCount()!==count)throw new Error('Jumlah halaman PDF berbeda dari pratinjau.');

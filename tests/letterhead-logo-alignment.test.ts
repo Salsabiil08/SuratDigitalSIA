@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { CANONICAL_SIG_REL_ID, canonicalLetterheadSvg } from '../src/lib/letterhead-preview';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { normalizeLetterheadLogos, shouldNormalizeSigLetterhead } from '../src/server/letterhead';
-import { SIG_LOGO_BASE64 } from '../src/server/sig-logo-asset';
+import { SIG_LOGO_BASE64 } from '../src/lib/sig-logo-asset';
 
 const drawing=(name:string,cx:number,cy:number)=>'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr name="'+name+'"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="'+name+'"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 
@@ -59,4 +62,36 @@ it('limits SIG logo replacement to external and billing standard masters',()=>{
 it('uses the pinned supplied SIG PNG asset',()=>{
   const png=Buffer.from(SIG_LOGO_BASE64,'base64');
   expect(png.subarray(0,8)).toEqual(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+});
+
+it('replaces the grouped Word SIG artwork in the bundled letterhead and its preview', async () => {
+  const source = await readFile('public/templates/template-kop-sia.docx');
+  const original = await JSZip.loadAsync(source);
+  const normalized = await normalizeLetterheadLogos(source);
+  const result = await JSZip.loadAsync(normalized);
+  const header = await result.file('word/header1.xml')!.async('string');
+  const originalHeader = await original.file('word/header1.xml')!.async('string');
+  const relationships = await result.file('word/_rels/header1.xml.rels')!.async('string');
+
+  expect(header.match(new RegExp(`r:embed="${CANONICAL_SIG_REL_ID}"`, 'g'))).toHaveLength(1);
+  expect(relationships).toContain(`Id="${CANONICAL_SIG_REL_ID}"`);
+  expect(relationships).toContain('Target="media/siadocs-sig-official.png"');
+  expect(await result.file('word/media/siadocs-sig-official.png')!.async('nodebuffer'))
+    .toEqual(Buffer.from(SIG_LOGO_BASE64, 'base64'));
+  for (const group of ['Group 24', 'Group 1', 'Group 4', 'Group 8', 'Group 41']) {
+    expect(header).not.toContain(`name="${group}"`);
+  }
+  const sia = (xml: string) => xml.match(/<mc:AlternateContent\b[\s\S]*?<\/mc:AlternateContent>/g)
+    ?.filter(group => /name="Group (44|54|50)"/.test(group));
+  expect(sia(header)).toHaveLength(3);
+  expect(sia(header)).toEqual(sia(originalHeader));
+  expect(await result.file('word/document.xml')!.async('nodebuffer'))
+    .toEqual(await original.file('word/document.xml')!.async('nodebuffer'));
+  expect(await normalizeLetterheadLogos(normalized)).toBe(normalized);
+
+  const svg = (xml: string) => canonicalLetterheadSvg(xml, createHash('sha256').update(xml).digest('hex'), SIG_LOGO_BASE64);
+  expect(svg(header)).toContain(`href="data:image/png;base64,${SIG_LOGO_BASE64}"`);
+  expect(svg(header)).not.toContain('translate(23.05 37.1)');
+  expect(svg(header)).toContain('translate(419.45 17.3)');
+  expect(svg(originalHeader)).toContain('translate(23.05 37.1)');
 });

@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
 import { Buffer } from 'node:buffer';
 import { PDFDocument, rgb } from 'pdf-lib';
-import { SIG_LOGO_BASE64 } from './sig-logo-asset';
+import { SIG_LOGO_BASE64 } from '@/lib/sig-logo-asset';
+import { CANONICAL_HEADER_SHA256, CANONICAL_SIG_BOX, CANONICAL_SIG_REL_ID } from '@/lib/letterhead-preview';
 import { createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { inspectDocument } from '@/lib/letter-document';
@@ -14,6 +15,42 @@ async function getOfficialSigLogo(override?:Uint8Array) {
   const logo=override?new Uint8Array(override):new Uint8Array(Buffer.from(SIG_LOGO_BASE64,'base64'));
   if(logo[0]!==0x89||logo[1]!==0x50||logo[2]!==0x4e||logo[3]!==0x47)throw new Error('Aset logo SIG bukan berkas PNG yang valid.');
   return logo;
+}
+
+// The bundled Word kop draws the SIG chevron and letters as separate vector groups.
+const canonicalSigGroups = new Set(['292735,471170', '545465,307975', '624840,445770']);
+const wordImageRelationship = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+
+function replaceVectorSig(header: string, relationshipId: string) {
+  const alternates = /<mc:AlternateContent\b[\s\S]*?<\/mc:AlternateContent>/g;
+  const groups = Array.from(header.matchAll(alternates), match => {
+    const block = match[0];
+    const offsets = Array.from(block.matchAll(/<wp:posOffset>(-?\d+)<\/wp:posOffset>/g), offset => offset[1]);
+    const anchor = block.match(/<wp:anchor\b[\s\S]*?<a:graphic\b/);
+    if (!anchor || !block.includes('<wpg:wgp>') || !canonicalSigGroups.has(offsets.join(','))) return;
+    return {block, prefix: anchor[0].slice(0, -'<a:graphic'.length), position: offsets.join(',')};
+  }).filter(group => group !== undefined);
+  if (new Set(groups.map(group => group.position)).size !== canonicalSigGroups.size) return header;
+
+  const {x, y, width, height} = CANONICAL_SIG_BOX;
+  const emu = (points: number) => Math.round(points * 12700);
+  const extent = `cx="${emu(width)}" cy="${emu(height)}"`;
+  const anchor = groups[0]!.prefix
+    .replace(/(<wp:positionH[^>]*><wp:posOffset>)-?\d+/, (_, prefix) => prefix + emu(x))
+    .replace(/(<wp:positionV[^>]*><wp:posOffset>)-?\d+/, (_, prefix) => prefix + emu(y))
+    .replace(/<wp:extent[^>]*\/>/, `<wp:extent ${extent}/>`)
+    .replace(/<wp:effectExtent[^>]*\/>/, '<wp:effectExtent l="0" t="0" r="0" b="0"/>')
+    .replace(/name="Group [^"]+"/, 'name="SIG" descr="SIG"');
+  const picture = `<w:drawing>${anchor}<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+    <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+      <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+        <pic:nvPicPr><pic:cNvPr id="0" name="SIG"/><pic:cNvPicPr/></pic:nvPicPr>
+        <pic:blipFill><a:blip r:embed="${relationshipId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+        <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${extent}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+      </pic:pic>
+    </a:graphicData>
+  </a:graphic></wp:anchor></w:drawing>`;
+  return groups.reduce((xml, group, index) => xml.replace(group.block, index === 0 ? picture : ''), header);
 }
 
 /**
@@ -30,17 +67,30 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
     const file=zip.file(path);
     if(!file)continue;
     let xml=await file.async('string');
-    const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
-    const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
-    if(logoDrawings.length<2)continue;
-    const sigLogo=logoDrawings.find(drawing=>/(?:name|descr)=["'][^"']*\bSIG\b[^"']*["']/i.test(drawing))||logoDrawings[0];
-    if(!sigLogo)continue;
-    const relationshipId=sigLogo.match(/<a:blip\b[^>]*\br:embed=["']([^"']+)["']/)?.[1];
-    if(!relationshipId)continue;
     const directory=path.slice(0,path.lastIndexOf('/')+1);
     const filename=path.slice(path.lastIndexOf('/')+1);
     const relationshipsPath=directory+'_rels/'+filename+'.rels';
     const relationshipsFile=zip.file(relationshipsPath);
+    const canonical = digest(Buffer.from(xml)) === CANONICAL_HEADER_SHA256;
+    const vectorRelationshipId = canonical ? CANONICAL_SIG_REL_ID : 'rIdSiadocsVectorSig';
+    const vectorHeader = replaceVectorSig(xml, vectorRelationshipId);
+    if (vectorHeader !== xml) {
+      const relationships = await relationshipsFile?.async('string')
+        ?? '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+      if (!relationships.includes('</Relationships>') || relationships.includes(`Id="${vectorRelationshipId}"`)) continue;
+      const image = `<Relationship Id="${vectorRelationshipId}" Type="${wordImageRelationship}" Target="${SIG_REL_TARGET}"/>`;
+      zip.file(path, vectorHeader);
+      zip.file(relationshipsPath, relationships.replace('</Relationships>', image + '</Relationships>'));
+      changed = true;
+      continue;
+    }
+    const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
+    const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
+    const sigLogo=logoDrawings.find(drawing=>/(?:name|descr)=["'][^"']*\bSIG\b[^"']*["']/i.test(drawing))
+      ?? (logoDrawings.length>=2?logoDrawings[0]:undefined);
+    if(!sigLogo)continue;
+    const relationshipId=sigLogo.match(/<a:blip\b[^>]*\br:embed=["']([^"']+)["']/)?.[1];
+    if(!relationshipId)continue;
     if(!relationshipsFile)continue;
     let relationships=await relationshipsFile.async('string');
     const relation=(relationships.match(/<Relationship\b[^>]*\/>/g)||[]).find(tag=>{
