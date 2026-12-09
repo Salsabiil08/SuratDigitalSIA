@@ -60,11 +60,13 @@ export async function readAdminMonitoring(filters:MonitoringFilters) {
     allRows<{id:string;profile:{is_active:boolean}|null}>((a,b)=>db.from('user_assignments').select('id,profile:profiles!user_assignments_profile_id_fkey(is_active)').eq('is_active',true)
       .or(`start_date.is.null,start_date.lte.${jakartaDate()}`).or(`end_date.is.null,end_date.gte.${jakartaDate()}`).order('id').range(a,b)),
     allRows<{letter_id:string}>((a,b)=>db.from('audit_logs').select('letter_id').eq('action','BETA_TEST_LETTER_REMOVED').order('id').range(a,b)),
-    allRows<{letter_type_id:string}>((a,b)=>db.from('letter_templates').select('letter_type_id').eq('is_active',true).not('template_path','is',null).order('id').range(a,b)),
+    allRows<{letter_type_id:string;template_variant:string}>((a,b)=>db.from('letter_templates').select('letter_type_id,template_variant').eq('is_active',true).not('template_path','is',null).order('id').range(a,b)),
     readSigningReadiness(user),
     db.from('audit_logs').select('id,action,occurred_at').order('occurred_at',{ascending:false}).order('id').limit(6),
   ]);
   if(activity.error)throw new Error('Aktivitas sistem belum dapat dimuat.');
+  const {count:pendingRegistrations,error:registrationError}=await db.from('account_registrations').select('id',{count:'exact',head:true}).eq('status','PENDING');
+  if(registrationError)throw new Error('Statistik pendaftaran akun belum dapat dimuat.');
   const unitNames=new Map(units.map(unit=>[unit.id,unit.name]));
   const typeNames=new Map(types.map(type=>[type.code,type.name]));
   const typeCodes=new Map(types.map(type=>[type.id,type.code]));
@@ -120,28 +122,27 @@ export async function readAdminMonitoring(filters:MonitoringFilters) {
   const unitOptions=[...units].sort((a,b)=>a.name.localeCompare(b.name,'id')).map(unit=>({key:unit.id,label:unit.name}));
   const typeOptions=types.map(type=>({key:type.code,label:type.name}));
   const rows=(filters.detail==='proses'?shownProcesses:filtered).sort((a,b)=>(b.at||'').localeCompare(a.at||'')||a.id.localeCompare(b.id));
-  const pageSize=10;
-  const page=Math.min(filters.halaman,Math.max(1,Math.ceil(rows.length/pageSize)));
+  const pageSize=5;
   const activeUnits=units.filter(unit=>unit.is_active);
   const activeHeads=new Set(heads.filter(head=>head.profile?.is_active).map(head=>head.id));
   const activeTypes=types.filter(type=>type.is_active);
   return {
-    unitOptions,typeOptions, page, pages:Math.ceil(rows.length/pageSize),
+    unitOptions,typeOptions,
     kpis:{total:filtered.length,active:filtered.filter(row=>row.status==='aktif').length,
-      cancelled:filtered.filter(row=>row.status==='batal').length,pending:shownProcesses.filter(row=>row.process==='IN_REVIEW').length},
+      cancelled:filtered.filter(row=>row.status==='batal').length,pendingRegistrations:pendingRegistrations??0},
     trend,
     composition:tally([...typeOptions,{key:'',label:'Tanpa jenis'}],filtered.map(row=>row.type)),
     units:tally([...unitOptions,{key:'',label:'Tanpa unit'}],filtered.map(row=>row.unit)).sort((a,b)=>b.value-a.value),
     process:tally(Object.entries(processLabels).map(([key,label])=>({key,label})),shownProcesses.map(row=>row.process)),
     readiness:[
-      {label:'Kop Surat',summary:`${activeTypes.filter(type=>kop.some(row=>row.letter_type_id===type.id)).length}/${activeTypes.length} jenis memiliki kop aktif`,href:'/admin/master-surat'},
-      {label:'Tanda Tangan',summary:`${readiness.signers.filter(signer=>signer.updated_at).length}/${readiness.signers.length} pejabat memiliki TTD`,href:'/master-pengesahan'},
-      {label:'Stempel (opsional)',summary:readiness.stamps.some(stamp=>stamp.is_active)?'Aktif':'Belum aktif',href:'/master-pengesahan?tab=stempel'},
-      {label:'Seri Penomoran',summary:`${activeTypes.filter(type=>series.some(row=>row.letter_type_id===type.id&&row.status==='ACTIVE')).length}/${activeTypes.length} jenis memiliki seri aktif`,href:'/admin/seri'},
-      {label:'Struktur Organisasi',summary:`${activeUnits.filter(unit=>unit.head_assignment_id&&activeHeads.has(unit.head_assignment_id)).length}/${activeUnits.length} unit memiliki kepala aktif`,href:'/admin/organisasi'},
+      {label:'Kop Surat',summary:(()=>{const required=activeTypes.flatMap(type=>type.code==='IN'?[`${type.id}:STANDARD`,`${type.id}:WITH_DISPOSITION`]:[`${type.id}:STANDARD`]);const complete=new Set(kop.map(row=>`${row.letter_type_id}:${row.template_variant||'STANDARD'}`));return `${required.filter(key=>complete.has(key)).length}/${required.length} varian kop aktif (termasuk internal dengan disposisi)`;})(),href:'/admin/master-surat'},
+      {label:'Tanda Tangan',summary:`${readiness.signers.filter(signer=>signer.updated_at).length}/${readiness.signers.length} pejabat berwenang memiliki TTD`,href:'/master-pengesahan'},
+      {label:'Stempel (opsional)',summary:readiness.stamps.some(stamp=>stamp.is_active)?'Stempel aktif (tidak wajib)':'Belum aktif (tidak wajib)',href:'/master-pengesahan?tab=stempel'},
+      {label:'Seri Penomoran',summary:`${activeTypes.filter(type=>series.some(row=>row.letter_type_id===type.id&&row.status==='ACTIVE')).length}/${activeTypes.length} jenis memiliki seri penomoran aktif`,href:'/admin/seri'},
+      {label:'Struktur Organisasi',summary:`${activeUnits.filter(unit=>unit.head_assignment_id&&activeHeads.has(unit.head_assignment_id)).length}/${activeUnits.length} unit aktif memiliki kepala berwenang`,href:'/admin/organisasi'},
     ],
     activity:activity.data||[],
-    rows:rows.slice((page-1)*pageSize,page*pageSize).map(row=>({
+    rows:rows.slice(0,pageSize).map(row=>({
       ...row,date:row.at?jakartaDate(new Date(row.at)).split('-').reverse().join('/'):'—',
       unitName:unitNames.get(row.unit)||'—',typeName:typeNames.get(row.type)||'—',
       label:filters.detail==='proses'?processLabels[row.process]||row.process:row.status==='batal'?'Batal':'Aktif',
