@@ -54,7 +54,13 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
     const fill=sigLogo.match(/<pic:blipFill\b[\s\S]*?<\/pic:blipFill>/)?.[0];
     if(!fill)continue;
     const nextFill=fill.replace(/<a:srcRect\b[^>]*\/>/,'');
-    if(nextFill===fill&&nextRelation===relation)continue;
+    if(nextFill===fill&&nextRelation===relation) {
+      if(!officialLogo)officialLogo=await getOfficialSigLogo(logoOverride);
+      const existing=await zip.file(SIG_MEDIA_PATH)?.async('uint8array');
+      if(existing&&Buffer.from(existing).equals(Buffer.from(officialLogo)))continue;
+      changed=true;
+      continue;
+    }
     if(!officialLogo)officialLogo=await getOfficialSigLogo(logoOverride);
     const nextDrawing=sigLogo.replace(fill,nextFill);
     xml=xml.replace(sigLogo,nextDrawing);
