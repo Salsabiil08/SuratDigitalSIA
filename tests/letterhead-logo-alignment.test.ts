@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
-import { normalizeLetterheadLogos } from '../src/server/letterhead';
+import { normalizeLetterheadLogos, shouldNormalizeSigLetterhead } from '../src/server/letterhead';
+import { SIG_LOGO_BASE64 } from '../src/server/sig-logo-asset';
 
 const drawing=(name:string,cx:number,cy:number)=>'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr name="'+name+'"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="'+name+'"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 
@@ -16,7 +17,7 @@ it('replaces only the official SIG image and preserves the logo box and all othe
   zip.file('word/media/sig-old.png',Buffer.from([1,2,3]));
   zip.file('word/media/sia.png',Buffer.from([4,5,6]));
   const original=new Uint8Array(await zip.generateAsync({type:'uint8array'}));
-  const officialLogo=Buffer.from([0xff,0xd8,0xff,0xd9]);
+  const officialLogo=Buffer.from(SIG_LOGO_BASE64,'base64');
   const normalized=await normalizeLetterheadLogos(original,officialLogo);
   const result=await JSZip.loadAsync(normalized);
   const header=await result.file('word/header1.xml')!.async('string');
@@ -27,7 +28,7 @@ it('replaces only the official SIG image and preserves the logo box and all othe
     {width:1500000,height:450000},
     {width:300000,height:300000},
   ]);
-  expect(header).toContain('<a:srcRect l="29000" t="21500" r="31000" b="48000"/>');
+  expect(header).not.toContain('<a:srcRect');
   expect(relationships).toContain('Target="media/siadocs-sig-official.png"');
   expect(relationships).toContain('Id="SIA"');
   expect(relationships).toContain('Target="media/sia.png"');
@@ -44,4 +45,18 @@ it('leaves a single-logo header unchanged',async()=>{
   const original=new Uint8Array(await zip.generateAsync({type:'uint8array'}));
   const normalized=await normalizeLetterheadLogos(original);
   expect(Buffer.from(normalized).equals(Buffer.from(original))).toBe(true);
+});
+
+it('limits SIG logo replacement to external and billing standard masters',()=>{
+  expect(shouldNormalizeSigLetterhead('EXTERNAL','STANDARD')).toBe(true);
+  expect(shouldNormalizeSigLetterhead('BILLING','STANDARD')).toBe(true);
+  expect(shouldNormalizeSigLetterhead('INTERNAL','STANDARD')).toBe(false);
+  expect(shouldNormalizeSigLetterhead('INTERNAL','WITH_DISPOSITION')).toBe(false);
+  expect(shouldNormalizeSigLetterhead('EXTERNAL','WITH_DISPOSITION')).toBe(false);
+  expect(shouldNormalizeSigLetterhead('INTERNAL')).toBe(false);
+});
+
+it('uses the pinned supplied SIG PNG asset',()=>{
+  const png=Buffer.from(SIG_LOGO_BASE64,'base64');
+  expect(png.subarray(0,8)).toEqual(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
 });
