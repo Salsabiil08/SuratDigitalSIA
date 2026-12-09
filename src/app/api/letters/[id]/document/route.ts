@@ -5,7 +5,7 @@ import { PDFDocument, rgb } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { readLetter, downloadVersion } from "@/server/letter-workflow";
-import { normalizeLetterheadPdfLogo } from "@/server/letterhead";
+import { normalizeLetterheadLogos, normalizeLetterheadPdfLogo } from "@/server/letterhead";
 import { fillOfficialNumber, DOCUMENT_MIME } from "@/lib/letter-document";
 import {correctLegacyBillingOutput} from '@/lib/legacy-billing-output';
 import { correctLegacyInternalOutput } from '@/lib/legacy-internal-output';
