@@ -17,7 +17,7 @@ it('replaces only the official SIG image and preserves the logo box and all othe
   zip.file('word/media/sig-old.png',Buffer.from([1,2,3]));
   zip.file('word/media/sia.png',Buffer.from([4,5,6]));
   const original=new Uint8Array(await zip.generateAsync({type:'uint8array'}));
-  const officialLogo=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]);
+  const officialLogo=Buffer.from(SIG_LOGO_BASE64,'base64');
   const normalized=await normalizeLetterheadLogos(original,officialLogo);
   const result=await JSZip.loadAsync(normalized);
   const header=await result.file('word/header1.xml')!.async('string');
