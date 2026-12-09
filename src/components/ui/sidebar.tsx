@@ -56,7 +56,7 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
     },
     {
       title: 'Surat',
-      items: suratItems,
+      items: access?.administration ? [] : suratItems,
     },
     {
       title: 'Data/Laporan',
@@ -68,11 +68,11 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
       items: [
         ...(access?.administration ? [
           { label: 'Master Organisasi', href: '/admin/organisasi' },
-          { label: 'Master Kop dan Bank', href: '/admin/master-surat' },
-          { label: 'Jenis & Seri Penomoran', href: '/admin/seri' },
+          { label: 'Master Persuratan', href: '/admin/persuratan' },
+          { label: 'Master Bank', href: '/admin/bank' },
         ] : []),
-        ...(access?.billing ? [{label:'Master Rekening',href:'/master-rekening'}] : []),
-        ...((access?.administration || access?.signatures) ? [{label:'Master Pengesahan',href:'/master-pengesahan'}] : []),
+        ...(!access?.administration && access?.billing ? [{label:'Master Rekening',href:'/master-rekening'}] : []),
+        ...(!access?.administration && access?.signatures ? [{label:'Master Pengesahan',href:'/master-pengesahan'}] : []),
       ],
     },
     {

@@ -2,14 +2,12 @@
 
 import { useState } from 'react';
 import { DocumentPreview } from '@/components/letters/document-preview';
-import { MasterDialog, MasterStatus, MasterTable, type SaveMaster } from '@/components/master/management';
+import { MasterDialog, MasterStatus, type SaveMaster } from '@/components/master/management';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Field, Input, Select } from '@/components/ui/field';
-import { Tabs } from '@/components/ui/tabs';
+import { Field, Input } from '@/components/ui/field';
 
 export type LetterheadVersion={id:string;type:string;variant:'STANDARD'|'WITH_DISPOSITION';version:number;is_active:boolean;fileName:string|null;uploadedAt:string|null;uploadedBy:string|null};
-type Bank={id:string;code:string|null;name:string;is_active:boolean};
 const types=[
   {id:'IN',variant:'STANDARD' as const,label:'Surat Internal'},
   {id:'IN',variant:'WITH_DISPOSITION' as const,label:'Surat Internal dengan Disposisi'},
@@ -30,17 +28,14 @@ function Metadata({row}:{row:LetterheadVersion}) {
 
 type KopDialog={kind:'upload'|'history';type:string;variant:'STANDARD'|'WITH_DISPOSITION'}|{kind:'preview';row:LetterheadVersion};
 
-export function MasterLetterManagement({versions,banks,publish,saveBank}:{
-  versions:LetterheadVersion[];banks:Bank[];publish:SaveMaster;saveBank:SaveMaster;
+export function MasterLetterManagement({versions,publish}:{
+  versions:LetterheadVersion[];publish:SaveMaster;
 }) {
-  const [tab,setTab]=useState('kop');
   const [dialog,setDialog]=useState<KopDialog|null>(null);
-  const [bank,setBank]=useState<Bank|'new'|null>(null);
   const selectedType=dialog && 'type' in dialog ? types.find(type=>type.id===dialog.type&&type.variant===dialog.variant) : undefined;
 
   return <>
-    <Tabs tabs={[{id:'kop',label:'Kop Surat'},{id:'bank',label:'Master Bank'}]} activeTab={tab} onChange={setTab}/>
-    {tab==='kop' ? <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
       {types.map(type=>{
         const active=versions.find(row=>row.type===type.id&&row.variant===type.variant&&row.is_active);
         const hasHistory=versions.some(row=>row.type===type.id&&row.variant===type.variant);
@@ -67,11 +62,7 @@ export function MasterLetterManagement({versions,banks,publish,saveBank}:{
           </div>
         </Card>;
       })}
-    </div> : <MasterTable rows={banks} numbered columns={[
-      {label:'Kode Bank',value:row=>row.code||'—'},
-      {label:'Nama Bank',value:row=>row.name},
-    ]} searchText={row=>`${row.code||''} ${row.name}`} searchLabel="Cari kode atau nama bank"
-      addLabel="Tambah Bank" onAdd={()=>setBank('new')} onEdit={setBank}/>}
+    </div>
     {dialog?.kind==='upload'&&<MasterDialog title={`Unggah kop · ${selectedType?.label}`} close={()=>setDialog(null)} save={publish} submit="Unggah dan Aktifkan">
       <input type="hidden" name="jenis" value={dialog.type}/><input type="hidden" name="variant" value={dialog.variant}/>
       <Field label="Berkas kop DOCX" htmlFor="new-letterhead" required hint="Maksimal 3 MB. Letakkan kop di bagian header Word. Untuk varian disposisi, sistem otomatis menambahkan label dan kotak disposisi pada isi surat.">
@@ -93,12 +84,6 @@ export function MasterLetterManagement({versions,banks,publish,saveBank}:{
           <a className="text-sm font-semibold text-brand-red underline" href={url(row)}>Unduh</a>
         </div>
       </li>)}</ul>
-    </MasterDialog>}
-    {bank&&<MasterDialog title={bank==='new'?'Tambah Bank':'Edit Bank'} close={()=>setBank(null)} save={saveBank}>
-      <input type="hidden" name="id" value={bank==='new'?'':bank.id}/>
-      <Field label="Kode Bank" htmlFor="bank-code" required><Input id="bank-code" name="kode" defaultValue={bank==='new'?'':bank.code||''} maxLength={30} required/></Field>
-      <Field label="Nama Bank" htmlFor="bank-name" required><Input id="bank-name" name="nama" defaultValue={bank==='new'?'':bank.name} maxLength={150} required/></Field>
-      <Field label="Status Bank" htmlFor="bank-status"><Select id="bank-status" name="status" defaultValue={bank==='new'||bank.is_active?'active':'inactive'}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></Select></Field>
     </MasterDialog>}
   </>;
 }

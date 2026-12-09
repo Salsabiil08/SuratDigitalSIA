@@ -18,7 +18,7 @@ it.each(['STF','GM'])('%s memiliki surat/disposisi, tanpa menu kewenangan yang t
 });
 it.each(['SM','DIR'])('%s melihat persetujuan dan TTD hanya dengan mandat penandatangan',role=>{
  expect(menu(role)).toContain('href="/persetujuan"');expect(menu(role)).not.toContain('href="/pengesahan"');
- expect(menu(role,{isOfficialSigner:true})).toContain('Tanda Tangan');
+ expect(menu(role,{isOfficialSigner:true})).toContain('href="/master-pengesahan"');
 });
 it('Finance membuka Master Rekening, tanpa menu tagihan terpisah atau kewenangan tambahan',()=>{
  const html=menu('STF',{isFinance:true});expect(html).toContain('href="/master-rekening"');expect(html).not.toContain('href="/tagihan/buat"');expect(html).not.toContain('href="/persetujuan"');expect(html).not.toContain('href="/pengesahan"');
@@ -27,7 +27,7 @@ it('pemeriksa mengikuti jabatan sedangkan approver tambahan tetap mengikuti mand
  const html=menu('STF',{reviewerAssigned:true,approverAssigned:true});expect(html).not.toContain('href="/pemeriksaan"');expect(html).toContain('href="/persetujuan"');expect(html).not.toContain('href="/pengesahan"');
 });
 it('Super Admin tanpa penugasan hanya mendapat menu administrasi, bukan kewenangan bisnis',()=>{
- const html=menu('',{hasAssignment:false,isSuperAdmin:true,reviewerAssigned:true,isOfficialSigner:true,isFinance:true});
- for(const href of ['/admin/organisasi','/admin/seri','/admin/log'])expect(html).toContain(`href="${href}"`);
- for(const href of ['/surat/buat','/persetujuan','/pengesahan','/pemeriksaan','/disposisi','/tagihan/buat'])expect(html).not.toContain(`href="${href}"`);
+ const html=menu('',{hasAssignment:true,isSuperAdmin:true,reviewerAssigned:true,isOfficialSigner:true,isFinance:true});
+ for(const href of ['/admin/organisasi','/admin/persuratan','/admin/bank','/admin/log','/admin/pengguna','/register-nomor'])expect(html).toContain(`href="${href}"`);
+ for(const href of ['/surat/buat','/persetujuan','/pengesahan','/pemeriksaan','/disposisi','/tagihan/buat','/admin/seri','/admin/master-surat','/master-pengesahan','/master-rekening'])expect(html).not.toContain(`href="${href}"`);
 });
