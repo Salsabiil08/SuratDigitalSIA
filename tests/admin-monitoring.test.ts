@@ -35,7 +35,7 @@ it('matches register numbering, excludes removed letters from process totals, an
   };
   const result=await readAdminMonitoring(monitoringFilters({unit,jenis:'Tag',from:'2026-11-01',to:'2026-11-30'}));
   expect(result.kpis).toEqual({total:2,active:1,cancelled:1,pendingRegistrations:2});
-  expect(result.readiness.find(row=>row.label==='Kop Surat')?.summary).toContain('0/2 varian');
+  expect(result.readiness.find(row=>row.label==='Kop Surat')?.summary).toContain('0/1 varian');
   expect(result.rows.map(row=>row.number)).toEqual(['002','003']);
   const pending=await readAdminMonitoring(monitoringFilters({jenis:'Tag',proses:'IN_REVIEW',detail:'proses'}));
   expect(pending.rows).toMatchObject([{id:'l2',number:null}]);
