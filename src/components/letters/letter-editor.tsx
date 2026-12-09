@@ -99,7 +99,8 @@ export function LetterEditor({
   const numberOnlyImport=(initialData?.letter.source ?? source)==="UPLOAD" && !manualNumber;
   const options = initialOptions;
   const [accounts,setAccounts]=useState(options.paymentAccounts||[]);
-  const [accountSlot,setAccountSlot]=useState<{index:number;bankId:string}|null>(null);
+  const [accountSlot,setAccountSlot]=useState<number|null>(null);
+  const [accountSaved,setAccountSaved]=useState(false);
   const availableAccounts=accounts.filter(account=>options.banks.some(bank=>bank.id===account.bank_id));
   function applyAccount(slot:number, account:(typeof accounts)[number]){
     const bank=options.banks.find(bank=>bank.id===account.bank_id);
@@ -113,20 +114,18 @@ export function LetterEditor({
     });
   }
   function chooseAccount(slot:number,id:string){
-    const bankId=id.startsWith('bank:')?id.slice('bank:'.length):'';
-    if(bankId){setAccountSlot({index:slot,bankId});return;}
     const account=availableAccounts.find(account=>account.id===id);
     if(account)applyAccount(slot,account);
   }
   const accountOptions=<>
-    <option value="" disabled>Pilih rekening atau bank</option>
-    {!!availableAccounts.length && <optgroup label="Rekening tersimpan">{availableAccounts.map(account=>
+    <option value="" disabled>{availableAccounts.length?'Pilih rekening tersimpan':'Belum ada rekening tersimpan'}</option>
+    {availableAccounts.map(account=>
       <option key={account.id} value={account.id}>{options.banks.find(bank=>bank.id===account.bank_id)?.name} ({account.holder_name}, {account.account_number})</option>)}
-    </optgroup>}
-    {!!options.banks.length && <optgroup label="Tambah rekening dari Master Bank">
-      {options.banks.map(bank=><option key={bank.id} value={`bank:${bank.id}`}>Tambah rekening {bank.name}</option>)}
-    </optgroup>}
   </>;
+  const addAccountButton=(slot:number)=>options.banks.length>0&&
+    <Button type="button" variant="secondary" onClick={()=>{setAccountSaved(false);setAccountSlot(slot);}}>
+      Tambah Rekening
+    </Button>;
   const [input, setInput] = useState<DraftInput>(() =>
     initialData
       ? draftFromData(initialData)
@@ -568,23 +567,30 @@ export function LetterEditor({
               Gunakan bank dan rekening yang sama untuk semua rincian
             </label>
             {!options.banks.length && <p className="text-sm text-neutral-600">Belum ada bank aktif. Hubungi Super Admin untuk mengaktifkan bank di Master Bank.</p>}
-            {input.billing.sharedPayment!==false && <Field label="Rekening Pembayaran" htmlFor="shared-account">
-              <Select id="shared-account" required value={availableAccounts.find(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber)?.id||(input.billing.accountNumber?'existing':'')}
-                onChange={event=>chooseAccount(-1,event.target.value)}>
-                {accountOptions}
-                {input.billing.accountNumber && !availableAccounts.some(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber) && <option value="existing" disabled>{input.billing.bankName || options.banks.find(bank=>bank.id===input.billing!.bankId)?.name} ({input.billing.accountHolder}, {input.billing.accountNumber})</option>}
-              </Select>
-            </Field>}
+            {accountSaved && <p role="status" className="text-sm text-emerald-700">Rekening disimpan ke Master Rekening dan dipilih untuk tagihan ini.</p>}
+            {input.billing.sharedPayment!==false && <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <Field label="Rekening Pembayaran" htmlFor="shared-account">
+                <Select id="shared-account" required value={availableAccounts.find(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber)?.id||(input.billing.accountNumber?'existing':'')}
+                  onChange={event=>chooseAccount(-1,event.target.value)}>
+                  {accountOptions}
+                  {input.billing.accountNumber && !availableAccounts.some(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber) && <option value="existing" disabled>{input.billing.bankName || options.banks.find(bank=>bank.id===input.billing!.bankId)?.name} ({input.billing.accountHolder}, {input.billing.accountNumber})</option>}
+                </Select>
+              </Field>
+              {addAccountButton(-1)}
+            </div>}
             {input.billing.items.map((item, index) => (
               <div className="grid sm:grid-cols-3 gap-3" key={index}>
                 <div className="sm:col-span-3 flex items-center justify-between gap-3"><h3 className="font-semibold">Rincian {index + 1}</h3>{input.billing!.items.length>1 && <Button type="button" variant="ghost" size="sm" aria-label={`Hapus rincian ${index+1}`} onClick={()=>change('billing',{...input.billing!,items:input.billing!.items.filter((_,i)=>i!==index)})}>Hapus</Button>}</div>
-                {input.billing!.sharedPayment===false && <Field label="Rekening Pembayaran" htmlFor={`stored-account-${index}`}>
-                  <Select id={`stored-account-${index}`} required value={availableAccounts.find(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||(item.accountNumber?'existing':'')}
-                    onChange={event=>chooseAccount(index,event.target.value)}>
-                    {accountOptions}
-                    {item.accountNumber && !availableAccounts.some(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber) && <option value="existing" disabled>{item.bankName} ({item.payeeName}, {item.accountNumber})</option>}
-                  </Select>
-                </Field>}
+                {input.billing!.sharedPayment===false && <div className="grid items-end gap-2 sm:col-span-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <Field label="Rekening Pembayaran" htmlFor={`stored-account-${index}`}>
+                    <Select id={`stored-account-${index}`} required value={availableAccounts.find(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||(item.accountNumber?'existing':'')}
+                      onChange={event=>chooseAccount(index,event.target.value)}>
+                      {accountOptions}
+                      {item.accountNumber && !availableAccounts.some(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber) && <option value="existing" disabled>{item.bankName} ({item.payeeName}, {item.accountNumber})</option>}
+                    </Select>
+                  </Field>
+                  {addAccountButton(index)}
+                </div>}
                 <Field label="No. Dokumen" htmlFor={`documentNumber-${index}`} required>
                   <Input id={`documentNumber-${index}`} value={item.documentNumber||''} required maxLength={120} onChange={e=>{const items=[...input.billing!.items];items[index]={...item,documentNumber:e.target.value};change('billing',{...input.billing!,items});}}/>
                 </Field>
@@ -740,16 +746,17 @@ export function LetterEditor({
           </Link>
         </div>
       </form>
-      {accountSlot!==null && createPortal(<MasterDialog title="Tambah Rekening" close={()=>setAccountSlot(null)} save={async form=>{
+      {accountSlot!==null && createPortal(<MasterDialog title="Tambah Rekening" submit="Simpan ke Master Rekening" close={()=>setAccountSlot(null)} save={async form=>{
         const {addBillingPaymentAccount}=await import("@/server/actions/payment-accounts");
         const result=await addBillingPaymentAccount(form);
         if(!result.account)return {error:result.error};
         const account=result.account;
         setAccounts(previous=>[...previous,account]);
-        applyAccount(accountSlot.index,account);
+        applyAccount(accountSlot,account);
+        setAccountSaved(true);
         return {};
       }}>
-        <Field label="Bank" htmlFor="new-account-bank" required><Select id="new-account-bank" name="bank" required defaultValue={accountSlot.bankId}><option value="" disabled>Pilih bank aktif</option>{options.banks.map(bank=><option key={bank.id} value={bank.id}>{bank.name}</option>)}</Select></Field>
+        <Field label="Bank" htmlFor="new-account-bank" required><Select id="new-account-bank" name="bank" required defaultValue=""><option value="" disabled>Pilih bank aktif</option>{options.banks.map(bank=><option key={bank.id} value={bank.id}>{bank.name}</option>)}</Select></Field>
         <Field label="Nama pemilik" htmlFor="new-account-holder" required><Input id="new-account-holder" name="holder" required maxLength={500}/></Field>
         <Field label="Nomor rekening" htmlFor="new-account-number" required><Input id="new-account-number" name="account" required maxLength={100}/></Field>
       </MasterDialog>,document.body)}
