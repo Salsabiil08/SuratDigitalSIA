@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
-import { normalizeLetterheadLogos } from '../src/server/letterhead';
+import { normalizeLetterheadLogos, shouldNormalizeSigLetterhead } from '../src/server/letterhead';
 
 const drawing=(name:string,cx:number,cy:number)=>'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr name="'+name+'"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="'+name+'"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 
@@ -44,4 +44,13 @@ it('leaves a single-logo header unchanged',async()=>{
   const original=new Uint8Array(await zip.generateAsync({type:'uint8array'}));
   const normalized=await normalizeLetterheadLogos(original);
   expect(Buffer.from(normalized).equals(Buffer.from(original))).toBe(true);
+});
+
+it('limits SIG logo replacement to external and billing standard masters',()=>{
+  expect(shouldNormalizeSigLetterhead('EXTERNAL','STANDARD')).toBe(true);
+  expect(shouldNormalizeSigLetterhead('BILLING','STANDARD')).toBe(true);
+  expect(shouldNormalizeSigLetterhead('INTERNAL','STANDARD')).toBe(false);
+  expect(shouldNormalizeSigLetterhead('INTERNAL','WITH_DISPOSITION')).toBe(false);
+  expect(shouldNormalizeSigLetterhead('EXTERNAL','WITH_DISPOSITION')).toBe(false);
+  expect(shouldNormalizeSigLetterhead('INTERNAL')).toBe(false);
 });
