@@ -164,23 +164,29 @@ export async function sanitizeLetterhead(bytes:Uint8Array) {
 
 export type LetterheadVariant = 'STANDARD' | 'WITH_DISPOSITION';
 
+/** SIG logo replacement is intentionally limited to external and billing standard letterheads. */
+export function shouldNormalizeSigLetterhead(category:string|undefined|null,variant:LetterheadVariant='STANDARD') {
+  return variant==='STANDARD' && (category==='EXTERNAL' || category==='BILLING');
+}
+
 export async function getLetterhead(code:string, variant:LetterheadVariant='STANDARD') {
   const db=createAdminClient();
   const {data,error}=await db.from('letter_templates')
-    .select('template_path,template_hash,letter_types!inner(code)')
+    .select('template_path,template_hash,letter_types!inner(code,category)')
     .eq('letter_types.code',code).eq('template_variant',variant).eq('is_active',true).not('template_path','is',null).maybeSingle();
   if(error)throw new Error('Master kop belum dapat dimuat.');
   if(!data)return undefined;
-  return downloadLetterhead(data.template_path,data.template_hash);
+  const type=data.letter_types as unknown as {code:string;category:string};
+  return downloadLetterhead(data.template_path,data.template_hash,shouldNormalizeSigLetterhead(type.category,variant));
 }
 
-export async function downloadLetterhead(path:string,hash:string) {
+export async function downloadLetterhead(path:string,hash:string,replaceSigLogo=false) {
   const db=createAdminClient();
   const object=await db.storage.from('letter-documents').download(path);
   if(object.error||!object.data)throw new Error('Berkas master kop tidak tersedia.');
   const bytes=new Uint8Array(await object.data.arrayBuffer());
   if(digest(bytes)!==hash)throw new Error('Berkas master kop tidak sesuai catatan.');
-  return normalizeLetterheadLogos(bytes);
+  return replaceSigLogo?normalizeLetterheadLogos(bytes):bytes;
 }
 
 /** Validasi varian disposisi tetap memakai validasi kop DOCX standar.
