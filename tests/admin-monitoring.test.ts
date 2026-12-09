@@ -8,6 +8,7 @@ vi.mock('@/lib/supabase/admin',()=>({createAdminClient:()=>({
     const result={data:source.tables[table]||[],error:null};
     const query={select:()=>query,order:()=>query,not:()=>query,eq:()=>query,or:()=>query,
       range:async()=>result,limit:async()=>result};
+    if(table==='account_registrations')return {select:()=>({eq:async()=>({count:(source.tables[table]||[]).length,error:null})})};
     return query;
   },
 })}));
@@ -30,18 +31,35 @@ it('matches register numbering, excludes removed letters from process totals, an
       {id:'m2',letter_id:null,official_number:'003',letter_type_id:'type',creator_unit_id:unit,status:'RESERVED',created_at:'2026-11-02T18:00:00Z'},
     ],
     audit_logs:[{letter_id:'removed'}],
+    account_registrations:[{id:'r1'},{id:'r2'}],
   };
   const result=await readAdminMonitoring(monitoringFilters({unit,jenis:'Tag',from:'2026-11-01',to:'2026-11-30'}));
-  expect(result.kpis).toEqual({total:2,active:1,cancelled:1,pending:1});
+  expect(result.kpis).toEqual({total:2,active:1,cancelled:1,pendingRegistrations:2});
+  expect(result.readiness.find(row=>row.label==='Kop Surat')?.summary).toContain('0/2 varian');
   expect(result.rows.map(row=>row.number)).toEqual(['002','003']);
   const pending=await readAdminMonitoring(monitoringFilters({jenis:'Tag',proses:'IN_REVIEW',detail:'proses'}));
   expect(pending.rows).toMatchObject([{id:'l2',number:null}]);
   const empty=await readAdminMonitoring(monitoringFilters({jenis:'KRE'}));
   expect(empty.rows).toEqual([]);
   expect(empty.trend).toEqual([]);
+  expect(empty.kpis.pendingRegistrations).toBe(2);
+  expect(empty.readiness).toEqual(result.readiness);
 });
 
 it('requires Super Admin before reading cross-unit data',async()=>{
   source.auth.mockRejectedValueOnce(new Error('Akses ditolak'));
   await expect(readAdminMonitoring(monitoringFilters({}))).rejects.toThrow('Akses ditolak');
+});
+
+it('shows at most five newest numbered entries without pagination',async()=>{
+  source.auth.mockResolvedValue({id:'admin',isSuperAdmin:true});
+  source.tables={
+    account_registrations:[],organizational_units:[],letter_types:[],letters:[],number_series:[],
+    user_assignments:[],letter_templates:[],audit_logs:[],manual_number_reservations:[],
+    number_issuances:Array.from({length:8},(_,index)=>({id:'n'+index,letter_id:null,series_id:'s',official_number:String(index),issued_at:`2026-12-${String(index+1).padStart(2,'0')}T01:00:00Z`,status:'ISSUED'})),
+  };
+  const result=await readAdminMonitoring(monitoringFilters({}));
+  expect(result.kpis.total).toBe(8);
+  expect(result.rows).toHaveLength(5);
+  expect(result.rows.map(row=>row.number)).toEqual(['7','6','5','4','3']);
 });
