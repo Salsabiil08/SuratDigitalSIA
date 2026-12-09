@@ -1,4 +1,6 @@
 "use client";
+
+import { nameWithPosition } from "@/domain/person-identity";
 import {DispositionStatusBanner} from '@/components/letters/disposition-status-banner';
 import {startLiveUpdates} from '@/domain/live-updates';
 import {ActionNotice} from "@/components/ui/action-notice";
@@ -23,7 +25,7 @@ const labels: Record<DispositionItem["status"], string> = {
   IN_PROGRESS: "Sedang dikerjakan",
   IN_REVIEW: "Menunggu pemeriksaan pemberi",
   REVISION_REQUESTED: "Perlu perbaikan",
-  DONE: "Selesai — hasil diterima",
+  DONE: "Selesai (hasil diterima)",
 };
 const priorities = { NORMAL: "Biasa", IMPORTANT: "Penting", URGENT: "Segera" };
 export function DisposisiClient({
@@ -239,7 +241,7 @@ export function DisposisiClient({
           {decision==="FOLLOW_UP"&&<Field label="Penanggung jawab" htmlFor="decision-assignee" required>
             <Select id="decision-assignee" value={assignee} required onChange={event=>setAssignee(event.target.value)}>
               <option value="">Pilih penanggung jawab</option>
-              {data.availableProfiles.map(profile=><option key={profile.id} value={profile.id}>{profile.fullName} — {profile.roleInfo}</option>)}
+              {data.availableProfiles.map(profile=><option key={profile.id} value={profile.id}>{nameWithPosition(profile.fullName, profile.roleInfo)}</option>)}
             </Select>
           </Field>}
           <div className="flex gap-2">
@@ -283,7 +285,7 @@ export function DisposisiClient({
                 href={`/surat/${d.responseLetterId}`}
               >
                 Buka Surat Tindak Lanjut
-                {d.responseLabel ? ` — ${d.responseLabel}` : ""}
+                {d.responseLabel ? ` (${d.responseLabel})` : ""}
               </Link>
             </div>
           )}
@@ -298,10 +300,10 @@ export function DisposisiClient({
             </p>
           )}
           {d.integrated&&<div className="space-y-2 text-sm">
-          {d.files.map(f=><p key={f.id}><a className="text-brand-red underline" href={`/api/dispositions/${d.id}/attachments/${f.id}`}>Unduh lampiran hasil — {f.file_name}</a></p>)}
+          {d.files.map(f=><p key={f.id}><a className="text-brand-red underline" href={`/api/dispositions/${d.id}/attachments/${f.id}`}>Unduh lampiran hasil: {f.file_name}</a></p>)}
           {tab==='INBOX'&&d.canExecute&&['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(d.status)&&<label className="block">Tambah lampiran (semua jenis file, maks. 1 MB)<input type="file" className="block w-full min-w-0 max-w-full" disabled={busy} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setMessage("");setBusy(true);try{const form=new FormData();form.set('file',f);form.set('key',intent(`upload-${d.id}`,{name:f.name,size:f.size,modified:f.lastModified}));const res=await fetch(`/api/dispositions/${d.id}/attachments`,{method:'POST',body:form});const j=await res.json();if(!res.ok)throw new Error(j.error);await refresh();setMessageKind('success');setMessage('Lampiran hasil tersimpan; belum diajukan untuk pemeriksaan.');}catch(err){setMessageKind('error');setMessage(err instanceof Error?err.message:'Unggah gagal.');}finally{setBusy(false);e.target.value='';}}}/></label>}
           {d.submissions.length>0&&<details><summary className="cursor-pointer font-semibold">Riwayat hasil dan pemeriksaan</summary>
-          {d.submissions.map(s=><div key={s.id} className="border rounded-xl p-3"><p>Hasil diajukan: {new Date(s.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB — {s.note}</p>{s.decision&&<p>{s.decision.decision==='RETURN'?'Perbaikan diminta':'Diterima / Selesai'}: {s.decision.note||'Hasil diterima'} — {new Date(s.decision.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB</p>}</div>)}</details>}
+          {d.submissions.map(s=><div key={s.id} className="border rounded-xl p-3"><p>Hasil diajukan: {new Date(s.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB: {s.note}</p>{s.decision&&<p>{s.decision.decision==='RETURN'?'Perbaikan diminta':'Diterima / Selesai'}: {s.decision.note||'Hasil diterima'} ({new Date(s.decision.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB)</p>}</div>)}</details>}
           </div>}
           <div className="flex flex-wrap gap-2">
             {tab === "INBOX" && d.canExecute &&
@@ -407,7 +409,7 @@ export function DisposisiClient({
               label={
                 tab === "INBOX"
                   ? "Catatan hasil pekerjaan"
-                  : "Catatan perbaikan — wajib untuk meminta perbaikan"
+                  : "Catatan perbaikan (wajib untuk meminta perbaikan)"
               }
             >
               <Textarea
@@ -495,12 +497,12 @@ export function DisposisiClient({
                 required
               >
                 <option value="">Pilih penerima</option>
-                {editing && !data.availableProfiles.some(p=>p.id===editing.recipientId) && <option value={editing.recipientId}>{editing.recipientName} — Penerima saat ini</option>}
+                {editing && !data.availableProfiles.some(p=>p.id===editing.recipientId) && <option value={editing.recipientId}>{editing.recipientName} (Penerima saat ini)</option>}
                 {data.availableProfiles
                   .filter((p) => !unit || p.unitCode === unit)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.fullName} — {p.roleInfo}
+                      {nameWithPosition(p.fullName, p.roleInfo)}
                     </option>
                   ))}
               </Select>
@@ -552,7 +554,7 @@ export function DisposisiClient({
                 <option value="">Tanpa surat acuan</option>
                 {data.availableLetters.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.officialNumber} — {l.subject} ({l.status})
+                    {l.subject} ({l.officialNumber}, {l.status})
                   </option>
                 ))}
               </Select>

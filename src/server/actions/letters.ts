@@ -35,7 +35,7 @@ export async function getLettersAction(dashboardStatus?: string): Promise<Letter
       l.recipient?.full_name ||
       [l.recipient_external_name, l.recipient_external_org]
         .filter(Boolean)
-        .join(" — "),
+        .join(", "),
     typeName: l.letter_types?.name || "",
     typeCategory: l.letter_types?.category || "",
     status: l.status,

@@ -1,5 +1,5 @@
 "use client";
-import { personOptionLabel } from "@/domain/person-identity";
+import { nameWithPosition, personOptionLabel } from "@/domain/person-identity";
 import { internalSenderOptions, organizationMember } from "@/domain/official-sender";
 import {ActionNotice} from "@/components/ui/action-notice";
 import { useCallback, useState, useEffect } from "react";
@@ -117,7 +117,7 @@ export function LetterEditor({
     if(account)applyAccount(slot,account);
   }
   const accountOptions=<><option value="" disabled>Pilih rekening pembayaran</option>{accounts.map(account=>
-    <option key={account.id} value={account.id}>{options.banks.find(bank=>bank.id===account.bank_id)?.name} — {account.holder_name} — {account.account_number}</option>)}
+    <option key={account.id} value={account.id}>{options.banks.find(bank=>bank.id===account.bank_id)?.name} ({account.holder_name}, {account.account_number})</option>)}
     <option value="new">+ Tambah Rekening Baru</option></>;
   const [input, setInput] = useState<DraftInput>(() =>
     initialData
@@ -338,7 +338,7 @@ export function LetterEditor({
             </Field>
             <Field label="Pembuat Surat">
               <p className="py-3 text-sm">
-                {options.user.fullName} — {options.user.position?.name || "Belum ditugaskan"} / {options.user.unit?.name || "Tanpa unit"}
+                {nameWithPosition(options.user.fullName, options.user.position?.code === "SM" ? "Senior Manager" : [options.user.position?.name, options.user.unit?.name].filter(Boolean).join(" / "))}
               </p>
             </Field>
           </div>
@@ -410,7 +410,7 @@ export function LetterEditor({
           ) : (
             <div className="grid sm:grid-cols-2 gap-4">
               <Field
-                label={r05 ? "Kepada (To) — Nama Penerima Eksternal" : "Nama Penerima Eksternal"}
+                label={r05 ? "Kepada (To): Nama Penerima Eksternal" : "Nama Penerima Eksternal"}
                 htmlFor="recipient-name"
                 required
               >
@@ -563,7 +563,7 @@ export function LetterEditor({
               <Select id="shared-account" required value={accounts.find(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber)?.id||(input.billing.accountNumber?'existing':'')}
                 onChange={event=>chooseAccount(-1,event.target.value)}>
                 {accountOptions}
-                {input.billing.accountNumber && !accounts.some(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber) && <option value="existing" disabled>{input.billing.bankName || options.banks.find(bank=>bank.id===input.billing!.bankId)?.name} — {input.billing.accountHolder} — {input.billing.accountNumber}</option>}
+                {input.billing.accountNumber && !accounts.some(account=>account.bank_id===input.billing!.bankId&&account.holder_name===input.billing!.accountHolder&&account.account_number===input.billing!.accountNumber) && <option value="existing" disabled>{input.billing.bankName || options.banks.find(bank=>bank.id===input.billing!.bankId)?.name} ({input.billing.accountHolder}, {input.billing.accountNumber})</option>}
               </Select>
             </Field>}
             {input.billing.items.map((item, index) => (
@@ -573,7 +573,7 @@ export function LetterEditor({
                   <Select id={`stored-account-${index}`} required value={accounts.find(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber)?.id||(item.accountNumber?'existing':'')}
                     onChange={event=>chooseAccount(index,event.target.value)}>
                     {accountOptions}
-                    {item.accountNumber && !accounts.some(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber) && <option value="existing" disabled>{item.bankName} — {item.payeeName} — {item.accountNumber}</option>}
+                    {item.accountNumber && !accounts.some(account=>options.banks.find(bank=>bank.id===account.bank_id)?.name===item.bankName&&account.holder_name===item.payeeName&&account.account_number===item.accountNumber) && <option value="existing" disabled>{item.bankName} ({item.payeeName}, {item.accountNumber})</option>}
                   </Select>
                 </Field>}
                 <Field label="No. Dokumen" htmlFor={`documentNumber-${index}`} required>
@@ -690,10 +690,10 @@ export function LetterEditor({
                 onChange={(e) => change("signatureMode", e.target.value as any)}
               >
                 <option value="IN_APP">
-                  {input.source==='UPLOAD'?"Melalui SIADocs — unggah hasil TTD / gambar TTD":"Melalui SIADocs"}
+                  {input.source==='UPLOAD'?"Melalui SIADocs (unggah hasil TTD atau gambar TTD)":"Melalui SIADocs"}
                 </option>
                 <option value="EXTERNAL">
-                  Di luar SIADocs — unduh surat
+                  Di luar SIADocs (unduh surat)
                 </option>
               </Select>
             </Field>

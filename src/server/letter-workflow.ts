@@ -1,4 +1,4 @@
-import { positionWithUnit } from '@/domain/person-identity';
+import { displayPositionTitle, positionWithUnit } from '@/domain/person-identity';
 import { getLetterhead, normalizeLetterheadLogos } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
 import {storeAttachment,removeAttachments} from "@/server/attachments";
@@ -313,7 +313,7 @@ export async function saveDraft(
         city: input.originCity,
         senderName: officialSender.name,
         senderTitle: officialSender.title,
-        dispositionRecipientTitle: input.includeDisposition ? rec?.title : undefined,
+        dispositionRecipientTitle: input.includeDisposition ? displayPositionTitle(rec?.title, rec?.position) : undefined,
       } : undefined,
       letterDate:
         (input.letterTypeCode === "Tag" || officialSender ? "" : "Aceh Besar, ") +
@@ -328,7 +328,7 @@ export async function saveDraft(
         ),
       subject: input.subject,
       recipientName: rec?.name ?? input.recipientName,
-      recipientPosition: rec ? positionWithUnit(rec.title, rec.unitName, rec.position) : undefined,
+      recipientPosition: rec ? (rec.position === 'SM' ? displayPositionTitle(rec.title, rec.position) : positionWithUnit(rec.title, rec.unitName, rec.position)) : undefined,
       recipientOrg: rec
         ? undefined
         : [input.recipientOrg, input.recipientAddress]

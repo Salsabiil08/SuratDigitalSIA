@@ -167,13 +167,13 @@ export function LetterDetailClient({
                   l.recipient_external_address,
                 ]
                   .filter(Boolean)
-                  .join(" — ")}
+                  .join(", ")}
             </dd>
           </div>
           <div>
             <dt className="text-neutral-500">Pembuat</dt>
             <dd>
-              {l.creator?.full_name} / {l.unit?.name}
+              {l.creator?.full_name}{l.unit?.name ? ` (${l.unit.name})` : ""}
             </dd>
           </div>
         </dl>
@@ -181,7 +181,7 @@ export function LetterDetailClient({
           {numberOnlyImport ? "Arsip sumber · Masukkan nomor resmi pada dokumen asli di luar SIADocs" : <>Pengesahan:{" "}
           {l.required_signature_count === 0
             ? "Tidak memerlukan TTD"
-            : `${l.required_signature_count} TTD — ${l.signature_mode === "IN_APP" ? "melalui SIADocs" : "tanda tangan basah di luar sistem"}`}</>}
+            : `${l.required_signature_count} TTD (${l.signature_mode === "IN_APP" ? "melalui SIADocs" : "tanda tangan basah di luar sistem"})`}</>}
           .
         </p>
         {l.status_reason && (
@@ -280,7 +280,7 @@ export function LetterDetailClient({
       {activeApproval && (
         <Card className="p-5 space-y-4">
           <h2 className="font-bold">
-            Keputusan Persetujuan — tahap {activeApproval.step_order}
+            Keputusan Persetujuan (tahap {activeApproval.step_order})
           </h2>
           <label className="block text-sm" htmlFor="approval-note">
             Catatan / alasan (wajib untuk revisi atau penolakan)
@@ -414,7 +414,7 @@ export function LetterDetailClient({
           {data.cancellations.map((r: any) => (
             <div className="text-sm space-y-2" key={r.id}>
               <p>
-                {displayLabel(r.status)} — {r.reason}
+                {displayLabel(r.status)}: {r.reason}
               </p>
               {r.status === "PENDING" &&
                 r.cancellation_authorizations?.some(
@@ -456,14 +456,14 @@ export function LetterDetailClient({
       {(hasLayoutCopy || data.reviews.length>0 || data.approvals.length>0 || data.signatures.length>0) && <details id="history" className="rounded-xl border bg-white p-5 space-y-3"><summary className="cursor-pointer font-bold">Riwayat Surat</summary>
         {hasLayoutCopy&&<a className="inline-block text-sm text-brand-red underline" href={`${documentUrl}&original=1&download=1`}>Unduh dokumen sebelum penyesuaian format</a>}
         {data.reviews.map(r => <div key={r.id} className="text-sm border-b pb-2">
-          <p>{r.reviewer?.full_name} — {r.status === 'SUPERSEDED' ? 'Dialihkan ke persetujuan' : r.status === 'PASSED' ? 'Lolos pemeriksaan' : r.status === 'REVISION_REQUESTED' ? 'Perlu perbaikan' : 'Menunggu pemeriksaan'}{r.version_id !== l.current_version_id ? ' (pemeriksaan naskah sebelum perubahan dokumen)' : ''}</p>
+          <p>{r.reviewer?.full_name}: {r.status === 'SUPERSEDED' ? 'Dialihkan ke persetujuan' : r.status === 'PASSED' ? 'Lolos pemeriksaan' : r.status === 'REVISION_REQUESTED' ? 'Perlu perbaikan' : 'Menunggu pemeriksaan'}{r.version_id !== l.current_version_id ? ' (pemeriksaan naskah sebelum perubahan dokumen)' : ''}</p>
           {r.decision_note && <p>Catatan: {r.decision_note}</p>}
           {r.comments.map((c: { id: string; note: string }) => <p key={c.id}>Catatan pemeriksa: {c.note}</p>)}
         </div>)}
         {data.approvals.map((a) => (
           <p key={a.id} className="text-sm border-b py-2">
             Pengajuan {a.cycle}, tahap {a.step_order}:{" "}
-            {(a.approver as any)?.full_name} — {displayLabel(a.status)}
+            {(a.approver as any)?.full_name}: {displayLabel(a.status)}
             {a.version_id!==l.current_version_id && <span className="text-neutral-500"> · {a.cycle===l.approval_cycle && a.version_id===l.approval_plan_version ? "Naskah sebelum penomoran" : "Versi sebelumnya"}</span>}
             {a.decision_note ? ` · ${a.decision_note}` : ""}
             {(a.comments||[]).map((c:any,i:number)=><span key={i} className="block">Catatan: {c.note}</span>)}

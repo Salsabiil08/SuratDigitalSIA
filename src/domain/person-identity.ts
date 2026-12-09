@@ -11,8 +11,21 @@ export function positionWithUnit(title: string | undefined, unit?: string, posit
     : role + ' ' + team;
 }
 
+export function displayPositionTitle(title?: string, position?: string): string {
+  const value = title?.trim() ?? '';
+  return position === 'SM' || /^(?:Senior Manager|SM)(?:[\s—–-]|$)/i.test(value)
+    ? 'Senior Manager'
+    : value;
+}
+
+export function nameWithPosition(name: string | undefined, title?: string): string {
+  const position = displayPositionTitle(title);
+  return name && position ? `${name} (${position})` : name || position;
+}
+
 export function personOptionLabel(person: {name: string; title?: string; unitName?: string; position?: string}): string {
-  return [person.name, positionWithUnit(person.title, person.unitName, person.position)].filter(Boolean).join(' — ');
+  const title = displayPositionTitle(person.title, person.position);
+  return nameWithPosition(person.name, title === 'Senior Manager' ? title : positionWithUnit(title, person.unitName, person.position));
 }
 
 export function hasOrganizationSuffix(name: string, positions: {code?: string; name: string}[], units: {name: string}[]): boolean {
