@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Activity, Ban, FileCheck2, FileText } from 'lucide-react';
+import { UserRoundCheck, Ban, FileCheck2, FileText } from 'lucide-react';
+import { displayLabel } from '@/domain/display-labels';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
@@ -20,14 +21,13 @@ const formatTime=new Intl.DateTimeFormat('id-ID',{dateStyle:'short',timeStyle:'s
 
 export async function AdminMonitoringDashboard({params}:{params:Record<string,string|string[]|undefined>}) {
   const filters=monitoringFilters(params);
-  const processHistory=filters.detail==='proses';
   const data=await readAdminMonitoring(filters).catch(()=>null);
   if(!data)return <div className="space-y-4"><PageHeader title="Dashboard Super Admin"/>
     <Card className="p-4"><p role="alert">Data pemantauan belum dapat dimuat.</p><Link className="text-brand-red underline" href="/">Coba kembali</Link></Card></div>;
   const link=(change:Partial<MonitoringFilters>={},anchor='riwayat')=>{
     const query=new URLSearchParams();
-    const next={...filters,halaman:1,...change};
-    for(const [key,value] of Object.entries(next))if(value&&!(key==='halaman'&&value===1))query.set(key,String(value));
+    const next={...filters,...change};
+    for(const [key,value] of Object.entries(next))if(value&&key!=='halaman')query.set(key,String(value));
     return `/${query.size?'?'+query:''}${anchor?'#'+anchor:''}`;
   };
   const chart=(points:ChartPoint[],action:(point:ChartPoint)=>Partial<MonitoringFilters>)=>points.map(point=>({...point,href:link(action(point))}));
@@ -35,7 +35,7 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
     {title:'Total Surat Bernomor',count:data.kpis.total,icon:FileText,href:link({detail:''})},
     {title:'Nomor Aktif',count:data.kpis.active,icon:FileCheck2,href:link({nomor:'aktif',detail:''})},
     {title:'Nomor Batal',count:data.kpis.cancelled,icon:Ban,href:link({nomor:'batal',detail:''})},
-    {title:'Menunggu Persetujuan',count:data.kpis.pending,icon:Activity,href:link({proses:'IN_REVIEW',detail:'proses'})},
+    {title:'Pendaftaran Akun Menunggu Pemeriksaan',count:data.kpis.pendingRegistrations,icon:UserRoundCheck,href:'/admin/pengguna'},
   ];
   const monthFilter=(point:ChartPoint)=>{
     const year=Number(point.key.slice(0,4));
@@ -71,12 +71,11 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
       </Link>)}
     </div>
     <div className="grid gap-3 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
-      <MonitoringChart title="Tren Penerbitan Surat" kind="line" points={chart(data.trend,point=>({...monthFilter(point),detail:''}))}/>
+      <MonitoringChart title="Tren Penerbitan Surat" description="Bulan berjalan menampilkan penerbitan sampai hari ini (data belum satu bulan penuh)." kind="line" points={chart(data.trend,point=>({...monthFilter(point),detail:''}))}/>
       <MonitoringChart title="Komposisi Jenis Surat" kind="donut" points={chart(data.composition,point=>({jenis:point.key,detail:''}))}/>
     </div>
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid gap-3">
       <MonitoringChart title="Surat per Unit" kind="horizontal" points={chart(data.units,point=>({unit:point.key,detail:''}))}/>
-      <MonitoringChart title="Status Proses Surat" description="Periode berdasarkan tanggal pembuatan surat." kind="process" points={chart(data.process,point=>({proses:point.key,detail:'proses'}))}/>
     </div>
     <div className="grid gap-3 lg:grid-cols-2">
       <Card className="p-4">
@@ -92,7 +91,7 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
           <Link href="/admin/log" className="text-xs font-semibold text-brand-red underline">Lihat log</Link>
         </div>
         <ul className="mt-2 divide-y">{data.activity.map(item=><li key={item.id} className="flex flex-wrap justify-between gap-1 py-2 text-xs">
-          <span>{actionNames[item.action]||String(item.action).toLowerCase().replaceAll('_',' ')}</span>
+          <span>{actionNames[item.action]||displayLabel(item.action)}</span>
           <time dateTime={item.occurred_at} className="text-neutral-600">{formatTime.format(new Date(item.occurred_at))} WIB</time>
         </li>)}</ul>
         {!data.activity.length&&<p className="mt-3 text-xs text-neutral-600">Belum ada aktivitas sistem.</p>}
@@ -100,25 +99,20 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
     </div>
     <Card id="riwayat" className="min-w-0 scroll-mt-4 p-4">
       <div className="mb-2 flex flex-wrap justify-between gap-2">
-        <h2 className="text-sm font-semibold">{processHistory?`Riwayat Proses · ${processLabels[filters.proses]||'Semua status'}`:'Riwayat Penerbitan Terbaru'}</h2>
-        <Link href={'/register-nomor'+(filters.jenis?'?jenis='+filters.jenis:'')} className="text-xs font-semibold text-brand-red underline">Buka Register Nomor</Link>
+        <h2 className="text-sm font-semibold">Riwayat Penerbitan Terbaru</h2>
+        <Link href={'/register-nomor'+(filters.jenis?'?jenis='+filters.jenis:'')} className="text-xs font-semibold text-brand-red underline">Lihat Riwayat Surat</Link>
       </div>
       <Table className="w-full min-w-[620px] table-fixed text-left text-xs">
-        <TableHeader><TableRow>{['Nomor surat',processHistory?'Dibuat':'Diterbitkan','Jenis surat','Unit','Status'].map(label=><TableHead scope="col" key={label} className="px-2 py-2 normal-case [overflow-wrap:anywhere]">{label}</TableHead>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{['Nomor surat','Diterbitkan','Jenis surat','Unit','Status'].map(label=><TableHead scope="col" key={label} className="px-2 py-2 normal-case [overflow-wrap:anywhere]">{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{data.rows.map(row=><TableRow key={row.id}>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.number?<Link className="text-brand-red underline" href={'/register-nomor?'+new URLSearchParams({q:row.number})}>{row.number}</Link>:'—'}</TableCell>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.date}</TableCell>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.typeName}</TableCell>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.unitName}</TableCell>
-          <TableCell className="px-2 py-2"><Chip className="!whitespace-normal [overflow-wrap:anywhere]" variant={row.status==='batal'?'gray':processHistory?'blue':'green'}>{row.label}</Chip></TableCell>
+          <TableCell className="px-2 py-2"><Chip className="!whitespace-normal [overflow-wrap:anywhere]" variant={row.status==='batal'?'gray':'green'}>{row.label}</Chip></TableCell>
         </TableRow>)}</TableBody>
       </Table>
       {!data.rows.length&&<p className="py-4 text-xs text-neutral-600">Tidak ada riwayat yang sesuai dengan filter.</p>}
-      {data.pages>1&&<nav aria-label="Halaman riwayat dashboard" className="mt-3 flex items-center gap-3 text-xs">
-        {data.page>1&&<Link className="text-brand-red underline" href={link({halaman:data.page-1})}>Sebelumnya</Link>}
-        <span>{data.page} dari {data.pages}</span>
-        {data.page<data.pages&&<Link className="text-brand-red underline" href={link({halaman:data.page+1})}>Berikutnya</Link>}
-      </nav>}
     </Card>
   </div>;
 }
