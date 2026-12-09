@@ -1,6 +1,9 @@
 import JSZip from 'jszip';
 import { Buffer } from 'node:buffer';
-import { PDFDocument, rgb } from 'pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import sharp from 'sharp';
+import { posix } from 'node:path';
+import { replaceCombinedSigLogo } from './combined-letterhead-logo';
 import { SIG_LOGO_BASE64 } from '@/lib/sig-logo-asset';
 import { CANONICAL_HEADER_SHA256, CANONICAL_SIG_BOX, CANONICAL_SIG_REL_ID } from '@/lib/letterhead-preview';
 import { createHash } from 'node:crypto';
@@ -62,6 +65,7 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
   const zip=await JSZip.loadAsync(bytes);
   let changed=false;
   let officialLogo:Uint8Array|undefined;
+  let writesStandaloneLogo = false;
   const headers=Object.keys(zip.files).filter(path=>/^word\/header\d+\.xml$/.test(path));
   for(const path of headers) {
     const file=zip.file(path);
@@ -79,6 +83,7 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
         ?? '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
       if (!relationships.includes('</Relationships>') || relationships.includes(`Id="${vectorRelationshipId}"`)) continue;
       const image = `<Relationship Id="${vectorRelationshipId}" Type="${wordImageRelationship}" Target="${SIG_REL_TARGET}"/>`;
+      writesStandaloneLogo = true;
       zip.file(path, vectorHeader);
       zip.file(relationshipsPath, relationships.replace('</Relationships>', image + '</Relationships>'));
       changed = true;
@@ -86,6 +91,38 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
     }
     const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
     const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
+    if (relationshipsFile) {
+      let relationships = await relationshipsFile.async('string');
+      for (const drawing of logoDrawings) {
+        const extent = drawing.match(/<wp:extent\b[^>]*>/)?.[0] ?? '';
+        const width = Number(extent.match(/\bcx="(\d+)"/)?.[1]);
+        const height = Number(extent.match(/\bcy="(\d+)"/)?.[1]);
+        if (width < 12700 * 250 || width / height < 4) continue;
+        const id = drawing.match(/<a:blip\b[^>]*\br:embed=["']([^"']+)["']/)?.[1];
+        const relation = (relationships.match(/<Relationship\b[^>]*\/>/g) ?? [])
+          .find(tag => tag.match(/\bId=["']([^"']+)["']/)?.[1] === id &&
+            /\bType=["'][^"']+\/image["']/.test(tag));
+        const target = relation?.match(/\bTarget=["']([^"']+)["']/)?.[1];
+        if (!relation || !target || target.startsWith('media/siadocs-combined-sig-')) continue;
+        const sourcePath = target.startsWith('/') ? target.slice(1) : posix.join(directory, target);
+        const inputs = target === SIG_REL_TARGET
+          ? Object.keys(zip.files).filter(entry => /^word\/media\/(?!siadocs-).+\.(png|jpe?g|webp)$/i.test(entry))
+          : [sourcePath];
+        officialLogo ??= await getOfficialSigLogo(logoOverride);
+        const candidates = [];
+        for (const input of inputs) {
+          const source = await zip.file(input)?.async('uint8array');
+          const replaced = source && await replaceCombinedSigLogo(source, officialLogo).catch(() => undefined);
+          if (replaced) candidates.push(replaced);
+        }
+        if (candidates.length !== 1) continue;
+        const nextTarget = `media/siadocs-combined-sig-${digest(candidates[0]!)}.png`;
+        zip.file(posix.join(directory, nextTarget), candidates[0]!);
+        relationships = relationships.replace(relation, relation.replace(/\bTarget=["'][^"']+["']/, `Target="${nextTarget}"`));
+        zip.file(relationshipsPath, relationships);
+        changed = true;
+      }
+    }
     const sigLogo=logoDrawings.find(drawing=>{
       if(!/(?:name|descr)=["'][^"']*\bSIG\b[^"']*["']/i.test(drawing))return false;
       const extent=drawing.match(/<wp:extent\b[^>]*>/)?.[0]||'';
@@ -113,6 +150,7 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
       if(!officialLogo)officialLogo=await getOfficialSigLogo(logoOverride);
       const existing=await zip.file(SIG_MEDIA_PATH)?.async('uint8array');
       if(existing&&Buffer.from(existing).equals(Buffer.from(officialLogo)))continue;
+      writesStandaloneLogo = true;
       changed=true;
       continue;
     }
@@ -122,11 +160,11 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
     relationships=relationships.replace(relation,nextRelation);
     zip.file(path,xml);
     zip.file(relationshipsPath,relationships);
+    writesStandaloneLogo = true;
     changed=true;
   }
   if(!changed)return bytes;
-  if(!officialLogo)officialLogo=await getOfficialSigLogo(logoOverride);
-  zip.file(SIG_MEDIA_PATH,officialLogo);
+  if (writesStandaloneLogo) zip.file(SIG_MEDIA_PATH, officialLogo ?? await getOfficialSigLogo(logoOverride));
   const contentTypesFile=zip.file('[Content_Types].xml');
   if(contentTypesFile) {
     let contentTypes=await contentTypesFile.async('string');
@@ -138,33 +176,49 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
   return new Uint8Array(await zip.generateAsync({type:'uint8array',compression:'DEFLATE'}));
 }
 
-/**
- * Normalize the SIG mark on a served PDF copy of generated external/billing
- * letters. The stored signed/final PDF remains immutable. The white patch is
- * restricted to the existing SIG logo position in the standard A4/Letter header.
- */
+/** Update recognized banner image objects without moving any PDF page content. */
 export async function normalizeLetterheadPdfLogo(bytes:Uint8Array,category:string|undefined|null,logoOverride?:Uint8Array) {
-  if(category!=='EXTERNAL'&&category!=='BILLING')return bytes;
-  const logoBytes=await getOfficialSigLogo(logoOverride);
-  const pdf=await PDFDocument.load(bytes,{updateMetadata:false});
-  const logo=await pdf.embedPng(logoBytes);
-  let changed=false;
-  for(const page of pdf.getPages()) {
-    const {width,height}=page.getSize();
-    if(width<500||width>650||height<700||height>900)continue;
-    const x=width*0.12;
-    const logoWidth=width*0.08;
-    const logoHeight=logoWidth/(logo.width/logo.height);
-    const top=height*0.027;
-    const y=height-top-logoHeight;
-    page.drawRectangle({
-      x:x-1,y:y-1,width:logoWidth+2,height:logoHeight+2,
-      color:rgb(1,1,1),borderColor:rgb(1,1,1),borderWidth:0,
+  if (!shouldNormalizeSigLetterhead(category)) return bytes;
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+  const logo = await getOfficialSigLogo(logoOverride);
+  let changed = false;
+  for (const [ref, stream] of pdf.context.enumerateIndirectObjects()) {
+    if (!(stream instanceof PDFRawStream) || stream.dict.get(PDFName.of('Subtype')) !== PDFName.of('Image')) continue;
+    const width = Number(stream.dict.get(PDFName.of('Width'))?.toString());
+    const height = Number(stream.dict.get(PDFName.of('Height'))?.toString());
+    if (!(width / height >= 4 && width * height <= 16_000_000)) continue;
+    const filter = stream.dict.get(PDFName.of('Filter'));
+    const colorSpace = stream.dict.lookup(PDFName.of('ColorSpace'));
+    const icc = colorSpace instanceof PDFArray && colorSpace.get(0) === PDFName.of('ICCBased')
+      ? pdf.context.lookup(colorSpace.get(1)) : undefined;
+    const rgb = colorSpace === PDFName.of('DeviceRGB') ||
+      (icc instanceof PDFRawStream && icc.dict.get(PDFName.of('N'))?.toString() === '3');
+    if (stream.dict.has(PDFName.of('Mask')) || stream.dict.has(PDFName.of('Decode'))) continue;
+    const replacement = await (async () => {
+      if (filter === PDFName.of('DCTDecode')) return replaceCombinedSigLogo(stream.getContents(), logo);
+      if (filter !== PDFName.of('FlateDecode') || stream.dict.has(PDFName.of('DecodeParms')) ||
+          !rgb ||
+          stream.dict.get(PDFName.of('BitsPerComponent'))?.toString() !== '8') return;
+      const pixels = decodePDFRawStream(stream).decode();
+      if (pixels.length !== width * height * 3) return;
+      const image = await sharp(pixels, { raw: { width, height, channels: 3 } }).png().toBuffer();
+      return replaceCombinedSigLogo(image, logo);
+    })().catch(() => undefined);
+    if (!replacement) continue;
+    const pixels = await sharp(replacement).removeAlpha().raw().toBuffer();
+    const image = pdf.context.flateStream(pixels, {
+      Type: 'XObject', Subtype: 'Image', Width: width, Height: height, ColorSpace: 'DeviceRGB', BitsPerComponent: 8,
     });
-    page.drawImage(logo,{x,y,width:logoWidth,height:logoHeight});
-    changed=true;
+    const mask = stream.dict.get(PDFName.of('SMask'));
+    if (mask) image.dict.set(PDFName.of('SMask'), mask);
+    const originalColorSpace = stream.dict.get(PDFName.of('ColorSpace'));
+    if (filter === PDFName.of('FlateDecode') && originalColorSpace) {
+      image.dict.set(PDFName.of('ColorSpace'), originalColorSpace);
+    }
+    pdf.context.assign(ref, image);
+    changed = true;
   }
-  return changed?new Uint8Array(await pdf.save()):bytes;
+  return changed ? new Uint8Array(await pdf.save()) : bytes;
 }
 
 export async function validateLetterhead(bytes:Uint8Array) {
