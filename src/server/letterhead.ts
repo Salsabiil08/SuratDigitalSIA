@@ -86,8 +86,13 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
     }
     const drawings=xml.match(/<wp:(?:inline|anchor)\b[\s\S]*?<\/wp:(?:inline|anchor)>/g)||[];
     const logoDrawings=drawings.filter(drawing=>/<a:blip\b/.test(drawing)&&/<wp:extent\b/.test(drawing));
-    const sigLogo=logoDrawings.find(drawing=>/(?:name|descr)=["'][^"']*\bSIG\b[^"']*["']/i.test(drawing))
-      ?? (logoDrawings.length>=2?logoDrawings[0]:undefined);
+    const sigLogo=logoDrawings.find(drawing=>{
+      if(!/(?:name|descr)=["'][^"']*\bSIG\b[^"']*["']/i.test(drawing))return false;
+      const extent=drawing.match(/<wp:extent\b[^>]*>/)?.[0]||'';
+      const w=Number(extent.match(/\bcx="(\d+)"/)?.[1]);
+      const h=Number(extent.match(/\bcy="(\d+)"/)?.[1]);
+      return w>0&&h>0&&w<=12700*100&&h<=12700*65&&w/h>=1.3&&w/h<=2.2;
+    });
     if(!sigLogo)continue;
     const relationshipId=sigLogo.match(/<a:blip\b[^>]*\br:embed=["']([^"']+)["']/)?.[1];
     if(!relationshipId)continue;
