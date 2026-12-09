@@ -1,3 +1,4 @@
+import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { CANONICAL_SIG_REL_ID, canonicalLetterheadSvg } from '../src/lib/letterhead-preview';
@@ -94,4 +95,53 @@ it('replaces the grouped Word SIG artwork in the bundled letterhead and its prev
   expect(svg(header)).not.toContain('translate(23.05 37.1)');
   expect(svg(header)).toContain('translate(419.45 17.3)');
   expect(svg(originalHeader)).toContain('translate(23.05 37.1)');
+});
+
+it('revises the SIG pixels in a combined DOCX banner and preserves the original placement and other artwork', async () => {
+  const { default: sharp } = await import('sharp');
+  const { normalizeLetterheadPdfLogo } = await import('../src/server/letterhead');
+  const banner = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="100">
+    <path fill="white" d="M0 0h600v100H0z"/>
+    <path fill="red" d="M22 19l10-10 10 10h-6l-4-4-4 4z M450 0l25 25h-50z"/>
+    <path d="M0 22h20v21H0z M29 22h6v24h-6z M43 22h21v24H43z M121 71h350v3H121z M0 98h600v1H0z"/>
+    </svg>`)).png().toBuffer();
+  const zip = new JSZip();
+  const header = '<w:hdr>' + drawing('Picture 1', 5890000, 980000) + '</w:hdr>';
+  const rels = '<Relationships><Relationship Id="Picture 1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/banner.png"/></Relationships>';
+  zip.file('word/header1.xml', header);
+  zip.file('word/_rels/header1.xml.rels', rels);
+  zip.file('word/media/banner.png', banner);
+  const docx = await zip.generateAsync({type: 'uint8array'});
+  const result = await JSZip.loadAsync(await normalizeLetterheadLogos(docx));
+  expect(await result.file('word/header1.xml')!.async('string')).toBe(header);
+  expect(await result.file('word/media/banner.png')!.async('nodebuffer')).toEqual(banner);
+  const updatedPath = (await result.file('word/_rels/header1.xml.rels')!.async('string'))
+    .match(/Target="(media\/siadocs-combined-sig-[^"]+)"/)?.[1];
+  const updated = await result.file('word/' + updatedPath)!.async('nodebuffer');
+  const unchanged = (input: Buffer) => sharp(input)
+    .extract({left: 70, top: 0, width: 530, height: 100}).ensureAlpha().raw().toBuffer();
+  expect(await unchanged(updated)).toEqual(await unchanged(banner));
+  expect(updated).not.toEqual(banner);
+
+  // A DOCX generated when the wide relationship pointed at the standalone logo
+  // still has its original media entry and can be restored in the served copy.
+  zip.file('word/_rels/header1.xml.rels', rels.replace('banner.png', 'siadocs-sig-official.png'));
+  zip.file('word/media/siadocs-sig-official.png', Buffer.from(SIG_LOGO_BASE64, 'base64'));
+  const recovered = await JSZip.loadAsync(await normalizeLetterheadLogos(await zip.generateAsync({type: 'uint8array'})));
+  expect(await recovered.file('word/' + updatedPath)!.async('nodebuffer')).toEqual(updated);
+
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage();
+  const picture = await pdf.embedPng(banner);
+  page.drawImage(picture, { x: 20, y: 750, width: 500, height: 83 });
+  const stored = await pdf.save();
+  expect(await normalizeLetterheadPdfLogo(stored, 'INTERNAL')).toBe(stored);
+  const served = await PDFDocument.load(await normalizeLetterheadPdfLogo(stored, 'BILLING'));
+  const image = served.context.lookup(picture.ref) as PDFRawStream;
+  expect(image.dict.get(PDFName.of('Width'))?.toString()).toBe('600');
+  const rgb = decodePDFRawStream(image).decode();
+  expect(Buffer.from(rgb)).toEqual(await sharp(updated).removeAlpha().raw().toBuffer());
+  const originalPdf = await PDFDocument.load(stored);
+  const contents = (document: PDFDocument) => document.getPage(0).node.Contents()!.toString();
+  expect(contents(served)).toBe(contents(originalPdf));
 });
