@@ -27,10 +27,12 @@ async def main():
    assert await page.locator('#shared-account option[value="inactive-bank-account"]').count()==0
    await page.locator('#shared-account').select_option('rekening-bni')
    assert await page.locator('#shared-account').input_value()=='rekening-bni'
-   assert await page.locator('#shared-account option[value^="bank:"]').count()==0
-   await page.get_by_role('button',name='Tambah Rekening',exact=True).click()
+   first=page.locator('#shared-account option:not([hidden])').first
+   assert await first.inner_text()=='Tambah Rekening Baru'
+   assert await page.get_by_role('button',name='Tambah Rekening',exact=True).count()==0
+   await page.locator('#shared-account').select_option('bank:mandiri')
    dialog=page.get_by_role('dialog',name='Tambah Rekening')
-   await dialog.locator('#new-account-bank').select_option('mandiri')
+   assert await dialog.locator('#new-account-bank').input_value()=='mandiri'
    await dialog.locator('#new-account-holder').fill('Rekening Baru')
    await dialog.locator('#new-account-number').fill('000077')
    await dialog.get_by_role('button',name='Simpan ke Master Rekening',exact=True).click()
@@ -52,8 +54,9 @@ async def main():
    assert await page.locator('#item-1').count()==1
    await page.get_by_label('Gunakan bank dan rekening yang sama untuk semua rincian').uncheck()
    await page.locator('#stored-account-0').select_option('new-account')
-   await page.get_by_role('button',name='Tambah Rekening',exact=True).nth(1).click()
+   await page.locator('#stored-account-1').select_option('new')
    await dialog.wait_for()
+   assert await dialog.locator('#new-account-bank').input_value()==''
    await dialog.locator('#new-account-bank').select_option('mandiri')
    await dialog.locator('#new-account-holder').fill('Rekening Rincian')
    await dialog.locator('#new-account-number').fill('000088')
