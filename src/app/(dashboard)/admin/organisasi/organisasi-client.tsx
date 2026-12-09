@@ -3,6 +3,7 @@ import {ActionNotice} from "@/components/ui/action-notice";
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { MasterTabs } from '@/components/master/master-tabs';
 import { PageHeader } from '@/components/ui/page-header';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
@@ -36,9 +37,10 @@ export interface PositionItem {
 interface OrganisasiClientProps {
   initialUnits: UnitItem[];
   initialPositions: PositionItem[];
+  tab: 'struktur'|'jabatan'|'unit';
 }
 
-export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiClientProps) {
+export function OrganisasiClient({ initialUnits, initialPositions, tab }: OrganisasiClientProps) {
   const router = useRouter();
   const [units, setUnits] = React.useState<UnitItem[]>(initialUnits);
   const [positions, setPositions] = React.useState<PositionItem[]>(initialPositions);
@@ -314,30 +316,9 @@ export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiC
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6 w-full max-w-full">
-      {/* Header dengan Tombol Responsif Mobile */}
-      <PageHeader
-        title="Master Organisasi"
-        actions={
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleOpenAddPosition}
-              className="flex-1 sm:flex-initial text-xs h-9 justify-center"
-            >
-              + Tambah Jabatan
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleOpenAddUnit}
-              className="flex-1 sm:flex-initial bg-brand-red hover:bg-[#8F0808] text-xs h-9 justify-center shadow-xs"
-            >
-              + Tambah Unit Kerja
-            </Button>
-          </div>
-        }
-      />
+      <PageHeader title="Master Organisasi"/>
+      <MasterTabs path="/admin/organisasi" label="Master Organisasi" active={tab}
+        tabs={[['struktur','Struktur Organisasi'],['jabatan','Jabatan'],['unit','Unit Kerja']]}/>
 
       {/* Alert Banner */}
       {alert && <ActionNotice eventKey={alert} kind={alert.type}>{alert.text}</ActionNotice>}
@@ -345,7 +326,7 @@ export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiC
       {/* ========================================================================= */}
       {/* BAGAN STRUKTUR POHON ORGANISASI (DINAMIS DARI DATA JABATAN AKTIF)        */}
       {/* ========================================================================= */}
-      <Card className="p-4 sm:p-6 bg-white overflow-hidden shadow-xs border border-[#EEEEEA]">
+      {tab==='struktur' && <Card className="p-4 sm:p-6 bg-white overflow-hidden shadow-xs border border-[#EEEEEA]">
         <CardHeader className="p-0 pb-4 text-center">
           <CardTitle className="text-sm sm:text-base font-bold text-neutral-900">
             Bagan Struktur Hierarki Jabatan
@@ -492,14 +473,12 @@ export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiC
             </div>
           </div>
         </div>
-      </Card>
+      </Card>}
 
       {/* ========================================================================= */}
       {/* TABEL UNIT KERJA & TABEL JABATAN DENGAN AKSI CRUD LENGKAP */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start w-full">
-        {/* TABEL UNIT KERJA */}
-        <Card className="overflow-hidden border border-[#EEEEEA]">
+      {tab==='unit' && <Card className="overflow-hidden border border-[#EEEEEA]">
           <CardHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 py-3.5 px-4 sm:px-5 border-b border-[#EEEEEA]">
             <div>
               <CardTitle className="text-sm sm:text-base font-bold text-neutral-900">
@@ -570,10 +549,8 @@ export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiC
               </TableBody>
             </Table>
           </div>
-        </Card>
-
-        {/* TABEL JABATAN & LEVEL */}
-        <Card className="overflow-hidden border border-[#EEEEEA]">
+        </Card>}
+      {tab==='jabatan' && <Card className="overflow-hidden border border-[#EEEEEA]">
           <CardHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 py-3.5 px-4 sm:px-5 border-b border-[#EEEEEA]">
             <div>
               <CardTitle className="text-sm sm:text-base font-bold text-neutral-900">
@@ -655,8 +632,7 @@ export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiC
               </TableBody>
             </Table>
           </div>
-        </Card>
-      </div>
+        </Card>}
 
       {/* Catatan Aturan */}
       <div className="p-3.5 sm:p-4 bg-white/70 border border-[#E4E4E0] rounded-xl text-[11px] sm:text-xs text-neutral-500 leading-relaxed">

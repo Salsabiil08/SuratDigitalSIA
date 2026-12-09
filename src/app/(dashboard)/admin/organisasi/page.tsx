@@ -6,7 +6,7 @@ import { OrganisasiClient } from './organisasi-client';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminOrganisasiPage() {
+export default async function AdminOrganisasiPage({searchParams}: {searchParams: Promise<{tab?: string}>}) {
   const user = await getCurrentUser();
   if (!user) {
     redirect('/login');
@@ -15,13 +15,13 @@ export default async function AdminOrganisasiPage() {
 
   const { units, positions } = await getMasterOrganisasi();
 
-  const fallbackUnits=units;
-  const fallbackPositions=positions;
+  const tab=(await searchParams).tab;
 
   return (
     <OrganisasiClient
-      initialUnits={fallbackUnits}
-      initialPositions={fallbackPositions}
+      initialUnits={units}
+      initialPositions={positions}
+      tab={tab==='jabatan'||tab==='unit'?tab:'struktur'}
     />
   );
 }

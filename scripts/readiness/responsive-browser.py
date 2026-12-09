@@ -18,6 +18,14 @@ async def main():
     for name in pages:
      errors.clear();await page.goto(f'{base}/?role={role}&page={name}');await page.locator(f'[data-fixture-page="{name}"]').wait_for();await page.locator('main.dashboard-content').wait_for();await page.wait_for_timeout(150)
      check(not errors,(role,name,width,errors))
+     if role=='ADMIN' and name=='organization':
+      mobile=page.get_by_role('button',name='Buka menu navigasi')
+      if await mobile.is_visible(): await mobile.click()
+      nav=page.get_by_role('navigation',name='Menu utama').filter(visible=True)
+      for label,href in [('Master Organisasi','/admin/organisasi'),('Master Persuratan','/admin/persuratan'),('Master Bank','/admin/bank')]:
+       check(await nav.get_by_role('link',name=label,exact=True).get_attribute('href')==href,('master navigation',width,label))
+      check(await nav.get_by_role('link',name='Master Pengesahan',exact=True).count()==0,('master navigation',width,'legacy signing removed'))
+      if width<768: await page.get_by_role('button',name='Tutup menu',exact=True).click()
      if name in ['create','billing','import']:
       check(await page.locator('#letter-review-needed,#letter-reviewer').count()==0,(role,name,width,'separate review controls removed'))
       if name in ['create','import'] and await page.locator('#recipient-user').count():
@@ -78,7 +86,7 @@ async def main():
    await modal.get_by_role('button',name='Unggah dan Aktifkan').click()
    check(await modal.is_visible(),('master kop',width,'upload requires file and activation confirmation'))
    await page.keyboard.press('Escape')
-   await page.get_by_role('button',name='Master Bank',exact=True).click()
+   await page.goto(base+'/?role=ADMIN&page=master-bank')
    await page.get_by_label('Cari kode atau nama bank').fill('RK-B')
    check(await page.get_by_text('Bank Uji B',exact=True).is_visible() and not await page.get_by_text('Bank Uji A',exact=True).count(),('master bank',width,'search'))
    await page.get_by_label('Filter status').select_option('active')
