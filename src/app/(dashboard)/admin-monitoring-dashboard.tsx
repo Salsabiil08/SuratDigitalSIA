@@ -8,7 +8,7 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MonitoringChart } from '@/components/admin/monitoring-charts';
-import { monitoringFilters, processLabels, readAdminMonitoring, type ChartPoint, type MonitoringFilters } from '@/server/admin-monitoring';
+import { monitoringFilters, readAdminMonitoring, type ChartPoint, type MonitoringFilters } from '@/server/admin-monitoring';
 
 const actionNames:Record<string,string>={
   ISSUE_NUMBER:'Nomor resmi diterbitkan',NUMBER_ISSUED:'Nomor resmi diterbitkan',
@@ -27,14 +27,14 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
   const link=(change:Partial<MonitoringFilters>={},anchor='riwayat')=>{
     const query=new URLSearchParams();
     const next={...filters,...change};
-    for(const [key,value] of Object.entries(next))if(value&&key!=='halaman')query.set(key,String(value));
+    for(const [key,value] of Object.entries(next))if(value)query.set(key,String(value));
     return `/${query.size?'?'+query:''}${anchor?'#'+anchor:''}`;
   };
   const chart=(points:ChartPoint[],action:(point:ChartPoint)=>Partial<MonitoringFilters>)=>points.map(point=>({...point,href:link(action(point))}));
   const kpis=[
-    {title:'Total Surat Bernomor',count:data.kpis.total,icon:FileText,href:link({detail:''})},
-    {title:'Nomor Aktif',count:data.kpis.active,icon:FileCheck2,href:link({nomor:'aktif',detail:''})},
-    {title:'Nomor Batal',count:data.kpis.cancelled,icon:Ban,href:link({nomor:'batal',detail:''})},
+    {title:'Total Surat Bernomor',count:data.kpis.total,icon:FileText,href:link()},
+    {title:'Nomor Aktif',count:data.kpis.active,icon:FileCheck2,href:link({nomor:'aktif'})},
+    {title:'Nomor Batal',count:data.kpis.cancelled,icon:Ban,href:link({nomor:'batal'})},
     {title:'Pendaftaran Akun Menunggu Pemeriksaan',count:data.kpis.pendingRegistrations,icon:UserRoundCheck,href:'/admin/pengguna'},
   ];
   const monthFilter=(point:ChartPoint)=>{
@@ -57,9 +57,9 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
           <Link className="whitespace-nowrap text-xs font-semibold text-brand-red underline" href="/">Reset filter</Link>
         </div>
       </form>
-      {(filters.nomor||filters.proses)&&<p className="mt-2 text-xs text-neutral-600">
-        Filter pilihan: {filters.nomor?filters.nomor==='aktif'?'Nomor aktif':'Nomor batal':''}{filters.nomor&&filters.proses?' · ':''}{filters.proses?processLabels[filters.proses]:''}.{' '}
-        <Link href={link({nomor:'',proses:'',detail:''},'')} className="font-semibold text-brand-red underline">Hapus filter pilihan</Link>
+      {filters.nomor&&<p className="mt-2 text-xs text-neutral-600">
+        Filter pilihan: {filters.nomor==='aktif'?'Nomor aktif':'Nomor batal'}.{' '}
+        <Link href={link({nomor:''},'')} className="font-semibold text-brand-red underline">Hapus filter pilihan</Link>
       </p>}
     </Card>
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -71,11 +71,11 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
       </Link>)}
     </div>
     <div className="grid gap-3 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
-      <MonitoringChart title="Tren Penerbitan Surat" description="Bulan berjalan menampilkan penerbitan sampai hari ini (data belum satu bulan penuh)." kind="line" points={chart(data.trend,point=>({...monthFilter(point),detail:''}))}/>
-      <MonitoringChart title="Komposisi Jenis Surat" kind="donut" points={chart(data.composition,point=>({jenis:point.key,detail:''}))}/>
+      <MonitoringChart title="Tren Penerbitan Surat" description="Bulan berjalan menampilkan penerbitan sampai hari ini (data belum satu bulan penuh)." kind="line" points={chart(data.trend,point=>({...monthFilter(point)}))}/>
+      <MonitoringChart title="Komposisi Jenis Surat" kind="donut" points={chart(data.composition,point=>({jenis:point.key}))}/>
     </div>
     <div className="grid gap-3">
-      <MonitoringChart title="Surat per Unit" kind="horizontal" points={chart(data.units,point=>({unit:point.key,detail:''}))}/>
+      <MonitoringChart title="Surat per Unit" kind="horizontal" points={chart(data.units,point=>({unit:point.key}))}/>
     </div>
     <div className="grid gap-3 lg:grid-cols-2">
       <Card className="p-4">
