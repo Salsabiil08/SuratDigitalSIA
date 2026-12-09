@@ -16,7 +16,7 @@ export function PaymentAccountManagement({accounts,banks,save}:{accounts:Account
       {label:'Nama Pemilik Rekening',value:account=>account.holder_name},
       {label:'Nomor Rekening',value:account=><span className="font-mono">{account.account_number}</span>},
     ]} searchText={account=>`${account.bankName} ${account.holder_name} ${account.account_number}`} searchLabel="Cari bank, pemilik, atau rekening"
-      addLabel="Tambah Rekening" onAdd={()=>setSelected('new')} onEdit={setSelected}/>
+      addLabel="Tambah Rekening" onAdd={()=>setSelected('new')} onEdit={setSelected} canEdit={account=>!account.id.startsWith('legacy:')}/>
     {selected&&<MasterDialog title={row?'Edit Rekening':'Tambah Rekening'} close={()=>setSelected(null)} save={save}>
       <input type="hidden" name="id" value={row?.id||''}/>
       <Field label="Bank" htmlFor="account-bank" required>

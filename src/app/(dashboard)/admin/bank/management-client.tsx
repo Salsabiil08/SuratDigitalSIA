@@ -1,14 +1,23 @@
 'use client';
 
+import { NewPaymentAccountFields } from '@/components/master/new-payment-account-fields';
+import { Button } from '@/components/ui/button';
+import { legacyPaymentAccount } from '@/domain/payment-account-catalog';
 import { useState } from 'react';
 import { MasterDialog, MasterTable, type SaveMaster } from '@/components/master/management';
 import { Field, Input, Select } from '@/components/ui/field';
 
 type Bank = {id:string;code:string|null;name:string;is_active:boolean};
 
-export function BankManagement({banks,saveBank}: {banks:Bank[];saveBank:SaveMaster}) {
+export function BankManagement({banks,saveBank,saveAccount}: {banks:Bank[];saveBank:SaveMaster;saveAccount:SaveMaster}) {
   const [bank,setBank]=useState<Bank|'new'|null>(null);
+  const [addAccount,setAddAccount]=useState(false);
   return <>
+    <Button type="button" variant="secondary" onClick={()=>setAddAccount(true)}>Tambah Rekening</Button>
+    {addAccount&&<MasterDialog title="Tambah Rekening" submit="Simpan ke Master Rekening" close={()=>setAddAccount(false)}
+      save={saveAccount}>
+      <NewPaymentAccountFields banks={banks.filter(row=>row.is_active).map(row=>({...row,name:legacyPaymentAccount(row)?.bankName??row.name}))}/>
+    </MasterDialog>}
     <MasterTable rows={banks} numbered columns={[
       {label:'Kode Bank',value:row=>row.code||'—'},
       {label:'Nama Bank',value:row=>row.name},

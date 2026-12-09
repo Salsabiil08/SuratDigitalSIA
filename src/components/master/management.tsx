@@ -51,9 +51,9 @@ export function MasterStatus({active}:{active:boolean}) {
 
 const pageSize=10;
 
-export function MasterTable<T extends {id:string;is_active:boolean}>({rows,columns,searchText,searchLabel,addLabel,onAdd,onEdit,numbered=false}:{
+export function MasterTable<T extends {id:string;is_active:boolean}>({rows,columns,searchText,searchLabel,addLabel,onAdd,onEdit,canEdit,numbered=false}:{
   rows:T[];columns:{label:string;value:(row:T)=>ReactNode}[]; searchText:(row:T)=>string;
-  searchLabel:string;addLabel:string;onAdd:()=>void;onEdit:(row:T)=>void;numbered?:boolean;
+  searchLabel:string;addLabel:string;onAdd:()=>void;onEdit:(row:T)=>void;canEdit?:(row:T)=>boolean;numbered?:boolean;
 }) {
   const [query,setQuery]=useState('');
   const [status,setStatus]=useState('all');
@@ -82,7 +82,7 @@ export function MasterTable<T extends {id:string;is_active:boolean}>({rows,colum
           {numbered&&<TableCell>{offset+index+1}</TableCell>}
           {columns.map(column=><TableCell key={column.label} className="break-words">{column.value(row)}</TableCell>)}
           <TableCell><MasterStatus active={row.is_active}/></TableCell>
-          <TableCell><Button type="button" variant="secondary" size="sm" onClick={()=>onEdit(row)}>Edit</Button></TableCell>
+          <TableCell>{canEdit&&!canEdit(row)?<span className="text-xs">Dari Master Bank</span>:<Button type="button" variant="secondary" size="sm" onClick={()=>onEdit(row)}>Edit</Button>}</TableCell>
         </TableRow>)}
         {!filtered.length&&<TableRow><TableCell colSpan={columns.length+2+Number(numbered)} className="py-8 text-center text-neutral-600">{rows.length?'Tidak ada hasil yang sesuai.':'Belum ada data.'}</TableCell></TableRow>}
       </TableBody>

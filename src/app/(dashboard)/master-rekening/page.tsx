@@ -1,3 +1,4 @@
+import { paymentAccountCatalog } from '@/domain/payment-account-catalog';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -25,14 +26,16 @@ export default async function PaymentAccountsPage() {
   const {data:type}=await db.from('letter_types').select('creator_unit_id').eq('category','BILLING').eq('is_active',true).maybeSingle();
   if(!user.unit?.id||user.unit.id!==type?.creator_unit_id) return <p>Akun tidak berwenang melihat master rekening.</p>;
   const [banks,accounts]=await Promise.all([
-    db.from('master_bank').select('id,name,is_active').order('name'),
+    db.from('master_bank').select('id,name,code,is_active').order('name'),
     db.from('master_payment_accounts').select('id,bank_id,holder_name,account_number,is_active').order('holder_name'),
   ]);
   if(banks.error||accounts.error) return <p>Master rekening belum dapat dimuat.</p>;
+  const catalog=paymentAccountCatalog(banks.data.filter(bank=>bank.is_active),accounts.data);
+  const bankNames=new Map([...banks.data,...catalog.banks].map(bank=>[bank.id,bank.name]));
   return <div className="space-y-4">
     <PageHeader title="Master Rekening"/>
-    <PaymentAccountManagement accounts={accounts.data.map(row=>({
-      ...row,bankName:banks.data.find(bank=>bank.id===row.bank_id)?.name||'—',
+    <PaymentAccountManagement accounts={[...accounts.data,...catalog.legacy.map(row=>({...row,is_active:true}))].map(row=>({
+      ...row,bankName:bankNames.get(row.bank_id)||'—',
     }))} banks={banks.data} save={save}/>
   </div>;
 }
