@@ -8,7 +8,7 @@ import { readLetter, downloadVersion } from "@/server/letter-workflow";
 import { normalizeLetterheadLogos, normalizeLetterheadPdfLogo } from "@/server/letterhead";
 import { fillOfficialNumber, DOCUMENT_MIME } from "@/lib/letter-document";
 import {correctLegacyBillingOutput} from '@/lib/legacy-billing-output';
-import { correctLegacyInternalOutput } from '@/lib/legacy-internal-output';
+import { correctDraftIdentityLabels, correctLegacyInternalOutput } from '@/lib/legacy-internal-output';
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -95,6 +95,10 @@ export async function GET(
         });
       }
       bytes = Buffer.from(await pdf.save());
+    }
+    if (!original && letter.source === 'CREATE' && letter.type?.category === 'INTERNAL' &&
+        !letter.official_number && !letter.finalized_at && doc.version.version_kind === 'DRAFT' && doc.format === 'DOCX') {
+      bytes = Buffer.from(await correctDraftIdentityLabels(bytes));
     }
     const internalOutput = original || letter.official_sender_id || letter.source==='UPLOAD' ? bytes : await correctLegacyInternalOutput(bytes, letter, doc.format);
     const {bytes:output,corrected} = original || letter.official_sender_id || letter.source==='UPLOAD' ? {bytes:internalOutput,corrected:false} : await correctLegacyBillingOutput(internalOutput,letter,doc.format);

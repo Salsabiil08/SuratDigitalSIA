@@ -21,6 +21,6 @@ it.each(['PDF','DOCX'])('stores %s imports as source archives without placement 
  expect(html).not.toContain('Siapkan area stempel');
 });
 
-it('single eligible billing officials appear as names without repeated dropdowns, while multiple eligible external officials remain selectable',()=>{const bill=render({type:'Tag'});expect(bill).toContain('SM Sah');expect(bill).toContain('Direktur Sah');expect(bill).not.toContain('id="signer-0"');expect(bill).not.toContain('id="signer-1"');const external=render({type:'KRE'});expect(external).toContain('Pilih pejabat');expect(external).toContain('Di luar SIADocs — unduh surat');expect(external).not.toContain('TTE tersertifikasi');});
+it('single eligible billing officials appear as names without repeated dropdowns, while multiple eligible external officials remain selectable',()=>{const bill=render({type:'Tag'});expect(bill).toContain('SM Sah');expect(bill).toContain('Direktur Sah');expect(bill).not.toContain('id="signer-0"');expect(bill).not.toContain('id="signer-1"');const external=render({type:'KRE'});expect(external).toContain('Pilih pejabat');expect(external).toContain('Di luar SIADocs (unduh surat)');expect(external).not.toContain('TTE tersertifikasi');});
 
 it('retains separately assigned approver and signer on existing drafts',()=>{const html=render({type:'KRE',formal:true,separate:true});expect(html).toContain('Persetujuan Surat');expect(html).toContain('Pejabat Penandatangan');expect(html).toContain('Pejabat Penandatangan');});

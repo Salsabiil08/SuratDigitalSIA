@@ -1,3 +1,4 @@
+import { displayPositionTitle, nameWithPosition } from '@/domain/person-identity';
 import {richTextDocx} from './rich-docx';
 import {billingLetterBody} from './billing-docx';
 import fs from 'node:fs';
@@ -104,7 +105,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
   const recipientName = data.recipientName || '[Nama Penerima / Jabatan]';
   const recipientOrg = data.recipientPosition || data.recipientOrg || '[Instansi / Unit Kerja Perusahaan]';
   const signerName = data.signerName || '[Nama Penandatangan Sah]';
-  const signerTitle = data.signerTitle || (data.fromUnit ? `Senior Manager / Pejabat ${data.fromUnit}` : 'Senior Manager / Direktur Utama');
+  const signerTitle = displayPositionTitle(data.signerTitle) || (data.fromUnit ? `Senior Manager / Pejabat ${data.fromUnit}` : 'Senior Manager / Direktur Utama');
 
   const contentBodyXml = data.contentText !== undefined
     ? data.contentText.split('\n').map(line=>`<w:p><w:pPr><w:spacing w:after="140"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r></w:p>`).join('')
@@ -160,8 +161,8 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
         <w:tblPr><w:tblW w:w="9497" w:type="dxa"/></w:tblPr>
         <w:tblGrid><w:gridCol w:w="1400"/><w:gridCol w:w="8097"/></w:tblGrid>
         ${[
-          ['Kepada', [recipientName, data.recipientPosition].filter(Boolean).join(' — ')],
-          ['Dari', [internalSender.senderName, internalSender.senderTitle].filter(Boolean).join(' — ')],
+          ['Kepada', nameWithPosition(recipientName, data.recipientPosition)],
+          ['Dari', nameWithPosition(internalSender.senderName, internalSender.senderTitle)],
           ['Perihal', subject],
         ].map(([label, value]) => `
           <w:tr>
@@ -345,7 +346,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
               <w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:b/><w:u w:val="single"/><w:sz w:val="22"/></w:rPr><w:t>${escapeXml(data.signers?.[0]?.name || signerName || 'Siti Rahma')}</w:t></w:r>
             </w:p>
             <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:color w:val="444444"/><w:sz w:val="20"/></w:rPr><w:t>${escapeXml(data.signers?.[0]?.title || 'Senior Manager Finance')}</w:t></w:r>
+              <w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:color w:val="444444"/><w:sz w:val="20"/></w:rPr><w:t>${escapeXml(displayPositionTitle(data.signers?.[0]?.title) || 'Senior Manager')}</w:t></w:r>
             </w:p>
           </w:tc>
 

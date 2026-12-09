@@ -1,3 +1,4 @@
+import { nameWithPosition } from '@/domain/person-identity';
 import JSZip from 'jszip';
 
 /** A corrected presentation copy; never alter the version or dispatch evidence. */
@@ -22,4 +23,28 @@ export async function correctLegacyInternalOutput(bytes: Uint8Array, letter: {
   if (!/<!-- Ruang Tanda Tangan Sesuai Jumlah Penandatangan \(0, 1, atau 2\) -->\s*$/.test(before)) return bytes;
   zip.file('word/document.xml', xml.slice(0, match.index) + xml.slice(match.index! + match[0].length));
   return zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
+}
+
+// The generated draft uses a separate row for each identity. Limit the
+// compatibility edit to its Kepada and Dari rows in the metadata table.
+export async function correctDraftIdentityLabels(bytes: Uint8Array): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(bytes);
+  const part = zip.file('word/document.xml');
+  if (!part) return bytes;
+  const xml = await part.async('string');
+  const heading = xml.indexOf('<w:t>KORESPONDENSI INTERN</w:t>');
+  if (heading === -1) return bytes;
+  const start = xml.indexOf('<w:tbl>', heading);
+  const end = xml.indexOf('</w:tbl>', start) + '</w:tbl>'.length;
+  if (start < 0 || end <= start) return bytes;
+  const metadata = xml.slice(start, end);
+  if (!['Kepada', 'Dari', 'Perihal'].every(label => metadata.includes(`<w:t>${label}</w:t>`))) return bytes;
+  const updated = metadata.replace(/<w:tr>[\s\S]*?<\/w:tr>/g, row => {
+    if (!/<w:t>(?:Kepada|Dari)<\/w:t>/.test(row)) return row;
+    return row.replace(/<w:t>: ([^<]+?) [—–-] ([^<]+)<\/w:t>/, (_, name: string, title: string) =>
+      `<w:t>: ${nameWithPosition(name, title)}</w:t>`);
+  });
+  if (updated === metadata) return bytes;
+  zip.file('word/document.xml', xml.slice(0, start) + updated + xml.slice(end));
+  return zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
 }

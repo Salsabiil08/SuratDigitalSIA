@@ -1,4 +1,6 @@
 "use server";
+
+import { displayPositionTitle } from "@/domain/person-identity";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/server/auth";
@@ -175,7 +177,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
           unitCode: p.unit,
           unitName: p.unitName,
           roleInfo:
-            p.position === "SM" ? p.title : `${p.title} — ${p.unitName}`,
+            p.position === "SM" ? displayPositionTitle(p.title, p.position) : [p.title, p.unitName].filter(Boolean).join(" / "),
         })),
         canCreateDisposition: canCreate,
         canReceiveDisposition: user.position?.code !== "DIR",

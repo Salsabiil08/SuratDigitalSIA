@@ -75,7 +75,7 @@ export function SignPanel({
   }
   return (
     <section className="space-y-4">
-      <h2 className="font-bold">Tanda Tangani — tahap {request.sign_order}</h2>
+      <h2 className="font-bold">Tanda Tangani (tahap {request.sign_order})</h2>
       <details className="text-sm text-neutral-600"><summary className="cursor-pointer">Tentang tanda tangan</summary><p>Gambar tanda tangan diterapkan setelah Anda mengonfirmasi. Bukan tanda tangan elektronik tersertifikasi.</p></details>
       <Field label="Cara menandatangani" htmlFor="sign-method">
         <Select
