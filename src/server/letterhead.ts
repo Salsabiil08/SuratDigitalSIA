@@ -1,33 +1,19 @@
 import JSZip from 'jszip';
-import { PDFDocument, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from 'pdf-lib';
+import { Buffer } from 'node:buffer';
+import { PDFDocument, rgb } from 'pdf-lib';
+import { SIG_LOGO_BASE64 } from './sig-logo-asset';
 import { createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { inspectDocument } from '@/lib/letter-document';
 
 const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex');
-const SIG_LOGO_URL='https://sig.id/storage/downloads/logo-sig/sig-latar-putih.png';
 const SIG_MEDIA_PATH='word/media/siadocs-sig-official.png';
 const SIG_REL_TARGET='media/siadocs-sig-official.png';
-const SIG_CROP_XML='<a:srcRect l="29000" t="21500" r="31000" b="48000"/>'; 
-let officialSigLogoPromise:Promise<Uint8Array>|null=null;
 
 async function getOfficialSigLogo(override?:Uint8Array) {
-  if(override)return new Uint8Array(override);
-  if(!officialSigLogoPromise) {
-    officialSigLogoPromise=(async()=>{
-      const response=await fetch(SIG_LOGO_URL,{cache:'force-cache',headers:{Accept:'image/png'}});
-      if(!response.ok)throw new Error('Logo resmi SIG tidak dapat diambil dari sumber resmi.');
-      const logo=new Uint8Array(await response.arrayBuffer());
-      if(logo[0]!==0x89||logo[1]!==0x50||logo[2]!==0x4e||logo[3]!==0x47)throw new Error('Aset logo SIG resmi bukan berkas PNG yang valid.');
-      return logo;
-    })();
-  }
-  try {
-    return new Uint8Array(await officialSigLogoPromise);
-  } catch(error) {
-    officialSigLogoPromise=null;
-    throw error;
-  }
+  const logo=override?new Uint8Array(override):new Uint8Array(Buffer.from(SIG_LOGO_BASE64,'base64'));
+  if(logo[0]!==0x89||logo[1]!==0x50||logo[2]!==0x4e||logo[3]!==0x47)throw new Error('Aset logo SIG bukan berkas PNG yang valid.');
+  return logo;
 }
 
 /**
@@ -67,9 +53,7 @@ export async function normalizeLetterheadLogos(bytes:Uint8Array,logoOverride?:Ui
     if(nextRelation===relation&&!zip.file(SIG_MEDIA_PATH))continue;
     const fill=sigLogo.match(/<pic:blipFill\b[\s\S]*?<\/pic:blipFill>/)?.[0];
     if(!fill)continue;
-    let nextFill=/<a:srcRect\b[^>]*\/>/.test(fill)
-      ?fill.replace(/<a:srcRect\b[^>]*\/>/,SIG_CROP_XML)
-      :fill.replace(/<a:blip\b[^>]*(?:\/>|>[\s\S]*?<\/a:blip>)/,'$&'+SIG_CROP_XML);
+    const nextFill=fill.replace(/<a:srcRect\b[^>]*\/>/,'');
     if(nextFill===fill&&nextRelation===relation)continue;
     if(!officialLogo)officialLogo=await getOfficialSigLogo(logoOverride);
     const nextDrawing=sigLogo.replace(fill,nextFill);
@@ -109,28 +93,14 @@ export async function normalizeLetterheadPdfLogo(bytes:Uint8Array,category:strin
     if(width<500||width>650||height<700||height>900)continue;
     const x=width*0.12;
     const logoWidth=width*0.08;
-    const logoHeight=logoWidth/(0.40*1024/(0.305*768));
+    const logoHeight=logoWidth/(logo.width/logo.height);
     const top=height*0.027;
     const y=height-top-logoHeight;
     page.drawRectangle({
       x:x-1,y:y-1,width:logoWidth+2,height:logoHeight+2,
       color:rgb(1,1,1),borderColor:rgb(1,1,1),borderWidth:0,
     });
-    const fullWidth=logoWidth/0.40;
-    const fullHeight=logoHeight/0.305;
-    page.pushOperators(
-      pushGraphicsState(),
-      rectangle(x,y,logoWidth,logoHeight),
-      clip(),
-      endPath(),
-    );
-    page.drawImage(logo,{
-      x:x-0.29*fullWidth,
-      y:y-0.48*fullHeight,
-      width:fullWidth,
-      height:fullHeight,
-    });
-    page.pushOperators(popGraphicsState());
+    page.drawImage(logo,{x,y,width:logoWidth,height:logoHeight});
     changed=true;
   }
   return changed?new Uint8Array(await pdf.save()):bytes;
