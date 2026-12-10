@@ -35,7 +35,7 @@ export default async function PaymentAccountsPage() {
   return <div className="space-y-4">
     <PageHeader title="Master Rekening"/>
     <PaymentAccountManagement accounts={[...accounts.data,...catalog.legacy.map(row=>({...row,is_active:true}))].map(row=>({
-      ...row,bankName:bankNames.get(row.bank_id)||'—',
+      ...row,bankName:bankNames.get(row.bank_id)||'Tidak tersedia',
     }))} banks={banks.data} save={save}/>
   </div>;
 }
