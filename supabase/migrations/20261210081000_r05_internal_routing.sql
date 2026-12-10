@@ -1,12 +1,12 @@
 begin;
 
 -- Preserve the dispatch authorization already attached to previously issued mail.
-do $
+do $$
 declare definition text;
 begin
  definition:=pg_get_functiondef('app.r05_internal_senders(uuid,uuid)'::regprocedure);
  execute replace(definition,'FUNCTION app.r05_internal_senders(','FUNCTION app.r05_internal_senders_legacy(');
-end $;
+end $$;
 revoke all on function app.r05_internal_senders_legacy(uuid,uuid) from public,anon,authenticated;
 
 create or replace function app.r05_internal_senders(creator uuid, recipient uuid) returns setof uuid
@@ -54,7 +54,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
  and (exists(select 1 from hierarchy h where h.id=m.unit_id)
       or exists(select 1 from supervisors s where s.assignment_id=m.assignment_id))
 $$;
-do $
+do $$
 declare definition text; patched text;
 begin
  definition:=pg_get_functiondef('app.can_dispatch_letter(uuid,uuid)'::regprocedure);
@@ -75,7 +75,7 @@ begin
     end if;');
  if patched=definition then raise exception 'Definisi notifikasi persetujuan berbeda'; end if;
  execute patched;
-end $;
+end $$;
 
 notify pgrst,'reload schema';
 commit;
