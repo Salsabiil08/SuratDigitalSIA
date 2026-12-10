@@ -9,12 +9,12 @@ import { Field, Input, Select } from '@/components/ui/field';
 
 type Bank = {id:string;code:string|null;name:string;is_active:boolean};
 
-export function BankManagement({banks,saveBank,saveAccount}: {banks:Bank[];saveBank:SaveMaster;saveAccount:SaveMaster}) {
+export function BankManagement({banks,saveBank,saveAccount}: {banks:Bank[];saveBank:SaveMaster;saveAccount?:SaveMaster}) {
   const [bank,setBank]=useState<Bank|'new'|null>(null);
   const [addAccount,setAddAccount]=useState(false);
   return <>
-    <Button type="button" variant="secondary" onClick={()=>setAddAccount(true)}>Tambah Rekening</Button>
-    {addAccount&&<MasterDialog title="Tambah Rekening" submit="Simpan ke Master Rekening" close={()=>setAddAccount(false)}
+    {saveAccount&&<Button type="button" variant="secondary" onClick={()=>setAddAccount(true)}>Tambah Rekening</Button>}
+    {addAccount&&saveAccount&&<MasterDialog title="Tambah Rekening" submit="Simpan ke Master Rekening" close={()=>setAddAccount(false)}
       save={saveAccount}>
       <NewPaymentAccountFields banks={banks.filter(row=>row.is_active).map(row=>({...row,name:legacyPaymentAccount(row)?.bankName??row.name}))}/>
     </MasterDialog>}

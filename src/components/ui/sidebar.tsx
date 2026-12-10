@@ -40,7 +40,6 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
   const suratItems: NavItem[] = [];
   if (access?.correspondence) suratItems.push({label:'Persuratan',href:'/surat'});
   if (access?.review) suratItems.push({ label: 'Pemeriksaan Surat', href: '/pemeriksaan' });
-  if (access?.approvals) suratItems.push({ label: 'Persetujuan', href: '/persetujuan' });
   if (access?.signatures) suratItems.push({ label: 'Tanda Tangan', href: '/pengesahan' });
   if (access?.correspondence) suratItems.push({ label: 'Disposisi', href: '/disposisi' });
   const adminItems: NavItem[] = access?.administration ? [
@@ -71,7 +70,6 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
           { label: 'Master Persuratan', href: '/admin/persuratan' },
           { label: 'Master Bank', href: '/admin/bank' },
         ] : []),
-        ...(!access?.administration && access?.billing ? [{label:'Master Rekening',href:'/master-rekening'}] : []),
         ...(!access?.administration && access?.signatures ? [{label:'Master Pengesahan',href:'/master-pengesahan'}] : []),
       ],
     },

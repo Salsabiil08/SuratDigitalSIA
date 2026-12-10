@@ -49,7 +49,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(baseStyles, variants[variant], sizes[size], className)}
         {...props}
       >
-        {isLoading ? loadingLabel : children}
+        <span className="relative inline-grid items-center justify-items-center">
+          <span className={isLoading ? 'invisible col-start-1 row-start-1' : 'col-start-1 row-start-1'}>{children}</span>
+          {isLoading && <span className="absolute inset-0 flex items-center justify-center whitespace-nowrap text-[0.9em]">{loadingLabel}</span>}
+        </span>
       </button>
       {reason && <span id={reasonId} className="block text-xs text-neutral-600 max-w-sm">{reason}</span>}
       </span>

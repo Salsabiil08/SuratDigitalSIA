@@ -38,7 +38,7 @@ async def main():
     if len(preview_attempts)==1:await route.fulfill(status=503,json={'error':'Pratinjau uji belum tersedia.'})
     else:await route.fulfill(path='test-results/editor-harness/guided-signed.docx')
    await context.route('**/ux-preview',preview)
-   page=await context.new_page();await page.goto(base+'/?actor=recipient')
+   page=await context.new_page();await page.goto(base+'/?actor=recipient');await page.get_by_role('button',name='Buka',exact=True).click()
    await page.get_by_role('button',name='Uji Validasi',exact=True).click()
    assert await page.locator('#ux-name').evaluate('(el)=>el.validationMessage')=='Isi bagian ini terlebih dahulu.'
    await page.locator('#ux-name').fill('Nama');await page.get_by_role('button',name='Uji Validasi',exact=True).click()
@@ -49,7 +49,7 @@ async def main():
    await retry.wait_for(timeout=20000);await retry.click()
    await page.frame_locator('iframe').locator('.docx-wrapper').wait_for(timeout=20000)
    assert len(preview_attempts)>=2
-   await page.goto(base+'/?actor=giver')
+   await page.goto(base+'/?actor=giver');await page.get_by_role('button',name='Buka',exact=True).click()
    await page.get_by_role('button',name='Edit Disposisi',exact=True).click()
    edit_dialog=page.get_by_role('dialog',name='Edit disposisi',exact=True)
    await edit_dialog.locator('input').first.fill('Perihal dikoreksi')
@@ -57,7 +57,7 @@ async def main():
    await edit_dialog.get_by_role('button',name='Simpan Perubahan',exact=True).click()
    await page.get_by_text('Perubahan disposisi tersimpan.',exact=True).wait_for()
    assert len(edits)==1 and state['subject']=='Perihal dikoreksi' and state['instruction']=='Arahan pekerjaan diperbaiki'
-   await page.goto(base+'/?actor=recipient')
+   await page.goto(base+'/?actor=recipient');await page.get_by_role('button',name='Buka',exact=True).click()
    await page.get_by_role('button',name='Mulai Kerjakan',exact=True).click()
    await page.get_by_text('Tahap: Diproses',exact=True).wait_for()
    await page.get_by_role('button',name='Kirim Hasil untuk Diperiksa',exact=True).click()
@@ -67,15 +67,15 @@ async def main():
    await send.evaluate('(el)=>{el.click();el.click();}')
    await page.get_by_text('Tahap: Menunggu Pemeriksaan',exact=True).wait_for()
    assert actions.count('SUBMIT')==1
-   await page.goto(base+'/?actor=giver');await page.get_by_role('button',name='Periksa Hasil',exact=True).click()
+   await page.goto(base+'/?actor=giver');await page.get_by_role('button',name='Buka',exact=True).click();await page.get_by_role('button',name='Periksa Hasil',exact=True).click()
    dialog=page.get_by_role('dialog');fix=dialog.get_by_role('button',name='Minta Perbaikan',exact=True)
    assert await fix.is_disabled();assert await dialog.get_by_text('Isi catatan perbaikan untuk mengaktifkan tombol Minta Perbaikan.',exact=True).is_visible()
    await dialog.get_by_role('textbox').fill('Lengkapi analisis');await fix.click();await page.get_by_text('Tahap: Perlu Perbaikan',exact=True).wait_for()
-   await page.goto(base+'/?actor=recipient');assert await page.get_by_text('Menunggu: Rina Penguji (Penerima Tugas)',exact=True).is_visible()
+   await page.goto(base+'/?actor=recipient');await page.get_by_role('button',name='Buka',exact=True).click();assert await page.get_by_text('Menunggu: Rina Penguji (Penerima Tugas)',exact=True).is_visible()
    await page.get_by_text('Riwayat hasil dan pemeriksaan',exact=True).click()
    assert await page.get_by_text('Hasil diajukan:',exact=False).is_visible()
    await page.get_by_role('button',name='Kirim Hasil untuk Diperiksa',exact=True).click();dialog=page.get_by_role('dialog');await dialog.get_by_role('textbox').fill('Hasil diperbaiki');await dialog.get_by_role('button',name='Kirim kepada Pemberi',exact=True).click();await page.get_by_text('Tahap: Menunggu Pemeriksaan',exact=True).wait_for()
-   await page.goto(base+'/?actor=giver');await page.get_by_role('button',name='Periksa Hasil',exact=True).click();await page.get_by_role('dialog').get_by_role('button',name='Terima Hasil dan Selesaikan',exact=True).click();await page.get_by_text('Tahap: Selesai',exact=True).wait_for()
+   await page.goto(base+'/?actor=giver');await page.get_by_role('button',name='Buka',exact=True).click();await page.get_by_role('button',name='Periksa Hasil',exact=True).click();await page.get_by_role('dialog').get_by_role('button',name='Terima Hasil dan Selesaikan',exact=True).click();await page.get_by_text('Tahap: Selesai',exact=True).wait_for()
    await page.get_by_text('Riwayat hasil dan pemeriksaan',exact=True).click()
    assert await page.get_by_text('Hasil pertama',exact=False).count()>0 and await page.get_by_text('Lengkapi analisis',exact=False).count()>0
    assert await page.get_by_text('Hasil diperbaiki',exact=False).count()>0

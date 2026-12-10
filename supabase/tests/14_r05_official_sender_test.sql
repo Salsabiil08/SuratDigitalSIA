@@ -29,7 +29,7 @@ begin
  from app.active_assignment(sm) a cross join organizational_units u where u.code='ACH';
  assert (select array_agg(s) from app.r05_internal_senders(finance_staff,accounting_sm) s)=array[sm];
  assert (select array_agg(s) from app.r05_internal_senders(sm,accounting_sm) s)=array[sm];
- assert (select array_agg(s) from app.r05_internal_senders(finance_staff,sm) s)=array[other_gm];
+ assert (select array_agg(s) from app.r05_internal_senders(finance_staff,sm) s)=array[finance_staff];
  assert (select array_agg(s order by s) from app.r05_internal_senders(finance_staff,director) s)
    = array(select unnest(array[gm,other_gm]) order by 1);
  assert (select array_agg(s) from app.r05_internal_senders(finance_staff,other_gm) s)=array[sm];
@@ -61,25 +61,25 @@ begin
  assert(select count(*)=1 from number_issuances where letter_id=draft);
  assert not app.can_read_letter_for(other_gm,draft);
 
- draft:=save_letter_draft(finance_staff,input||jsonb_build_object('recipientUserId',sm,'officialSenderId',other_gm),doc);
+ draft:=save_letter_draft(finance_staff,input||jsonb_build_object('recipientUserId',accounting_sm,'officialSenderId',sm),doc);
  assert not app.can_dispatch_letter(finance_staff,draft);
- assert app.can_dispatch_letter(other_gm,draft);
+ assert app.can_dispatch_letter(sm,draft);
  perform test_support.submit(finance_staff,draft);
- assert not app.can_read_letter_for(sm,draft);
- assert app.can_read_letter_for(other_gm,draft);
- perform set_config('request.jwt.claim.sub',sm::text,true);set local role authenticated;
+ assert not app.can_read_letter_for(accounting_sm,draft);
+ assert app.can_read_letter_for(sm,draft);
+ perform set_config('request.jwt.claim.sub',accounting_sm::text,true);set local role authenticated;
  select count(*) into visible from letters where id=draft;
  assert visible=0,'SM penerima tidak dapat membaca surat sebelum pengiriman';reset role;
- perform set_config('request.jwt.claim.sub',other_gm::text,true);set local role authenticated;
+ perform set_config('request.jwt.claim.sub',sm::text,true);set local role authenticated;
  select count(*) into visible from letters where id=draft;
  assert visible=1,'GM pengirim resmi dapat memeriksa surat dalam persetujuan';reset role;
  assert (select count(*)=1 from approval_steps where letter_id=draft);
- assert (select approver_id=other_gm and status='PENDING' from approval_steps where letter_id=draft);
+ assert (select approver_id=sm and status='PENDING' from approval_steps where letter_id=draft);
  select revision into revision_number from letters where id=draft;
  denied:=false;
- begin perform review_letter(sm,draft,'APPROVE',revision_number,null); exception when others then denied:=true;end;
+ begin perform review_letter(accounting_sm,draft,'APPROVE',revision_number,null); exception when others then denied:=true;end;
  assert denied;
- perform review_letter(other_gm,draft,'APPROVE',revision_number,null);
+ perform review_letter(sm,draft,'APPROVE',revision_number,null);
  assert(select status='NUMBERED' and official_number is not null from letters where id=draft);
  draft:=save_letter_draft(director,input||jsonb_build_object('recipientUserId',staff,'officialSenderId',director),doc);
  perform test_support.submit(director,draft);

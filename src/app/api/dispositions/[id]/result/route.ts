@@ -1,3 +1,4 @@
+import { letterContentDisposition } from '@/domain/letter-filename';
 import { PDFDocument } from "pdf-lib";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth";
@@ -42,7 +43,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const reply = (bytes: Uint8Array) => new NextResponse(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="Surat-dan-Hasil-Disposisi.pdf"',
+        "Content-Disposition": letterContentDisposition(task.subject,"PDF",true,true),
         "Cache-Control": "private, no-store",
       },
     });

@@ -15,10 +15,9 @@ describe('R.05 internal official sender rules', () => {
     expect(resolveInternalSender(staff, { ...staff, id: 'peer' }, [], units)).toEqual({ senderId: 'staff', approverId: null });
   });
 
-  it('uses a related GM for a Staff letter to a same-unit SM', () => {
-    expect(resolveInternalSender(staff, sm, [gm, otherGm, otherSm, director], units)).toEqual({ senderId: 'gm', approverId: 'gm' });
-    expect(internalSenderOptions(staff, sm, [otherGm, otherSm, director], units)).toEqual([]);
-    expect(internalSenderOptions(staff, sm, [gm, sm], units)).not.toContain(sm);
+  it('uses Staff as official sender to their own unit Senior Manager', () => {
+    expect(resolveInternalSender(staff, sm, [gm, otherGm, otherSm, director], units)).toEqual({senderId:'staff',approverId:null});
+    expect(() => resolveInternalSender(staff, sm, [gm, sm], units, gm.id)).toThrow();
   });
 
   it('uses only company GMs for the Director', () => {

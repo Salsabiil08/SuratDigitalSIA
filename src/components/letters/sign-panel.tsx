@@ -25,7 +25,7 @@ export function SignPanel({
   const [format, setFormat] = useState("DOCX");
   const [confirmed, setConfirmed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'preview'|'sign'|null>(null);
   const [saved,setSaved]=useState(false);
   const [error, setError] = useState("");
   function reset() {
@@ -37,7 +37,7 @@ export function SignPanel({
   }
   async function send(isPreview: boolean) {
     if(busy||saved)return;
-    setBusy(true);
+    setBusy(isPreview?'preview':'sign');
     setError("");
     try {
       const form = new FormData();
@@ -70,7 +70,7 @@ export function SignPanel({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menandatangani.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   return (
@@ -148,7 +148,7 @@ export function SignPanel({
           />
         </Field>
       )}
-      <Button variant="secondary" disabled={saved} disabledReason={saved?"Tanda tangan berhasil disimpan. Menunggu status terbaru.":undefined} onClick={() => send(true)} isLoading={busy}>
+      <Button variant="secondary" disabled={saved||busy!==null} onClick={() => send(true)} isLoading={busy==='preview'}>
         Pratinjau Hasil TTD dan Stempel
       </Button>
       {preview && (
@@ -168,8 +168,8 @@ export function SignPanel({
             dokumen sesuai naskah yang disetujui tanpa perubahan isi.
           </label>
           <Button
-            disabled={saved || !confirmed || !loaded} disabledReason={saved?"Tanda tangan berhasil disimpan. Menunggu status terbaru.":!loaded?"Tunggu pratinjau selesai dimuat.":!confirmed?"Centang konfirmasi setelah memeriksa hasil tanda tangan.":undefined} loadingLabel="Menandatangani…"
-            isLoading={busy}
+            disabled={saved || busy!==null || !confirmed || !loaded} loadingLabel="Menandatangani…"
+            isLoading={busy==='sign'}
             onClick={() => send(false)}
           >
             Tanda Tangani dan Simpan

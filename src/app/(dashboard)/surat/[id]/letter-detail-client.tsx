@@ -59,13 +59,16 @@ export function LetterDetailClient({
     window.dispatchEvent(new Event("siadocs:notifications-refresh"));
     return cancellationFeedback(result);
   }, [id]);
+  const [approvalAction,setApprovalAction]=useState<string|null>(null);
   async function act(
     fn: () => Promise<{ success: boolean; error?: string }>,
     success: string,
+    key?: string,
   ) {
     if (busyRef.current) return;
     busyRef.current=true;
     setBusy(true);
+    setApprovalAction(key??null);
     setError("");
     setMsg("");
     try {
@@ -78,6 +81,7 @@ export function LetterDetailClient({
       void reload().catch(()=>{});
     } finally {
       busyRef.current=false;
+      setApprovalAction(null);
       setBusy(false);
     }
   }
@@ -303,12 +307,13 @@ export function LetterDetailClient({
               <Button
                 key={action}
                 variant={action === "APPROVE" ? "primary" : "secondary"}
-                disabled={!previewed} disabledReason={!previewed?"Tunggu pratinjau selesai dimuat, lalu periksa dokumen.":action!=="APPROVE"&&!note.trim()?"Isi catatan alasan terlebih dahulu.":undefined}
-                isLoading={busy}
+                disabled={busy||!previewed} disabledReason={!previewed?"Tunggu pratinjau selesai dimuat, lalu periksa dokumen.":action!=="APPROVE"&&!note.trim()?"Isi catatan alasan terlebih dahulu.":undefined}
+                isLoading={busy&&approvalAction===action}
                 onClick={() =>
                   act(
                     () => reviewLetterAction(id, action, l.revision, note,false,applyStamp),
                     "Keputusan tersimpan.",
+                    action,
                   )
                 }
               >

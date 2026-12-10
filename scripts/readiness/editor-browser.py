@@ -24,7 +24,7 @@ async def main():
     is_pdf='/export-pdf/' in route.request.url and 'blank=1' not in route.request.url
     file='export-source.pdf' if is_pdf else 'guided-unsigned.docx' if 'blank=1' in route.request.url else 'guided-signed.docx'
     mime='application/pdf' if is_pdf else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    await route.fulfill(path='test-results/editor-harness/'+file,content_type=mime,headers={'X-SIADocs-Document-Variant':'unsigned' if 'variant=unsigned' in route.request.url else 'signed'})
+    await route.fulfill(path='test-results/editor-harness/'+file,content_type=mime,headers={'Content-Disposition':"attachment; filename*=UTF-8''Permintaan%20Pembayaran.docx",'X-SIADocs-Document-Variant':'unsigned' if 'variant=unsigned' in route.request.url else 'signed'})
    await page.route('**/api/letters/export-*/document?*',export_source)
    await page.goto('http://127.0.0.1:3121')
    assert await page.locator('#letter-review-needed,#letter-reviewer').count()==0
@@ -82,7 +82,7 @@ async def main():
       await panel.get_by_role('button',name='Unduh Surat',exact=True).click()
      download=await event.value;target=out/f'export-{name}-{kind}.{fmt.lower()}';await download.save_as(target)
      data=target.read_bytes()
-     assert download.suggested_filename.endswith('.'+fmt.lower())
+     assert download.suggested_filename=='Permintaan Pembayaran.'+fmt.lower()
      if fmt=='DOCX':
       assert data==Path('test-results/editor-harness/guided-'+kind+'.docx').read_bytes()
      else: assert data.startswith(b'%PDF-')

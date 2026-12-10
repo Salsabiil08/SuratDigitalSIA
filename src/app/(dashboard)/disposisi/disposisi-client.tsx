@@ -185,6 +185,13 @@ export function DisposisiClient({
   const [decisionNote, setDecisionNote] = useState("");
   const [assignee, setAssignee] = useState("");
   const list = tab === "PENDING" ? data.pending : tab === "INBOX" ? data.inbox : data.outbox;
+  const [detailId,setDetailId]=useState(selectedTaskId);
+  const [status,setStatus]=useState('');
+  const changeTab=(next:typeof tab)=>{setTab(next);setStatus('');setDetailId(undefined);setDecisionTask(null);};
+  const statusLabel=(d:DispositionItem)=>tab==='PENDING'?'Menunggu Persetujuan':d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
+    NEW:'Baru',IN_PROGRESS:'Dikerjakan',REVISION_REQUESTED:'Perlu Perbaikan',IN_REVIEW:'Menunggu Pemeriksaan',DONE:'Selesai',
+  } as Record<string,string>)[d.status]||'Dalam Proses';
+  const shown=list.filter(row=>!status||statusLabel(row)===status);
   const units = Array.from(
     new Map(
       data.availableProfiles.map((p) => [p.unitCode, p.unitName]),
@@ -200,10 +207,27 @@ export function DisposisiClient({
         </ActionNotice>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant={tab === "PENDING" ? "primary" : "secondary"} size="sm" onClick={() => setTab("PENDING")}>Menunggu Persetujuan ({data.pending.length})</Button>
-        <Button variant={tab === "INBOX" ? "primary" : "secondary"} size="sm" onClick={() => setTab("INBOX")}>Disposisi Masuk ({data.inbox.length})</Button>
-        <Button variant={tab === "OUTBOX" ? "primary" : "secondary"} size="sm" onClick={() => setTab("OUTBOX")}>Disposisi Keluar ({data.outbox.length})</Button>
+        <Button variant={tab === "PENDING" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("PENDING")}>Menunggu Persetujuan ({data.pending.length})</Button>
+        <Button variant={tab === "INBOX" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("INBOX")}>Disposisi Masuk ({data.inbox.length})</Button>
+        <Button variant={tab === "OUTBOX" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("OUTBOX")}>Disposisi Keluar ({data.outbox.length})</Button>
       </div>
+      {!detailId&&list.length>0&&<>
+        <Select aria-label="Status disposisi" className="w-auto" value={status} onChange={e=>setStatus(e.target.value)}>
+          <option value="">Semua status</option>
+          {[...new Set(list.map(statusLabel))].map(label=><option key={label}>{label}</option>)}
+        </Select>
+        <Card className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm">
+          <thead className="bg-neutral-100"><tr>{['Perihal','Nomor Surat Acuan',tab==='INBOX'?'Pemberi':'Penerima','Status','Aksi'].map(label=><th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr></thead>
+          <tbody>{shown.map(row=><tr key={row.id} className="border-t">
+            <td className="px-3 py-2 break-words">{row.subject}</td>
+            <td className="px-3 py-2">{row.letterNumber||'Belum tersedia'}</td>
+            <td className="px-3 py-2">{tab==='INBOX'?row.giverName:row.recipientName}</td>
+            <td className="px-3 py-2">{statusLabel(row)}</td>
+            <td className="px-3 py-2"><Button size="sm" variant="secondary" onClick={()=>setDetailId(row.id)}>Buka</Button></td>
+          </tr>)}</tbody>
+        </table></Card>
+      </>}
+      {detailId&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>{setDetailId(undefined);setDecisionTask(null);}}>Kembali ke daftar</Button>}
       {!list.length && !loadFailed && (
         <Card className="p-8 text-center text-sm text-neutral-500">
           Belum ada disposisi pada tab ini.
@@ -250,7 +274,7 @@ export function DisposisiClient({
           </div>
         </form>
       </Card>}
-      {list.map((d) => (
+      {list.filter(d=>d.id===detailId).map((d) => (
         <Card id={`disposisi-${d.id}`} key={d.id} className="p-5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <b>{d.subject}</b>
