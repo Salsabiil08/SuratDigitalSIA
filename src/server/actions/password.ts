@@ -8,7 +8,7 @@ export async function changePasswordAction(form:FormData):Promise<{success?:bool
   const password=String(form.get('newPassword')||'');
   const confirmation=String(form.get('confirmPassword')||'');
   if(!current||current.length>128)return {error:'Masukkan kata sandi saat ini.'};
-  if(password.length<8||password.length>128)return {error:'Kata sandi baru harus terdiri dari 8–128 karakter.'};
+  if(password.length<8||password.length>128)return {error:'Kata sandi baru harus terdiri dari 8 hingga 128 karakter.'};
   if(password!==confirmation)return {error:'Konfirmasi kata sandi tidak sama.'};
   if(password===current)return {error:'Gunakan kata sandi yang berbeda dari sebelumnya.'};
   if(!user.email)return {error:'Email akun belum tersedia. Hubungi Super Admin.'};
