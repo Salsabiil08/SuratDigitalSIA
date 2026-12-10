@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getCurrentUser } from '@/server/auth';
 import { AdminMonitoringDashboard } from './admin-monitoring-dashboard';
 import { PageHeader } from '@/components/ui/page-header';
-import { Button } from '@/components/ui/button';
+import { CorrespondenceActions } from '@/components/letters/correspondence-header';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { getDashboardDataAction } from '@/server/actions/dashboard';
@@ -20,24 +20,7 @@ export default async function DashboardPage({searchParams}:{searchParams:Promise
       <PageHeader
         title="Dashboard"
         className="pb-0"
-        actions={
-          <div className="min-w-0 flex flex-wrap items-center gap-2">
-            <Link href="/surat/ambil-nomor">
-              <Button variant="secondary" size="sm" className="h-8 sm:h-9 px-3 text-xs font-semibold">
-                Ambil Nomor
-              </Button>
-            </Link>
-            <Link href="/surat/buat">
-              <Button
-                variant="primary"
-                size="sm"
-                className="h-8 sm:h-9 px-3.5 text-xs font-semibold bg-brand-red hover:bg-[#8F0808] shadow-xs"
-              >
-                + Buat Surat
-              </Button>
-            </Link>
-          </div>
-        }
+        actions={user?.position?.code && <CorrespondenceActions/>}
       />
 
       {/* Ringkasan Kartu Counter (Dipadatkan dengan Efek Hover Cantik) */}

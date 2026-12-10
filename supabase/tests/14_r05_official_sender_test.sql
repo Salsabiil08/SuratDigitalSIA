@@ -32,27 +32,27 @@ begin
  assert (select array_agg(s) from app.r05_internal_senders(finance_staff,sm) s)=array[other_gm];
  assert (select array_agg(s order by s) from app.r05_internal_senders(finance_staff,director) s)
    = array(select unnest(array[gm,other_gm]) order by 1);
- assert not exists(select 1 from app.r05_internal_senders(finance_staff,other_gm));
+ assert (select array_agg(s) from app.r05_internal_senders(finance_staff,other_gm) s)=array[sm];
  assert (select array_agg(s) from app.r05_internal_senders(finance_staff,staff) s)=array[finance_staff];
  assert not has_function_privilege('authenticated','app.r05_internal_senders(uuid,uuid)','EXECUTE');
  input:=jsonb_build_object('source','CREATE','letterTypeCode','IN','categoryCode','LAPORAN',
    'subject','R05 fixture','letterDate',(now() at time zone 'Asia/Jakarta')::date,
-   'recipientUserId',other_gm,'officialSenderId',gm,'content','Isi surat','signatureMode','IN_APP');
- assert not exists(select 1 from app.r05_internal_senders(staff,gm));
+   'recipientUserId',other_gm,'officialSenderId',accounting_sm,'content','Isi surat','signatureMode','IN_APP');
+ assert (select array_agg(s) from app.r05_internal_senders(staff,gm) s)=array[accounting_sm];
  draft:=save_letter_draft(staff,input,doc);
- assert(select official_sender_id=gm and creator_id=staff and required_signature_count=0 from letters where id=draft);
+ assert(select official_sender_id=accounting_sm and creator_id=staff and required_signature_count=0 from letters where id=draft);
  assert not app.can_dispatch_letter(staff,draft);
- assert app.can_dispatch_letter(gm,draft);
+ assert app.can_dispatch_letter(accounting_sm,draft);
  assert not app.can_read_letter_for(other_gm,draft);
  perform test_support.submit(staff,draft);
  assert(select status='IN_REVIEW' from letters where id=draft);
- assert(select count(*)=1 from approval_steps where letter_id=draft and approver_id=gm and status='PENDING');
- assert app.can_read_letter_for(gm,draft);
+ assert(select count(*)=1 from approval_steps where letter_id=draft and approver_id=accounting_sm and status='PENDING');
+ assert app.can_read_letter_for(accounting_sm,draft);
  denied:=false;
  begin perform test_support.number(staff,draft,'r05-no-approval'); exception when others then denied:=true;end;
  assert denied;
  select revision into revision_number from letters where id=draft;
- perform review_letter(gm,draft,'APPROVE',revision_number,null);
+ perform review_letter(accounting_sm,draft,'APPROVE',revision_number,null);
  assert(select status='NUMBERED' and official_number is not null from letters where id=draft);
  assert(select count(*)=1 from number_issuances where letter_id=draft);
  assert(select count(*)=1 from notifications where letter_id=draft and recipient_id=staff and event_type='NUMBER_ISSUED');
@@ -87,7 +87,7 @@ begin
  assert not exists(select 1 from approval_steps where letter_id=draft);
 
  denied:=false;
- begin perform save_letter_draft(staff,input||jsonb_build_object('recipientUserId',gm),doc); exception when others then denied:=true;end;
+ begin perform save_letter_draft(staff,input||jsonb_build_object('recipientUserId',gm,'officialSenderId',gm),doc); exception when others then denied:=true;end;
  assert denied;
 end $$;
 rollback;

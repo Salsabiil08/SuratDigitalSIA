@@ -26,7 +26,7 @@ export function internalSenderOptions(
   if (recipient.role === 'DIR') {
     return creator.role === 'GM' ? [creator] : members.filter(member => member.role === 'GM');
   }
-  if (recipient.role === 'SM' && creator.unitId !== recipient.unitId) {
+  if (recipient.role === 'GM' || (recipient.role === 'SM' && creator.unitId !== recipient.unitId)) {
     return creator.role === 'SM' ? [creator] : members.filter(member => member.role === 'SM' && member.unitId === creator.unitId);
   }
   if (ranks[creator.role]! >= ranks[recipient.role]!) return [creator];

@@ -13,12 +13,9 @@ const units = [{ id: 'fin', parentId: 'root' }, { id: 'other', parentId: 'root' 
 describe('R.05 internal official sender rules', () => {
   it('uses the creator for a peer or subordinate without approval', () => {
     expect(resolveInternalSender(staff, { ...staff, id: 'peer' }, [], units)).toEqual({ senderId: 'staff', approverId: null });
-    expect(resolveInternalSender(director, gm, [], units)).toEqual({ senderId: 'director', approverId: null });
-    expect(resolveInternalSender(gm, otherGm, [], units)).toEqual({ senderId: 'gm', approverId: null });
   });
 
-  it('uses a related GM for a Staff letter to a GM or SM', () => {
-    expect(resolveInternalSender(staff, otherGm, [gm, director], units)).toEqual({ senderId: 'gm', approverId: 'gm' });
+  it('uses a related GM for a Staff letter to a same-unit SM', () => {
     expect(resolveInternalSender(staff, sm, [gm, otherGm, otherSm, director], units)).toEqual({ senderId: 'gm', approverId: 'gm' });
     expect(internalSenderOptions(staff, sm, [otherGm, otherSm, director], units)).toEqual([]);
     expect(internalSenderOptions(staff, sm, [gm, sm], units)).not.toContain(sm);
@@ -38,7 +35,7 @@ describe('R.05 internal official sender rules', () => {
     expect(resolveInternalSender(staff, otherSm, [gm, sm, otherSm], units)).toEqual({ senderId: 'sm', approverId: 'sm' });
     expect(resolveInternalSender(sm, otherSm, [gm, sm, otherSm], units)).toEqual({ senderId: 'sm', approverId: null });
     expect(() => resolveInternalSender(staff, otherSm, [gm, otherSm], units, 'gm')).toThrow();
-    expect(resolveInternalSender(sm, otherGm, [staff, gm, sm, director], units)).toEqual({ senderId: 'gm', approverId: 'gm' });
+    expect(resolveInternalSender(sm, otherGm, [staff, gm, sm, director], units)).toEqual({ senderId: 'sm', approverId: null });
   });
 
   it('blocks self-addressed and directly addressed letters to the only eligible superior', () => {
@@ -46,9 +43,12 @@ describe('R.05 internal official sender rules', () => {
     expect(() => resolveInternalSender(staff, gm, [gm, otherGm, director], units)).toThrow('Tidak ada pengirim resmi');
   });
 
-  it('requires selection when multiple officials qualify and rejects a forged choice', () => {
-    expect(() => resolveInternalSender(staff, otherGm, [gm, deputy], units)).toThrow('Pilih pengirim resmi');
-    expect(resolveInternalSender(staff, otherGm, [gm, deputy], units, 'deputy').approverId).toBe('deputy');
-    expect(() => resolveInternalSender(staff, gm, [gm, deputy, otherGm], units, 'other-gm')).toThrow();
+  it('only accepts the Senior Manager of the source unit for the GM', () => {
+    expect(resolveInternalSender(staff, gm, [sm, otherSm, deputy], units)).toEqual({ senderId: 'sm', approverId: 'sm' });
+    expect(resolveInternalSender({...staff, unitId:'other'}, gm, [sm, otherSm], units)).toEqual({ senderId: 'other-sm', approverId: 'other-sm' });
+    expect(resolveInternalSender(sm, gm, [sm, otherSm], units)).toEqual({ senderId: 'sm', approverId: null });
+    for (const forged of [staff.id, otherSm.id, deputy.id]) {
+      expect(() => resolveInternalSender(staff, gm, [sm, otherSm, deputy], units, forged)).toThrow();
+    }
   });
 });

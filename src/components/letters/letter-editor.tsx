@@ -233,9 +233,9 @@ export function LetterEditor({
     : missingInternalSender ? (
         recipientMember?.role === 'DIR'
           ? 'Belum ada General Manager aktif yang berwenang sebagai pengirim.'
-          : recipientMember?.role === 'SM' && actor?.unitId !== recipientMember.unitId
+          : recipientMember?.role === 'GM' || (recipientMember?.role === 'SM' && actor?.unitId !== recipientMember.unitId)
           ? 'Belum ada Senior Manager aktif dari unit asal yang berwenang sebagai pengirim.'
-          : actor?.role === 'STF' && (recipientMember?.role === 'GM' || recipientMember?.role === 'SM')
+          : actor?.role === 'STF' && recipientMember?.role === 'SM'
           ? 'Belum ada GM terkait yang berwenang sebagai pengirim. Pengirim dan penerima harus berbeda. Cek penugasan di Master Organisasi.'
           : 'Belum ada pengirim resmi yang berwenang untuk penerima ini. Cek penugasan di Master Organisasi.'
       )
