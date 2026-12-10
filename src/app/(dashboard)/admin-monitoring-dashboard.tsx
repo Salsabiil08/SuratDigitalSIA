@@ -105,7 +105,7 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
       <Table className="w-full min-w-[620px] table-fixed text-left text-xs">
         <TableHeader><TableRow>{['Nomor surat','Diterbitkan','Jenis surat','Unit','Status'].map(label=><TableHead scope="col" key={label} className="px-2 py-2 normal-case [overflow-wrap:anywhere]">{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{data.rows.map(row=><TableRow key={row.id}>
-          <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.number?<Link className="text-brand-red underline" href={'/register-nomor?'+new URLSearchParams({q:row.number})}>{row.number}</Link>:'—'}</TableCell>
+          <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.number?<Link className="text-brand-red underline" href={'/register-nomor?'+new URLSearchParams({q:row.number})}>{row.number}</Link>:'Tidak tersedia'}</TableCell>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.date}</TableCell>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.typeName}</TableCell>
           <TableCell className="px-2 py-2 [overflow-wrap:anywhere]">{row.unitName}</TableCell>

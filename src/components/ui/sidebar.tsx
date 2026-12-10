@@ -100,7 +100,7 @@ export function Sidebar({ user, unreadNotificationsCount, className }: SidebarPr
       <Link
         href="/"
         className="flex items-center gap-2.5 px-1 py-3 mb-2 hover:opacity-90 transition-opacity"
-        title="SIADocs - Dashboard"
+        title="Dashboard SIADocs"
       >
         <img
           src="/images/logo.png"

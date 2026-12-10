@@ -474,8 +474,7 @@ export function LetterDetailClient({
         ))}
         {data.signatures.map((s) => (
           <p key={s.id} className="text-sm border-b py-2">
-            TTD {s.sign_order}: {(s.signer as any)?.full_name} —{" "}
-            {displayLabel(s.status)}{" "}
+            TTD {s.sign_order}: {(s.signer as any)?.full_name} ({displayLabel(s.status)}){" "}
             {s.method === "IMAGE"
               ? "· Gambar tanda tangan"
               : s.method === "WET_UPLOAD"

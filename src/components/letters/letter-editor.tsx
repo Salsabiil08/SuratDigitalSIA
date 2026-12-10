@@ -633,10 +633,10 @@ export function LetterEditor({
               {input.billing.items
                 .reduce((s, i) => s + i.amount, 0)
                 .toLocaleString("id-ID")}{" "}
-              —{" "}
+              (
               {terbilangRupiah(
                 input.billing.items.reduce((s, i) => s + i.amount, 0),
-              )}
+              )})
             </p>
           </Card>
         )}

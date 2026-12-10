@@ -44,7 +44,7 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
     <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.4fr_auto]">
       <input type="hidden" name="jenis" value={filters.p_type}/>
       <Input name="q" className="min-h-0 h-9 text-xs" aria-label={searchLabel} placeholder={searchLabel} defaultValue={filters.p_search} />
-      <Input name="bulan" className="min-h-0 h-9 text-xs" type="number" min={1} max={12} aria-label="Bulan penerbitan" placeholder="Bulan (1–12)" defaultValue={filters.p_month??''} />
+      <Input name="bulan" className="min-h-0 h-9 text-xs" type="number" min={1} max={12} aria-label="Bulan penerbitan" placeholder="Bulan (1 sampai 12)" defaultValue={filters.p_month??''} />
       <Input name="tahun" className="min-h-0 h-9 text-xs" type="number" min={1900} max={9999} aria-label="Tahun penerbitan" placeholder="Tahun" defaultValue={filters.p_year??''} />
       <Select name="status" className="min-h-0 h-9 text-xs" aria-label="Status nomor" defaultValue={filters.p_status}>
         <option value="">Semua status</option><option value="ISSUED">Diterbitkan</option><option value="CANCELLED">Batal</option>
@@ -63,7 +63,7 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
           <tbody>
             {rows.slice(0,50).map((row,index)=><tr className="border-t even:bg-neutral-50/60" key={row.issuance_id}>
               {register.cells(row,(page-1)*50+index).map((cell,column)=><td className={`px-3 py-2.5 align-top ${centered.has(column)?'text-center tabular-nums':''} ${column===2||column===3?'whitespace-nowrap':'[overflow-wrap:anywhere]'}`} key={column}>
-                {column===register.columns.length-1 ? <Chip className="px-2 py-0.5 text-xs" variant={cell==='Batal'?'gray':'green'}>{cell}</Chip> : cell??'—'}
+                {column===register.columns.length-1 ? <Chip className="px-2 py-0.5 text-xs" variant={cell==='Batal'?'gray':'green'}>{cell}</Chip> : cell??'Tidak tersedia'}
               </td>)}
             </tr>)}
           </tbody>

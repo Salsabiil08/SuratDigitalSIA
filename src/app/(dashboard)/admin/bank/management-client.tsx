@@ -19,7 +19,7 @@ export function BankManagement({banks,saveBank,saveAccount}: {banks:Bank[];saveB
       <NewPaymentAccountFields banks={banks.filter(row=>row.is_active).map(row=>({...row,name:legacyPaymentAccount(row)?.bankName??row.name}))}/>
     </MasterDialog>}
     <MasterTable rows={banks} numbered columns={[
-      {label:'Kode Bank',value:row=>row.code||'—'},
+      {label:'Kode Bank',value:row=>row.code||'Tidak tersedia'},
       {label:'Nama Bank',value:row=>row.name},
     ]} searchText={row=>`${row.code||''} ${row.name}`} searchLabel="Cari kode atau nama bank"
       addLabel="Tambah Bank" onAdd={()=>setBank('new')} onEdit={setBank}/>

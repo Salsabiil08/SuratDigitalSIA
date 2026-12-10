@@ -37,7 +37,7 @@ export function RegisterClient({options}:{options:Awaited<ReturnType<typeof regi
       <div className="min-h-full flex flex-col items-center justify-center px-4 py-6 sm:py-8">
         <div className="w-full max-w-[440px] shrink-0">
           <div className="flex flex-col items-center mb-4 text-center">
-            <Link href="/login" aria-label="SIADocs — halaman masuk" className="flex items-center gap-2.5">
+            <Link href="/login" aria-label="Halaman masuk SIADocs" className="flex items-center gap-2.5">
               <img src="/images/logo.png" alt="SIADocs Logo" className="h-10 sm:h-11 w-auto"/>
               <img src="/images/logo-text.png" alt="SIADocs" className="h-6 sm:h-7 w-auto"/>
             </Link>

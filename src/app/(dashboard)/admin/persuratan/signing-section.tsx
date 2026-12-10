@@ -33,7 +33,7 @@ export async function AdminSigningSection({user,tab}:{user:Awaited<ReturnType<ty
         <TableBody>{signers.map(row=><TableRow key={row.id}>
           <TableCell>{row.full_name}</TableCell><TableCell>{row.position_name}</TableCell><TableCell>{row.unit_name}</TableCell>
           <TableCell><Chip variant={row.updated_at?'green':'gray'}>{row.updated_at?'Tersedia':'Belum tersedia'}</Chip></TableCell>
-          <TableCell>{row.updated_at?timestamp(row.updated_at):'—'}</TableCell>
+          <TableCell>{row.updated_at?timestamp(row.updated_at):'Tidak tersedia'}</TableCell>
         </TableRow>)}</TableBody>
       </Table>
       {!signers.length&&<p className="p-4 text-sm">Belum ada pejabat penandatangan aktif.</p>}

@@ -27,7 +27,7 @@ export function nameWithPosition(name: string | undefined, title?: string): stri
 
 export function personOptionLabel(person: {name: string; title?: string; unitName?: string; position?: string}): string {
   const title = positionWithUnit(person.title, person.unitName, person.position);
-  return title ? `${title} — ${person.name}` : person.name;
+  return title ? `${person.name} (${title})` : person.name;
 }
 
 export function hasOrganizationSuffix(name: string, positions: {code?: string; name: string}[], units: {name: string}[]): boolean {

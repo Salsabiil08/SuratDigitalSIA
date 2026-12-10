@@ -122,8 +122,8 @@ export async function readAdminMonitoring(filters:MonitoringFilters) {
     ],
     activity:activity.data||[],
     rows:rows.slice(0,pageSize).map(row=>({
-      ...row,date:row.at?jakartaDate(new Date(row.at)).split('-').reverse().join('/'):'—',
-      unitName:unitNames.get(row.unit)||'—',typeName:typeNames.get(row.type)||'—',
+      ...row,date:row.at?jakartaDate(new Date(row.at)).split('-').reverse().join('/'):'Tidak tersedia',
+      unitName:unitNames.get(row.unit)||'Tidak tersedia',typeName:typeNames.get(row.type)||'Tidak tersedia',
       label:row.status==='batal'?'Batal':'Aktif',
     })),
   };

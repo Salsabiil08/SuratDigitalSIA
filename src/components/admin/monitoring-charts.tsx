@@ -55,7 +55,7 @@ export function MonitoringChart({title,description,points,kind}:{
           </BarChart>}
         </ResponsiveContainer>
       </div>
-      <ul className="mt-3 flex max-h-24 flex-wrap gap-1.5 overflow-auto" aria-label={title+' — filter riwayat'}>
+      <ul className="mt-3 flex max-h-24 flex-wrap gap-1.5 overflow-auto" aria-label={title+' (filter riwayat)'}>
         {points.map((point,index)=><li key={point.key}>
           <Link href={point.href} className="flex items-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-[11px] hover:bg-neutral-100">
             <span className="h-2 w-2 rounded-full" style={{backgroundColor:kind==='donut'?palette[index%palette.length]:kind==='process'?palette[2]:palette[0]}} aria-hidden="true"/>
