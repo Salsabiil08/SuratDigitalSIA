@@ -188,7 +188,7 @@ export function LetterEditor({
   const [formal, setFormal] = useState(
     !!initialData?.letter.signer_ids?.length,
   );
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   function change<K extends keyof DraftInput>(key: K, value: DraftInput[K]) {
     setInput((x) => ({ ...x, [key]: value }));
@@ -259,14 +259,19 @@ export function LetterEditor({
   },[peer,count,isBill,differentSigners,options.people]);
 
   const additionalApprovers=approvers;
-  async function save(preview: boolean) {
+  async function save(preview: boolean, formElement: HTMLFormElement) {
+    if (busy) return;
+    setError(null);
+    if (senderRequired) {
+      setError({ message: senderHint });
+      return;
+    }
+    if (!formElement.reportValidity()) return;
     setBusy(true);
-    setError("");
     try {
       if(!id && input.source==="UPLOAD" && !file)throw new Error("Unggah surat sebelum menyimpan.");
       if(!id && isBill && !attachment)throw new Error("Unggah bukti tagihan sebelum menyimpan.");
       if(manualNumber && !input.manualNumberConfirmed)throw new Error("Konfirmasi nomor pada dokumen unggahan terlebih dahulu.");
-      if (senderRequired) throw new Error(senderHint);
       const ids = r05 ? (internal ? [] : [senderId!]) : input.signerIds.slice(0, count);
       if (ids.length !== count || ids.some((id) => !id))
         throw new Error("Pilih seluruh pejabat penandatangan wajib.");
@@ -294,7 +299,7 @@ export function LetterEditor({
       if(dispositionSeed)sessionStorage.removeItem(`siadocs-disposition-draft-${dispositionSeed.dispositionId}`);
       router.push(`/surat/${result.id}${preview ? "?preview=1" : ""}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Draft gagal disimpan.");
+      setError({ message: e instanceof Error ? e.message : "Draft gagal disimpan." });
     } finally {
       setBusy(false);
     }
@@ -316,18 +321,18 @@ export function LetterEditor({
               : isBill ? "Surat Pengantar Tagihan" : "Buat Surat"
         }
       />
-      {numberOnlyImport && <p className="text-sm text-neutral-600">Unggah arsip surat, lalu periksa sebelum mengajukan nomor. Nomor terbit setelah persetujuan yang diperlukan terpenuhi.</p>}
       {dispositionSeed&&<p className="text-sm border rounded-xl p-3">Surat hasil baru untuk pemberi disposisi. Selesaikan alur surat dan kirim resmi sebelum mengajukan hasil. <Link className="text-brand-red underline" href={`/disposisi?tugas=${dispositionSeed.dispositionId}`}>Kembali ke Disposisi</Link></p>}
       {initialData?.replyContext.links.filter(r=>r.direction==='ORIGIN').map(r=><p key={r.id} className="text-sm border rounded-xl p-3">Balasan untuk surat {r.officialNumber||r.letterId}. Penerima tetap pengirim resmi surat asal. <Link prefetch={false} className="text-brand-red underline" href={`/surat/${r.letterId}`}>Buka Surat Asal</Link></p>)}
       {error && (
-        <ActionNotice>
-          {error}
+        <ActionNotice popupOnly eventKey={error}>
+          {error.message}
         </ActionNotice>
       )}
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          void save(numberOnlyImport);
+          void save(numberOnlyImport, e.currentTarget);
         }}
         className="space-y-5"
       >
@@ -727,15 +732,14 @@ export function LetterEditor({
             onReset={()=>setInput(old=>({...old,numberArea:undefined,areas:[],stampArea:undefined}))}/>
         </Card>}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" isLoading={busy} disabledReason={senderRequired ? senderHint : undefined}>
+          <Button type="submit" isLoading={busy}>
             {numberOnlyImport ? "Ambil Nomor" : manualNumber ? "Simpan Arsip" : "Simpan Draft"}
           </Button>
           {input.source!=='UPLOAD' && <Button
             type="button"
             variant="secondary"
             isLoading={busy}
-            disabledReason={senderRequired ? senderHint : undefined}
-            onClick={() => save(true)}
+            onClick={(e) => { if (e.currentTarget.form) void save(true, e.currentTarget.form); }}
           >
             Simpan dan Pratinjau
           </Button>}
