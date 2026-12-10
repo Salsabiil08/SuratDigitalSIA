@@ -3,6 +3,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeEach,expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({read:vi.fn(),receive:vi.fn(),refresh:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:m.refresh})}));
+vi.mock('@/server/actions/auth',()=>({getCurrentUserRoleAction:async()=>({positionCode:'STF'})}));
+vi.mock('@/server/actions/approvals',()=>({getPendingApprovalsAction:async()=>[]}));
 vi.mock('@/server/mailbox',()=>({readMailbox:m.read}));
 vi.mock('@/server/actions/delivery',()=>({receiveInternalLetterAction:m.receive}));
 import {MailboxClient} from '../src/components/mailbox/mailbox-client';

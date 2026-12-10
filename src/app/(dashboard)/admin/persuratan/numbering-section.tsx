@@ -97,7 +97,7 @@ export async function NumberingSection({tab}: {tab:'jenis'|'seri'}) {
                   {s.pattern}
                 </TableCell>
                 <TableCell className="font-mono text-xs font-semibold">
-                  {buildOfficialNumber({pattern:s.pattern,sequence:1,issuedAt:exampleDate,unit:s.unitCode,position:s.positionCode,type:types.find(type=>type.id===s.letterTypeId)?.code})}
+                  {buildOfficialNumber({pattern:s.pattern.replace('/{BLN}.{THN}','/PBT/{BLN}.{THN}'),sequence:1,issuedAt:exampleDate,unit:s.unitCode,position:s.positionCode,type:types.find(type=>type.id===s.letterTypeId)?.code})}
                 </TableCell>
                 <TableCell className="text-xs text-neutral-600">
                   {s.positionCode ? `Jabatan: ${s.positionCode}` : s.unitCode ? `Unit: ${s.unitCode}` : '-'}

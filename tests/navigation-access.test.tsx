@@ -14,17 +14,17 @@ function menu(positionCode:string,extra:Partial<typeof base>={}){
 it.each(['STF','GM'])('%s memiliki surat/disposisi, tanpa menu kewenangan yang tidak ditugaskan',role=>{
  const html=menu(role);for(const href of ['/surat','/disposisi'])expect(html).toContain(`href="${href}"`);
  for(const href of ['/pengesahan','/admin/organisasi','/tagihan/buat','/surat/buat','/kotak-masuk','/kotak-keluar'])expect(html).not.toContain(`href="${href}"`);
- expect(html).not.toContain('href="/pemeriksaan"');expect(html.includes('href="/persetujuan"')).toBe(role==='GM');
+ expect(html).not.toContain('href="/pemeriksaan"');expect(html).not.toContain('href="/persetujuan"');
 });
 it.each(['SM','DIR'])('%s melihat persetujuan dan TTD hanya dengan mandat penandatangan',role=>{
- expect(menu(role)).toContain('href="/persetujuan"');expect(menu(role)).not.toContain('href="/pengesahan"');
+ expect(menu(role)).not.toContain('href="/persetujuan"');expect(menu(role)).not.toContain('href="/pengesahan"');
  expect(menu(role,{isOfficialSigner:true})).toContain('href="/master-pengesahan"');
 });
-it('Finance membuka Master Rekening, tanpa menu tagihan terpisah atau kewenangan tambahan',()=>{
- const html=menu('STF',{isFinance:true});expect(html).toContain('href="/master-rekening"');expect(html).not.toContain('href="/tagihan/buat"');expect(html).not.toContain('href="/persetujuan"');expect(html).not.toContain('href="/pengesahan"');
+it('Finance memakai menu Persuratan, tanpa menu tagihan terpisah atau kewenangan tambahan',()=>{
+ const html=menu('STF',{isFinance:true});expect(html).not.toContain('href="/master-rekening"');expect(html).not.toContain('href="/tagihan/buat"');expect(html).not.not.toContain('href="/persetujuan"');expect(html).not.toContain('href="/pengesahan"');
 });
 it('pemeriksa mengikuti jabatan sedangkan approver tambahan tetap mengikuti mandat',()=>{
- const html=menu('STF',{reviewerAssigned:true,approverAssigned:true});expect(html).not.toContain('href="/pemeriksaan"');expect(html).toContain('href="/persetujuan"');expect(html).not.toContain('href="/pengesahan"');
+ const html=menu('STF',{reviewerAssigned:true,approverAssigned:true});expect(html).not.toContain('href="/pemeriksaan"');expect(html).not.toContain('href="/persetujuan"');expect(html).not.toContain('href="/pengesahan"');
 });
 it('Super Admin tanpa penugasan hanya mendapat menu administrasi, bukan kewenangan bisnis',()=>{
  const html=menu('',{hasAssignment:true,isSuperAdmin:true,reviewerAssigned:true,isOfficialSigner:true,isFinance:true});
