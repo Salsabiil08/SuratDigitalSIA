@@ -6,20 +6,20 @@ import { hasOrganizationSuffix, personOptionLabel } from '@/domain/person-identi
 describe('identitas surat R.05', () => {
   it('memisahkan nama dari jabatan dan unit', () => {
     expect(personOptionLabel({name:'Ahmad Fauzi',title:'General Manager',position:'GM',unitName:'Accounting'}))
-      .toBe('General Manager — Ahmad Fauzi');
+      .toBe('Ahmad Fauzi (General Manager)');
     expect(personOptionLabel({name:'Ahmad Fauzi',title:'GM Accounting',position:'GM',unitName:'Accounting'}))
-      .toBe('General Manager — Ahmad Fauzi');
+      .toBe('Ahmad Fauzi (General Manager)');
   });
 
   it('menampilkan Senior Manager dengan unit dengan nama bertanda hubung yang utuh', () => {
     expect(personOptionLabel({name:'Siti Rahma',title:'Senior Manager',position:'SM',unitName:'Finance'}))
-      .toBe('Senior Manager Finance — Siti Rahma');
+      .toBe('Siti Rahma (Senior Manager Finance)');
     expect(personOptionLabel({name:'Anne-Marie',title:'Senior Manager Finance'}))
-      .toBe('Senior Manager Finance — Anne-Marie');
+      .toBe('Anne-Marie (Senior Manager Finance)');
   });
 
   it('tetap menampilkan identitas ketika jabatan belum tercatat', () => {
-    expect(personOptionLabel({name:'Penerima Uji',unitName:'Accounting'})).toBe('Accounting — Penerima Uji');
+    expect(personOptionLabel({name:'Penerima Uji',unitName:'Accounting'})).toBe('Penerima Uji (Accounting)');
   });
 
   it('menolak label organisasi pada kolom nama, tetapi mempertahankan nama pribadi', () => {
