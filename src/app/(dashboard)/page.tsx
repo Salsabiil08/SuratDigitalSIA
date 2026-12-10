@@ -1,3 +1,4 @@
+import { getPendingApprovalsAction } from '@/server/actions/approvals';
 import Link from 'next/link';
 import { getCurrentUser } from '@/server/auth';
 import { AdminMonitoringDashboard } from './admin-monitoring-dashboard';
@@ -12,7 +13,8 @@ export const revalidate = 0; // Data live dari Supabase
 export default async function DashboardPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const user=await getCurrentUser();
   if(user?.isSuperAdmin)return <AdminMonitoringDashboard params={await searchParams}/>;
-  const data=await getDashboardDataAction();
+  const [data,pending]=await Promise.all([getDashboardDataAction(),user?.position?getPendingApprovalsAction().catch(()=>null):null]);
+  const approvals=pending?new Set(pending.map(item=>item.letterId)).size:0;
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
@@ -55,6 +57,7 @@ export default async function DashboardPage({searchParams}:{searchParams:Promise
           <Card className="overflow-hidden border border-[#EEEEEA]">
             <CardHeader className="py-2.5 px-4 border-b border-[#EEEEEA]">
               <CardTitle className="text-xs sm:text-sm font-bold text-neutral-900">Perlu tindakan Anda</CardTitle>
+              {approvals>0&&<Link className="text-xs text-brand-red underline" href="/kotak-masuk?filter=PENDING_APPROVAL">Menunggu Persetujuan ({approvals})</Link>
             </CardHeader>
             {data.pendingActions.length === 0 ? (
               <div className="py-7 px-4 text-center text-xs text-neutral-500">
