@@ -24,8 +24,8 @@ insert into positions (code, name, level, role_id)
 select v.code, v.name, v.level, r.id
 from (values
   ('DIR','Direktur Utama',4,'DIREKTUR_UTAMA'),
-  ('SM','Senior Manager',3,'SENIOR_MANAGER'),
-  ('GM','GM/Kepala Unit atau Departemen',2,'GM_KEPALA_UNIT'),
+  ('SM','Senior Manager',2,'SENIOR_MANAGER'),
+  ('GM','GM/Kepala Unit atau Departemen',3,'GM_KEPALA_UNIT'),
   ('STF','Staff/PIC',1,'STAFF_PIC')
 ) v(code,name,level,role)
 join roles r on r.code = v.role
@@ -140,12 +140,12 @@ begin
   values (u_dir, unit_ach, pos_dir, true, current_date - interval '1 year', true)
   returning id into asg_dir;
 
-  -- 2. Senior Manager Finance (Penandatangan resmi level 3)
+  -- 2. Senior Manager Finance (Penandatangan resmi level 2)
   insert into user_assignments (profile_id, unit_id, position_id, supervisor_assignment_id, is_official_signer, start_date, is_active)
   values (u_sm, unit_fin, pos_sm, asg_dir, true, current_date - interval '1 year', true)
   returning id into asg_sm;
 
-  -- 3. GM Accounting (Kepala unit level 2)
+  -- 3. GM Accounting (Kepala unit level 3)
   insert into user_assignments (profile_id, unit_id, position_id, supervisor_assignment_id, is_official_signer, start_date, is_active)
   values (u_gm, unit_ach, pos_gm, asg_dir, false, current_date - interval '1 year', true)
   returning id into asg_gm;

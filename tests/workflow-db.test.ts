@@ -324,16 +324,16 @@ describe("Database: alur nyata dengan akun berbeda", { concurrent: false }, () =
     ).toBe(1);
   });
   it("revisi menjaga approval lama dan tanggal surat saat edit", async () => {
-    const id = await draft(4, "IN", [3], {
+    const id = await draft(4, "IN", [2], {
       letterDate: "2026-01-01",
       dateReason: "Koreksi",
     });
     await act(id, 4, "PREVIEW");
     await act(id, 4, "SUBMIT");
-    await expect(act(id, 3, "REQUEST_REVISION")).rejects.toThrow(/Alasan/);
-    await act(id, 3, "REQUEST_REVISION", "Koreksi isi");
+    await expect(act(id, 2, "REQUEST_REVISION")).rejects.toThrow(/Alasan/);
+    await act(id, 2, "REQUEST_REVISION", "Koreksi isi");
     const l = await get(id);
-    await draft(4, "IN", [3], {
+    await draft(4, "IN", [2], {
       id,
       revision: l.revision,
       letterDate: l.letter_date,

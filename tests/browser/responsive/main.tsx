@@ -5,15 +5,15 @@ import React from 'react';import {createRoot} from 'react-dom/client';import {Da
 // Match the app's sans-serif font stack; Next font variables are supplied by the real root layout.
 document.documentElement.style.setProperty('--font-inter','Arial');
 const params=new URLSearchParams(location.search),role=params.get('role')||'STF',page=params.get('page')||'notifications';const long='ContohNamaDokumenDanPerihalSangatPanjangTanpaSpasi'.repeat(3);
-const options:any={user:{id:'actor',fullName:'Pengguna '+role,unit:{id:'fin',code:'FIN',name:'Finance'},position:{code:role,level:role==='STF'?1:role==='GM'?2:3}},financeUnitId:'fin',people:[{id:'gm',name:'Pejabat GM',title:'General Manager',position:'GM',unit:'FIN',unitId:'fin',level:2,signer:false},{id:'admin-candidate',name:'Super Admin',title:'Admin',position:'ADMIN',unit:'ACH',level:99,signer:false},{id:'sm',name:'Pejabat SM',title:'Senior Manager',position:'SM',unit:'FIN',unitId:'fin',level:3,signer:true},{id:'dir',name:'Pejabat Direktur',title:'Direktur Utama',position:'DIR',unit:'ACH',unitId:'ach',level:4,signer:true},{id:'peer',name:'Penerima '+long,title:'Staff',position:'STF',unit:'FIN',level:1}],banks:[],categories:[],reviewRules:[],reviewerGrants:[],approverGrants:[]};
+const options:any={user:{id:'actor',fullName:'Pengguna '+role,unit:{id:'fin',code:'FIN',name:'Finance'},position:{code:role,level:role==='STF'?1:role==='GM'?3:role==='DIR'?4:2}},financeUnitId:'fin',people:[{id:'gm',name:'Pejabat GM',title:'General Manager',position:'GM',unit:'FIN',unitId:'fin',level:3,signer:false},{id:'admin-candidate',name:'Super Admin',title:'Admin',position:'ADMIN',unit:'ACH',level:99,signer:false},{id:'sm',name:'Pejabat SM',title:'Senior Manager',position:'SM',unit:'FIN',unitId:'fin',level:2,signer:true},{id:'dir',name:'Pejabat Direktur',title:'Direktur Utama',position:'DIR',unit:'ACH',unitId:'ach',level:4,signer:true},{id:'peer',name:'Penerima '+long,title:'Staff',position:'STF',unit:'FIN',level:1}],banks:[],categories:[],reviewRules:[],reviewerGrants:[],approverGrants:[]};
 if(params.has('r05')){
  options.organizationUnits=[{id:'fin',parentId:null},{id:'ach',parentId:null}];
  options.categories=[{code:'PEMBERITAHUAN',name:'Pemberitahuan'}];
  options.paymentAccounts=[];
  if(params.has('no-gm')) options.people=options.people.filter((person:{id:string})=>person.id!=='gm');
  options.people.push({id:'actor',name:'Pembuat Surat',title:'Jabatan '+role,position:role,unit:'FIN',unitId:'fin',level:options.user.position.level,signer:role==='SM'||role==='DIR'});
- if(params.has('multi')) options.people.push({id:'second-gm',name:'Pejabat GM Kedua',title:'General Manager',position:'GM',unit:'FIN',unitId:'fin',level:2,signer:false});
- options.people.push({id:'other-gm',name:'GM Unit Lain',title:'General Manager',position:'GM',unit:'ACH',unitId:'ach',level:2,signer:false});
+ if(params.has('multi')) options.people.push({id:'second-gm',name:'Pejabat GM Kedua',title:'General Manager',position:'GM',unit:'FIN',unitId:'fin',level:3,signer:false});
+ options.people.push({id:'other-gm',name:'GM Unit Lain',title:'General Manager',position:'GM',unit:'ACH',unitId:'ach',level:3,signer:false});
 }
 const sidebar:any={name:'Pengguna '+long,initials:'PG',position:role,positionCode:role,positionLevel:options.user.position.level,isSuperAdmin:role==='ADMIN',access:navigationAccess({hasAssignment:true,isSuperAdmin:role==='ADMIN',positionCode:role,isOfficialSigner:true,isFinance:true,reviewerAssigned:role==='GM',approverAssigned:false})};
 const letters:any=[{id:'l',officialNumber:'001-IN/FIN/SIA/11.2026',subject:long,recipientText:long,typeName:'Surat Internal',typeCategory:'INTERNAL',status:'NUMBERED',signatureStatus:'WAITING',createdAt:'2026-11-24T18:00:00Z',workflowStatus:'Menunggu TTD'}];
@@ -32,7 +32,7 @@ else if(page==='master-accounts')content=<PaymentAccountManagement accounts={[
 ]} banks={[{id:'bank-a',name:'Bank Uji A',is_active:true}]} save={async()=>({})}/>;
 else if(page==='letters')content=<SuratSayaClient initialData={letters}/>;
 else if(page==='approval')content=<PersetujuanClient initialData={[{id:'a',letterId:'l',subject:long,letterType:'Surat Eksternal',creatorName:long,recipientName:long,stepOrder:1,totalSteps:2,revision:1}]}/>;
-else if(page==='organization')content=<OrganisasiClient tab="unit" initialUnits={[{id:'u',name:long,code:'FIN',isActive:true}]} initialPositions={[{id:'p',name:long,code:'SM',level:3,isActive:true}]}/>;
+else if(page==='organization')content=<OrganisasiClient tab="unit" initialUnits={[{id:'u',name:long,code:'FIN',isActive:true}]} initialPositions={[{id:'p',name:long,code:'SM',level:2,isActive:true}]}/>;
 else if(page==='profile')content=<><PageHeader title="Profil Akun"/><PasswordForm/></>;
 else if(page==='sign')content=<Card className="p-5"><SignPanel letter={{id:'l',source:'UPLOAD',signature_areas:[]}} request={{id:'s',sign_order:1}} onSaved={()=>{}}/></Card>;
 else if(page==='disposition')content=<DisposisiClient initialData={{pending:[],inbox:[task],outbox:[],availableLetters:[],availableProfiles:[],canCreateDisposition:false,canReceiveDisposition:true} as any}/>;

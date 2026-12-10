@@ -156,7 +156,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
       (p) =>
         p.id !== user.id &&
         p.level < (user.position?.level || 0) &&
-        ((user.position?.level || 0) > 2 || p.unitId === user.unit?.id),
+        (user.position?.code !== 'GM' || p.unitId === user.unit?.id),
     );
     return {
       success: true,

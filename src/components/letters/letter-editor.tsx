@@ -1,5 +1,5 @@
 "use client";
-import { nameWithPosition, personOptionLabel } from "@/domain/person-identity";
+import { personOptionLabel } from "@/domain/person-identity";
 import { internalSenderOptions, organizationMember } from "@/domain/official-sender";
 import { NewPaymentAccountFields } from '@/components/master/new-payment-account-fields';
 import {ActionNotice} from "@/components/ui/action-notice";
@@ -311,13 +311,12 @@ export function LetterEditor({
         title={
           id
             ? "Edit Draft"
-            : isBill
-              ? "Surat Pengantar Tagihan"
-              : input.source === "UPLOAD"
-                ? "Impor Surat / Ambil Nomor"
-                : "Buat Surat"
+            : input.source === "UPLOAD"
+              ? "Ambil Nomor"
+              : isBill ? "Surat Pengantar Tagihan" : "Buat Surat"
         }
       />
+      {numberOnlyImport && <p className="text-sm text-neutral-600">Unggah arsip surat, lalu periksa sebelum mengajukan nomor. Nomor terbit setelah persetujuan yang diperlukan terpenuhi.</p>}
       {dispositionSeed&&<p className="text-sm border rounded-xl p-3">Surat hasil baru untuk pemberi disposisi. Selesaikan alur surat dan kirim resmi sebelum mengajukan hasil. <Link className="text-brand-red underline" href={`/disposisi?tugas=${dispositionSeed.dispositionId}`}>Kembali ke Disposisi</Link></p>}
       {initialData?.replyContext.links.filter(r=>r.direction==='ORIGIN').map(r=><p key={r.id} className="text-sm border rounded-xl p-3">Balasan untuk surat {r.officialNumber||r.letterId}. Penerima tetap pengirim resmi surat asal. <Link prefetch={false} className="text-brand-red underline" href={`/surat/${r.letterId}`}>Buka Surat Asal</Link></p>)}
       {error && (
@@ -328,7 +327,7 @@ export function LetterEditor({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void save(false);
+          void save(numberOnlyImport);
         }}
         className="space-y-5"
       >
@@ -353,11 +352,7 @@ export function LetterEditor({
                 {(isBill || canChooseBilling) && <option value="Tag">Surat Pengantar Tagihan</option>}
               </Select>
             </Field>
-            <Field label="Pembuat Surat">
-              <p className="py-3 text-sm">
-                {nameWithPosition(options.user.fullName, options.user.position?.code === "SM" ? "Senior Manager" : [options.user.position?.name, options.user.unit?.name].filter(Boolean).join(" / "))}
-              </p>
-            </Field>
+
           </div>
 
           {!!options.organizationUnits && <Field label="Kategori Surat" htmlFor="letter-category">
@@ -635,7 +630,7 @@ export function LetterEditor({
               </Button>
 
             </div>
-            <p className="text-sm">
+            <p className="text-right text-sm font-semibold tabular-nums">
               Total: Rp{" "}
               {input.billing.items
                 .reduce((s, i) => s + i.amount, 0)
@@ -733,9 +728,9 @@ export function LetterEditor({
         </Card>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" isLoading={busy} disabledReason={senderRequired ? senderHint : undefined}>
-            Simpan Draft
+            {numberOnlyImport ? "Ambil Nomor" : manualNumber ? "Simpan Arsip" : "Simpan Draft"}
           </Button>
-          <Button
+          {input.source!=='UPLOAD' && <Button
             type="button"
             variant="secondary"
             isLoading={busy}
@@ -743,7 +738,7 @@ export function LetterEditor({
             onClick={() => save(true)}
           >
             Simpan dan Pratinjau
-          </Button>
+          </Button>}
           <Link
             href={id ? `/surat/${id}` : "/surat"}
             className="text-sm underline py-3"

@@ -28,11 +28,11 @@ export default async function ProfilePage() {
           <div className="mt-3 flex flex-wrap gap-2 justify-center">
             {profileData.isSuperAdmin ? (
               <Chip variant="red">Super Administrator</Chip>
-            ) : profileData.position?.level === 4 ? (
+            ) : profileData.position?.code === 'DIR' ? (
               <Chip variant="red">Direktur Utama</Chip>
-            ) : profileData.position?.level === 3 ? (
+            ) : profileData.position?.code === 'SM' ? (
               <Chip variant="amber">Senior Manager</Chip>
-            ) : profileData.position?.level === 2 ? (
+            ) : profileData.position?.code === 'GM' ? (
               <Chip variant="blue">General Manager</Chip>
             ) : (
               <Chip variant="gray">Staff Pelaksana</Chip>

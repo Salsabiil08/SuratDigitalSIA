@@ -35,7 +35,7 @@ async def main():
        elif role in ['STF','GM','SM']:
         await needed.click();approver=page.locator('#content-approver');await approver.wait_for()
         ids=await approver.locator('option').evaluate_all('(nodes)=>nodes.map(n=>n.value).filter(Boolean)')
-        check(ids=={'STF':['gm','sm','dir'],'GM':['sm','dir'],'SM':['dir']}[role],(role,name,width,'approval hierarchy',ids))
+        check(ids=={'STF':['sm','gm','dir'],'GM':['dir'],'SM':['gm','dir']}[role],(role,name,width,'approval hierarchy',ids))
      for selector in ['header button','[data-fixture-page] input:not([type=checkbox]):not([type=hidden])','[data-fixture-page] select','[data-fixture-page] button']:
       for item in await page.locator(selector).all():
        if await item.is_visible():
@@ -59,7 +59,7 @@ async def main():
     check('Belum ada GM terkait' in await page.locator('#official-sender').inner_text(),('R05',width,form,'selected GM cannot be From and To'))
     check(await page.locator('#automatic-approver').inner_text()=='Mengikuti pengirim resmi',('R05',width,form,'previous approval cleared'))
     await recipient.select_option('')
-    check(await page.get_by_role('button',name='Simpan Draft',exact=True).is_disabled(),('R05',width,form,'save blocked without To'))
+    check(await page.get_by_role('button',name='Simpan Draft' if form=='create' else 'Ambil Nomor',exact=True).is_disabled(),('R05',width,form,'save blocked without To'))
     await recipient.select_option('other-gm')
     check(await page.locator('#automatic-approver').inner_text()=='Pejabat GM',('R05',width,form,'From automatically approves'))
     await recipient.select_option('peer')
@@ -73,7 +73,7 @@ async def main():
     await page.goto(base+f'/?role=STF&page={form}&r05=1&no-gm=1')
     await page.locator('#recipient-user').select_option('sm')
     check('Belum ada GM terkait' in await page.locator('#official-sender').inner_text(),('R05',width,form,'SM selectable without GM; From explains missing assignment'))
-    for button in ['Simpan Draft','Simpan dan Pratinjau']:
+    for button in (['Simpan Draft','Simpan dan Pratinjau'] if form=='create' else ['Ambil Nomor']):
      check(await page.get_by_role('button',name=button,exact=True).is_disabled(),('R05',width,form,button,'no save without lawful From'))
    await page.goto(base+'/?role=STF&page=create&r05=1&multi=1')
    await page.locator('#recipient-user').select_option('other-gm')

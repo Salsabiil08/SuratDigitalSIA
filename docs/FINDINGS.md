@@ -161,3 +161,8 @@ Seluruh 11 kriteria penerimaan telah diuji secara otomatis pada file [tests/acce
 - Daftar approval sebelumnya membaca step_number, padahal skema menggunakan step_order; pengajuan menulis PENDING tetapi daftar membaca WAITING. Beberapa penulisan tidak memeriksa error.
 - Production belum memiliki bucket Storage. Akun contoh auth.users belum memiliki kata sandi/konfirmasi email; fallback cookie berisi profil dan login dengan password arbitrer tidak membuktikan identitas.
 - Instruksi eksplisit REV-01..07 menggantikan batasan R.04 yang melarang editor/gambar TTD/stempel; perbedaan terhadap R.03 dijelaskan pada docs/spec/00-revisi-alur.md.
+
+## Evaluasi client SIADocs R.05 (10 Desember 2026)
+
+- Perlu konfirmasi perusahaan untuk matriks jenis surat dan kategori beserta dampaknya terhadap seri penomoran. Konfigurasi aktif dipertahankan.
+- Master Kepada dan Dari menggunakan penugasan aktif. Matriks pasangan atau pengecualian pengirim dan penerima memerlukan ketentuan perusahaan.
