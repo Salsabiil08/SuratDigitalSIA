@@ -18,7 +18,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: 'SIADocs - Sistem Penomoran & Disposisi Surat Digital PT Semen Indonesia Aceh',
+  title: 'SIADocs: Sistem Penomoran & Disposisi Surat Digital PT Semen Indonesia Aceh',
   description: 'Sistem penomoran resmi, pengesahan tanda tangan, dan disposisi surat digital PT Semen Indonesia Aceh (R.04)',
 };
 
