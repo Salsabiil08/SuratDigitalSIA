@@ -14,7 +14,7 @@ export function RecipientSenderSection() {
         </div>
         <div>
           <dt className="font-semibold">Dari</dt>
-          <dd className="mt-1 text-neutral-600">Untuk Direktur Utama, pengirim resmi adalah General Manager. Untuk Senior Manager lintas unit, pengirim resmi adalah Senior Manager dari unit asal. Jika pengirim resmi berbeda dari pembuat, pengirim resmi memberikan persetujuan.</dd>
+          <dd className="mt-1 text-neutral-600">Untuk Direktur Utama, pengirim resmi adalah General Manager. Untuk General Manager dan Senior Manager lintas unit, pengirim resmi adalah Senior Manager dari unit asal. Jika pengirim resmi berbeda dari pembuat, pengirim resmi memberikan persetujuan.</dd>
         </div>
       </dl>
       <p className="border-t pt-4 text-sm text-neutral-600">
