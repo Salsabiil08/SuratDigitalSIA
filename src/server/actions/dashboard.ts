@@ -1,6 +1,5 @@
 'use server';
 
-import {readDashboardActivities} from '@/server/dashboard-activities';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/server/auth';
 
@@ -21,19 +20,12 @@ export interface DashboardMetrics {
   waitingSignatureCount: number;
   activeDispositionsCount: number;
   pendingActions: ActionItem[];
-  recentActivitiesError?: string;
-  recentActivities: Array<{
-    id: string;
-    action: string;
-    description: string;
-    time: string;
-  }>;
 }
 
 export async function getDashboardDataAction(): Promise<DashboardMetrics> {
   const supabase = await createClient();
   const user = await getCurrentUser();
-  if(!user) return {draftCount:0,numberedCount:0,waitingSignatureCount:0,activeDispositionsCount:0,pendingActions:[],recentActivities:[]};
+  if(!user) return {draftCount:0,numberedCount:0,waitingSignatureCount:0,activeDispositionsCount:0,pendingActions:[]};
   const currentUserId = user.id;
 
   try {
@@ -149,19 +141,12 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
       });
     });
 
-    let recentActivities: DashboardMetrics['recentActivities'] = [];
-    let recentActivitiesError: string | undefined;
-    try { recentActivities = await readDashboardActivities(); }
-    catch { recentActivitiesError = 'Aktivitas surat belum dapat dimuat. Silakan muat ulang halaman.'; }
-
     return {
       draftCount: draftCount || 0,
       numberedCount: numberedCount || 0,
       waitingSignatureCount: waitingSignatureCount || 0,
       activeDispositionsCount: activeDispositionsCount || 0,
       pendingActions,
-      recentActivities,
-      recentActivitiesError,
     };
   } catch (err) {
     return {
@@ -170,8 +155,6 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
       waitingSignatureCount: 0,
       activeDispositionsCount: 0,
       pendingActions: [],
-      recentActivities: [],
-      recentActivitiesError: 'Aktivitas surat belum dapat dimuat. Silakan muat ulang halaman.',
     };
   }
 }
