@@ -1,5 +1,5 @@
 "use client";
-import { personOptionLabel } from "@/domain/person-identity";
+import { personOptionLabel, correspondenceGroups } from "@/domain/person-identity";
 import { internalSenderOptions, organizationMember } from "@/domain/official-sender";
 import { NewPaymentAccountFields } from '@/components/master/new-payment-account-fields';
 import {ActionNotice} from "@/components/ui/action-notice";
@@ -412,11 +412,7 @@ export function LetterEditor({
                 required
               >
                 <option value="">Pilih penerima</option>
-                {options.people.filter(p=>!r05||p.id!==options.user.id).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {personOptionLabel(p)}
-                  </option>
-                ))}
+                {correspondenceGroups(options.people.filter(p=>!r05||p.id!==options.user.id)).map(group=><optgroup key={group.label} label={group.label}>{group.people.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}</optgroup>)}
               </Select>
             </Field>
           ) : isBill ? (
@@ -766,7 +762,7 @@ export function LetterEditor({
   );
 }
 function OfficialChoice({people,value,onChange,id}:{people:{id:string;name:string;title:string;unitName?:string;position?:string}[];value:string;onChange:(value:string)=>void;id?:string}){
- if(people.length===1 && (!value||value===people[0]!.id))return <p className="break-words py-2 text-sm font-semibold">{people[0]!.name}</p>;
+ if(people.length===1 && (!value||value===people[0]!.id))return <p className="break-words py-2 text-sm font-semibold">{personOptionLabel(people[0]!)}</p>;
  if(!people.length)return <p className="text-sm text-amber-800">Belum ada pejabat berwenang. Hubungi pengelola.</p>;
- return <Select id={id} value={value} onChange={e=>onChange(e.target.value)} required><option value="">Pilih pejabat</option>{people.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}</Select>;
+ return <Select id={id} value={value} onChange={e=>onChange(e.target.value)} required><option value="">Pilih pejabat</option>{correspondenceGroups(people).map(group=><optgroup key={group.label} label={group.label}>{group.people.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}</optgroup>)}</Select>;
 }

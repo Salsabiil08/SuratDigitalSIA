@@ -1,6 +1,8 @@
 export function positionWithUnit(title: string | undefined, unit?: string, position?: string): string {
   const assignedTitle = title?.trim() || '';
-  const role = position === 'GM' && assignedTitle === 'General Manager' ? 'GM' : assignedTitle;
+  if (position === 'DIR') return 'Direktur Utama';
+  if (position === 'GM') return 'General Manager';
+  const role = position === 'SM' ? 'Senior Manager' : assignedTitle;
   const team = unit?.trim();
   if (!team) return role;
   if (!role) return team;
@@ -24,8 +26,8 @@ export function nameWithPosition(name: string | undefined, title?: string): stri
 }
 
 export function personOptionLabel(person: {name: string; title?: string; unitName?: string; position?: string}): string {
-  const title = displayPositionTitle(person.title, person.position);
-  return nameWithPosition(person.name, title === 'Senior Manager' ? title : positionWithUnit(title, person.unitName, person.position));
+  const title = positionWithUnit(person.title, person.unitName, person.position);
+  return title ? `${title} — ${person.name}` : person.name;
 }
 
 export function hasOrganizationSuffix(name: string, positions: {code?: string; name: string}[], units: {name: string}[]): boolean {
@@ -36,4 +38,15 @@ export function hasOrganizationSuffix(name: string, positions: {code?: string; n
   const unitNames = units.map(u => u.name);
   return [...unitNames, ...titles, ...titles.flatMap(title => unitNames.map(unit => positionWithUnit(title,unit)))]
     .some(value => value.toLocaleLowerCase('id-ID') === normalized);
+}
+
+export function correspondenceGroups<T extends {position?:string;unitName?:string}>(people: readonly T[]) {
+  const groups = new Map<string,T[]>();
+  for (const person of people) {
+    const key = person.position === 'DIR' || person.position === 'GM' ? 'Tingkat Perusahaan' : person.unitName || 'Unit Kerja';
+    const group = groups.get(key) || [];
+    group.push(person); groups.set(key,group);
+  }
+  const rank: Record<string,number> = {DIR:4,GM:3,SM:2,STF:1};
+  return [...groups.entries()].sort(([a],[b])=>a===b?0:a==='Tingkat Perusahaan'?-1:b==='Tingkat Perusahaan'?1:a.localeCompare(b,'id')).map(([label, members])=>({label,people:members.sort((a,b)=>(rank[b.position||'']||0)-(rank[a.position||'']||0))}));
 }

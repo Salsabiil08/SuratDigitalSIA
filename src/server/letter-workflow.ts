@@ -314,7 +314,7 @@ export async function saveDraft(
         kind: input.letterTypeCode === "IN" ? "INTERNAL" : "EXTERNAL",
         city: input.originCity,
         senderName: officialSender.name,
-        senderTitle: officialSender.title,
+        senderTitle: positionWithUnit(officialSender.title, officialSender.unitName, officialSender.position),
         dispositionRecipientTitle: input.includeDisposition ? displayPositionTitle(rec?.title, rec?.position) : undefined,
       } : undefined,
       letterDate:
@@ -330,7 +330,7 @@ export async function saveDraft(
         ),
       subject: input.subject,
       recipientName: rec?.name ?? input.recipientName,
-      recipientPosition: rec ? (rec.position === 'SM' ? displayPositionTitle(rec.title, rec.position) : positionWithUnit(rec.title, rec.unitName, rec.position)) : undefined,
+      recipientPosition: rec ? (positionWithUnit(rec.title, rec.unitName, rec.position)) : undefined,
       recipientOrg: rec
         ? undefined
         : [input.recipientOrg, input.recipientAddress]

@@ -6,20 +6,20 @@ import { hasOrganizationSuffix, personOptionLabel } from '@/domain/person-identi
 describe('identitas surat R.05', () => {
   it('memisahkan nama dari jabatan dan unit', () => {
     expect(personOptionLabel({name:'Ahmad Fauzi',title:'General Manager',position:'GM',unitName:'Accounting'}))
-      .toBe('Ahmad Fauzi (GM Accounting)');
+      .toBe('General Manager — Ahmad Fauzi');
     expect(personOptionLabel({name:'Ahmad Fauzi',title:'GM Accounting',position:'GM',unitName:'Accounting'}))
-      .toBe('Ahmad Fauzi (GM Accounting)');
+      .toBe('General Manager — Ahmad Fauzi');
   });
 
-  it('menampilkan Senior Manager tanpa unit dengan nama bertanda hubung yang utuh', () => {
+  it('menampilkan Senior Manager dengan unit dengan nama bertanda hubung yang utuh', () => {
     expect(personOptionLabel({name:'Siti Rahma',title:'Senior Manager',position:'SM',unitName:'Finance'}))
-      .toBe('Siti Rahma (Senior Manager)');
+      .toBe('Senior Manager Finance — Siti Rahma');
     expect(personOptionLabel({name:'Anne-Marie',title:'Senior Manager Finance'}))
-      .toBe('Anne-Marie (Senior Manager)');
+      .toBe('Senior Manager Finance — Anne-Marie');
   });
 
   it('tetap menampilkan identitas ketika jabatan belum tercatat', () => {
-    expect(personOptionLabel({name:'Penerima Uji',unitName:'Accounting'})).toBe('Penerima Uji (Accounting)');
+    expect(personOptionLabel({name:'Penerima Uji',unitName:'Accounting'})).toBe('Accounting — Penerima Uji');
   });
 
   it('menolak label organisasi pada kolom nama, tetapi mempertahankan nama pribadi', () => {
