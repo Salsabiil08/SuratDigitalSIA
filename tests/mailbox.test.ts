@@ -13,5 +13,5 @@ it('agregat hanya memakai penerima aktual; CC tidak dihitung sebagai receipt waj
  expect(recipientSummary([{profile_id:'p',name:'Primary',role:'PRIMARY',read_at:null,received_at:'2026-11-18',requires_response:false},{profile_id:'cc',name:'CC',role:'CC',read_at:'2026-11-18',received_at:null,requires_response:false}])).toEqual({total:2,read:1,primary:1,received:1,cc:1});expect(mailboxDate(null)).toBeNull();expect(mailboxDate('2026-11-18T00:00:00Z')).toContain('WIB');
 });
 it('notifikasi internal menuju surat dengan asal kotak yang benar; tautan tidak membuat receipt',()=>{
- expect(notificationHref({letter_id:'l',event_type:'INTERNAL_SENT'})).toBe('/surat/l?asal=kotak-masuk');expect(notificationHref({letter_id:'l',event_type:'INTERNAL_RECEIVED'})).toBe('/surat/l?asal=kotak-keluar');expect(notificationHref({})).toBe('/notifikasi');expect(notificationHref({disposition_id:'d',letter_id:'l'})).toBe('/disposisi');
+ expect(notificationHref({letter_id:'l',event_type:'INTERNAL_SENT'})).toBe('/surat/l?asal=kotak-masuk');expect(notificationHref({letter_id:'l',event_type:'INTERNAL_RECEIVED'})).toBe('/surat/l?asal=kotak-keluar');expect(notificationHref({})).toBe('/notifikasi');expect(notificationHref({disposition_id:'d',letter_id:'l'})).toBe('/disposisi?tugas=d');
 });
