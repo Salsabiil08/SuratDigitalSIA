@@ -536,7 +536,7 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
                           variant="ghost"
                           size="sm"
                           onClick={() =>
-                            setDeleteTarget({ type: 'unit', id: u.id, name: `${u.code} - ${u.name}` })
+                            setDeleteTarget({ type: 'unit', id: u.id, name: `${u.name} (${u.code})` })
                           }
                           className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
                         >
@@ -619,7 +619,7 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
                           variant="ghost"
                           size="sm"
                           onClick={() =>
-                            setDeleteTarget({ type: 'position', id: p.id, name: `${p.code} - ${p.name}` })
+                            setDeleteTarget({ type: 'position', id: p.id, name: `${p.name} (${p.code})` })
                           }
                           className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
                         >
