@@ -2,15 +2,19 @@
 begin;
 do $$
 declare staff uuid:='a0000000-0000-0000-0000-000000000005';
-        gm uuid:='a0000000-0000-0000-0000-000000000004';
         sm uuid:='a0000000-0000-0000-0000-000000000003';
         unrelated uuid:='a0000000-0000-0000-0000-000000000006';
+        sender_sm uuid:=gen_random_uuid();
         payload jsonb; doc jsonb; letter_key uuid; version letter_versions; dispatch uuid;
         task uuid; rev integer; asset_path text; choice text; denied boolean;
 begin
+ insert into auth.users(id,email) values(sender_sm,'r05-disposition-sm@example.test');
+ insert into profiles(id,full_name,email,is_active) values(sender_sm,'SM Accounting fixture','r05-disposition-sm@example.test',true);
+ insert into user_assignments(profile_id,position_id,unit_id,is_active)
+ select sender_sm,a.position_id,c.unit_id,true from app.active_assignment(sm) a cross join app.active_assignment(staff) c;
  payload:=jsonb_build_object('source','CREATE','letterTypeCode','IN','categoryCode','PEMBERITAHUAN',
    'subject','[UJI R.05] Disposisi','letterDate',(now() at time zone 'Asia/Jakarta')::date,
-   'recipientUserId',sm,'officialSenderId',gm,'signatureMode','IN_APP','signerIds','[]'::jsonb,
+   'recipientUserId',sm,'officialSenderId',sender_sm,'signatureMode','IN_APP','signerIds','[]'::jsonb,
    'areas','[]'::jsonb,'content','Korespondensi sumber');
  doc:=jsonb_build_object('path',staff::text||'/disposition-v2.docx','format','DOCX','hash','fixture-v2');
  perform app.check_disposition_request_target(staff,sm);
@@ -23,7 +27,7 @@ begin
    perform test_support.submit(staff,letter_key);
    if exists(select 1 from letters where letters.id=letter_key and status='IN_REVIEW') then
      select revision into rev from letters where letters.id=letter_key;
-     perform review_letter(gm,letter_key,'APPROVE',rev,null);
+     perform review_letter(sender_sm,letter_key,'APPROVE',rev,null);
    end if;
    perform test_support.number(staff,letter_key,'issue-'||letter_key::text);
    select revision into rev from letters where letters.id=letter_key;
@@ -32,8 +36,8 @@ begin
    perform finalize_letter_with_pdf(staff,letter_key,rev,(select current_version_id from letters where letters.id=letter_key),
      jsonb_build_object('path',asset_path,'hash',repeat('b',64),'format','PDF'));
    select * into version from letter_versions where letter_versions.id=(select current_version_id from letters where letters.id=letter_key);
-   dispatch:=dispatch_internal_letter(gm,letter_key,version.id,version.file_hash,'send-'||letter_key::text);
-   assert dispatch_internal_letter(gm,letter_key,version.id,version.file_hash,'send-'||letter_key::text)=dispatch;
+   dispatch:=dispatch_internal_letter(sender_sm,letter_key,version.id,version.file_hash,'send-'||letter_key::text);
+   assert dispatch_internal_letter(sender_sm,letter_key,version.id,version.file_hash,'send-'||letter_key::text)=dispatch;
    if choice='NONE' then
      assert not exists(select 1 from dispositions where source_dispatch_id=dispatch);
      continue;
@@ -41,7 +45,7 @@ begin
    select dispositions.id,revision into strict task,rev from dispositions where source_dispatch_id=dispatch;
    assert (select requester_id=staff and giver_id=sm and request_decision is null from dispositions where dispositions.id=task);
    denied:=false;
-   begin perform decide_disposition_request(gm,task,rev,choice,'Catatan',staff); exception when others then denied:=true; end;
+   begin perform decide_disposition_request(sender_sm,task,rev,choice,'Catatan',staff); exception when others then denied:=true; end;
    assert denied, 'Penyetuju surat tidak boleh mengambil keputusan disposisi atas nama To';
    perform set_config('request.jwt.claim.sub',unrelated::text,true);
    set local role authenticated;

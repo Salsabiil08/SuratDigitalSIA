@@ -24,15 +24,20 @@ describe('R.05 internal official sender rules', () => {
     expect(internalSenderOptions(staff, sm, [gm, sm], units)).not.toContain(sm);
   });
 
-  it('offers only related GMs and SMs for a Staff letter to the Director', () => {
+  it('uses only company GMs for the Director', () => {
     const officials = [gm, sm, otherGm, otherSm, director];
-    expect(internalSenderOptions(staff, director, officials, units)).toEqual([gm, sm]);
-    expect(resolveInternalSender(staff, director, officials, units, 'sm').approverId).toBe('sm');
+    expect(internalSenderOptions(staff, director, officials, units)).toEqual([gm, otherGm]);
+    expect(resolveInternalSender(staff, director, officials, units, 'other-gm').approverId).toBe('other-gm');
+    expect(() => resolveInternalSender(staff, director, officials, units, 'sm')).toThrow();
+    expect(resolveInternalSender(gm, director, officials, units)).toEqual({ senderId: 'gm', approverId: null });
     expect(() => resolveInternalSender(staff, director, officials, units, 'other-sm')).toThrow();
   });
 
   it('keeps the recipient-level rule for a creator above Staff', () => {
-    expect(internalSenderOptions(gm, otherSm, [staff, gm, sm, director], units)).toEqual([gm]);
+    expect(internalSenderOptions(gm, otherSm, [staff, gm, sm, director], units)).toEqual([sm]);
+    expect(resolveInternalSender(staff, otherSm, [gm, sm, otherSm], units)).toEqual({ senderId: 'sm', approverId: 'sm' });
+    expect(resolveInternalSender(sm, otherSm, [gm, sm, otherSm], units)).toEqual({ senderId: 'sm', approverId: null });
+    expect(() => resolveInternalSender(staff, otherSm, [gm, otherSm], units, 'gm')).toThrow();
     expect(resolveInternalSender(sm, otherGm, [staff, gm, sm, director], units)).toEqual({ senderId: 'gm', approverId: 'gm' });
   });
 

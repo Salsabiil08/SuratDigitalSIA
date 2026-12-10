@@ -68,10 +68,7 @@ export default async function DashboardPage({searchParams}:{searchParams:Promise
         </Card></Link>
       </div>
 
-      {/* Konten Utama: Perlu Tindakan & Aktivitas - Scroll Internal Pada Bagian Panjang */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4 items-start">
-        {/* Kolom Kiri: Perlu Tindakan Anda (Scroll Internal Bila Data Panjang) */}
-        <section className="lg:col-span-2">
+      <section>
           <Card className="overflow-hidden border border-[#EEEEEA]">
             <CardHeader className="py-2.5 px-4 border-b border-[#EEEEEA]">
               <CardTitle className="text-xs sm:text-sm font-bold text-neutral-900">Perlu tindakan Anda</CardTitle>
@@ -115,31 +112,7 @@ export default async function DashboardPage({searchParams}:{searchParams:Promise
               </div>
             )}
           </Card>
-        </section>
-
-        {/* Kolom Kanan: Aktivitas Terbaru (Scroll Internal Bila Data Panjang) */}
-        <section>
-          <Card className="overflow-hidden border border-[#EEEEEA]">
-            <CardHeader className="py-2.5 px-4 border-b border-[#EEEEEA]">
-              <CardTitle className="text-xs sm:text-sm font-bold text-neutral-900">Aktivitas Surat Terbaru</CardTitle>
-            </CardHeader>
-            {data.recentActivitiesError ? (<div role="alert" className="py-7 px-4 text-xs text-red-700">{data.recentActivitiesError}</div>) : data.recentActivities.length === 0 ? (
-              <div className="py-7 px-4 text-center text-xs text-neutral-500">
-                Belum ada aktivitas persuratan yang tercatat.
-              </div>
-            ) : (
-              <div className="max-h-[260px] lg:max-h-[280px] overflow-y-auto divide-y divide-[#EEEEEA]">
-                {data.recentActivities.map((act) => (
-                  <div key={act.id} className="p-3 flex flex-col gap-0.5 hover:bg-neutral-50/90 hover:translate-x-1 transition-all duration-200">
-                    <div className="text-xs font-semibold text-neutral-900 leading-snug">{act.description}</div>
-                    <div className="text-[10px] text-neutral-400">{act.time}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </section>
-      </div>
+      </section>
     </div>
   );
 }

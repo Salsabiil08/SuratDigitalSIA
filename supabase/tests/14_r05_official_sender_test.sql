@@ -8,6 +8,7 @@ declare
  gm uuid := 'a0000000-0000-0000-0000-000000000004';
  director uuid := 'a0000000-0000-0000-0000-000000000002';
  other_gm uuid := gen_random_uuid();
+ accounting_sm uuid := gen_random_uuid();
  draft uuid;
  revision_number integer;
  visible integer;
@@ -21,9 +22,16 @@ begin
  insert into user_assignments(profile_id,position_id,unit_id,is_active)
  select other_gm,a.position_id,u.id,true
  from app.active_assignment(gm) a cross join organizational_units u where u.code='FIN';
+ insert into auth.users(id,email) values(accounting_sm,'r05-sm-accounting@example.test');
+ insert into profiles(id,full_name,email,is_active) values(accounting_sm,'SM Accounting fixture','r05-sm-accounting@example.test',true);
+ insert into user_assignments(profile_id,position_id,unit_id,is_active)
+ select accounting_sm,a.position_id,u.id,true
+ from app.active_assignment(sm) a cross join organizational_units u where u.code='ACH';
+ assert (select array_agg(s) from app.r05_internal_senders(finance_staff,accounting_sm) s)=array[sm];
+ assert (select array_agg(s) from app.r05_internal_senders(sm,accounting_sm) s)=array[sm];
  assert (select array_agg(s) from app.r05_internal_senders(finance_staff,sm) s)=array[other_gm];
  assert (select array_agg(s order by s) from app.r05_internal_senders(finance_staff,director) s)
-   = array(select unnest(array[sm,other_gm]) order by 1);
+   = array(select unnest(array[gm,other_gm]) order by 1);
  assert not exists(select 1 from app.r05_internal_senders(finance_staff,other_gm));
  assert (select array_agg(s) from app.r05_internal_senders(finance_staff,staff) s)=array[finance_staff];
  assert not has_function_privilege('authenticated','app.r05_internal_senders(uuid,uuid)','EXECUTE');
@@ -47,6 +55,8 @@ begin
  perform review_letter(gm,draft,'APPROVE',revision_number,null);
  assert(select status='NUMBERED' and official_number is not null from letters where id=draft);
  assert(select count(*)=1 from number_issuances where letter_id=draft);
+ assert(select count(*)=1 from notifications where letter_id=draft and recipient_id=staff and event_type='NUMBER_ISSUED');
+ assert not exists(select 1 from notifications where letter_id=draft and recipient_id=staff and event_type='APPROVE');
  perform test_support.number(staff,draft,'issue-'||draft::text);
  assert(select count(*)=1 from number_issuances where letter_id=draft);
  assert not app.can_read_letter_for(other_gm,draft);
