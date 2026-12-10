@@ -1,21 +1,26 @@
+import Link from 'next/link';
 import { Card } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { peopleOptions } from '@/server/letter-workflow';
-import { organizationMember } from '@/domain/official-sender';
 
-export async function RecipientSenderSection() {
-  const {people}=await peopleOptions();
-  const members=people.filter(person=>organizationMember(person.id,person.position,person.unitId));
-  return <Card className="space-y-3 p-4">
-    <p className="text-sm text-neutral-600">
-      Referensi pegawai dengan penugasan aktif untuk surat internal, termasuk Ambil Nomor. Pilihan pengirim resmi mengikuti penerima dan kewenangan akun pembuat.
-    </p>
-    <Table>
-      <TableHeader><TableRow>{['Nama','Jabatan','Unit Kerja'].map(label=><TableHead key={label} scope="col">{label}</TableHead>)}</TableRow></TableHeader>
-      <TableBody>{members.map(person=><TableRow key={person.id}>
-        <TableCell>{person.name}</TableCell><TableCell>{person.title}</TableCell><TableCell>{person.unitName}</TableCell>
-      </TableRow>)}</TableBody>
-    </Table>
-    {!members.length&&<p className="text-sm">Belum ada pegawai dengan penugasan aktif.</p>}
-  </Card>;
+export function RecipientSenderSection() {
+  return (
+    <Card className="space-y-4 p-4 sm:p-5">
+      <p className="text-sm text-neutral-600">
+        Berlaku untuk Buat Surat Internal dan Ambil Nomor Internal.
+      </p>
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="font-semibold">Kepada</dt>
+          <dd className="mt-1 text-neutral-600">Penerima utama dipilih dari pengguna dengan penugasan aktif.</dd>
+        </div>
+        <div>
+          <dt className="font-semibold">Dari</dt>
+          <dd className="mt-1 text-neutral-600">Pilihan pengirim resmi mengikuti penerima, hierarki jabatan, dan kewenangan pembuat surat.</dd>
+        </div>
+      </dl>
+      <p className="border-t pt-4 text-sm text-neutral-600">
+        Lihat identitas dan status akun di <Link className="font-semibold text-brand-red underline" href="/admin/pengguna">Akun Pengguna</Link>.
+        {' '}Kelola jabatan dan unit kerja di <Link className="font-semibold text-brand-red underline" href="/admin/organisasi">Master Organisasi</Link>.
+      </p>
+    </Card>
+  );
 }
