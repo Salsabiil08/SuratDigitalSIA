@@ -23,6 +23,12 @@ export function internalSenderOptions(
   units: readonly OrganizationUnit[],
 ): OrganizationMember[] {
   if (creator.id === recipient.id) return [];
+  if (recipient.role === 'DIR') {
+    return creator.role === 'GM' ? [creator] : members.filter(member => member.role === 'GM');
+  }
+  if (recipient.role === 'SM' && creator.unitId !== recipient.unitId) {
+    return creator.role === 'SM' ? [creator] : members.filter(member => member.role === 'SM' && member.unitId === creator.unitId);
+  }
   if (ranks[creator.role]! >= ranks[recipient.role]!) return [creator];
 
   const parentByUnit = new Map(units.map(unit => [unit.id, unit.parentId]));
@@ -42,7 +48,7 @@ export function internalSenderOptions(
   }
 
   const eligibleRoles: readonly CorrespondenceRole[] = creator.role === 'STF'
-    ? recipient.role === 'DIR' ? ['GM', 'SM'] : ['GM']
+    ? ['GM']
     : [recipient.role];
 
   return members.filter(member =>
