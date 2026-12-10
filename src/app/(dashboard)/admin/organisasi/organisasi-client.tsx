@@ -557,7 +557,7 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
                 Daftar Jabatan ({positions.length})
               </CardTitle>
               <p className="text-[11px] text-neutral-500 mt-0.5">
-                Level 3 (SM) & 4 (DIR) berwenang tanda tangan dokumen sah
+                Kewenangan tanda tangan SM dan Direktur mengikuti penugasan resmi
               </p>
             </div>
             <Button
@@ -762,8 +762,8 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
                   onChange={(e) => setPositionLevel(Number(e.target.value))}
                 >
                   <option value={1}>Level 1 - Staff / PIC Pelaksana</option>
-                  <option value={2}>Level 2 - GM / Kepala Unit / Departemen</option>
-                  <option value={3}>Level 3 - Senior Manager (Penandatangan Sah)</option>
+                  <option value={2}>Level 2 (Senior Manager)</option>
+                  <option value={3}>Level 3 (General Manager)</option>
                   <option value={4}>Level 4 - Direktur Utama (Pucuk Pimpinan)</option>
                 </Select>
               </Field>
