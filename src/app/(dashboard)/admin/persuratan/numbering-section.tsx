@@ -1,3 +1,4 @@
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getMasterSeri } from '@/server/admin';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
@@ -7,6 +8,9 @@ import { buildOfficialNumber } from '@/domain/numbering';
 export async function NumberingSection({tab}: {tab:'jenis'|'seri'}) {
   const {types,series}=await getMasterSeri();
   const exampleDate=new Date();
+  const {data:category}=tab==='seri'
+    ? await createAdminClient().from('document_categories').select('numbering_code').eq('code','PEMBERITAHUAN').maybeSingle()
+    : {data:null};
   return tab==='jenis' ? (
     <Card className="overflow-hidden border border-[#EEEEEA]">
         <CardHeader className="py-2.5 px-4 border-b border-[#EEEEEA]">
@@ -97,7 +101,7 @@ export async function NumberingSection({tab}: {tab:'jenis'|'seri'}) {
                   {s.pattern}
                 </TableCell>
                 <TableCell className="font-mono text-xs font-semibold">
-                  {buildOfficialNumber({pattern:s.pattern.replace('/{BLN}.{THN}','/PBT/{BLN}.{THN}'),sequence:1,issuedAt:exampleDate,unit:s.unitCode,position:s.positionCode,type:types.find(type=>type.id===s.letterTypeId)?.code})}
+                  {buildOfficialNumber({pattern:category?.numbering_code?s.pattern.replace('/{BLN}.{THN}','/'+category.numbering_code+'/{BLN}.{THN}'):s.pattern,sequence:1,issuedAt:exampleDate,unit:s.unitCode,position:s.positionCode,type:types.find(type=>type.id===s.letterTypeId)?.code})}
                 </TableCell>
                 <TableCell className="text-xs text-neutral-600">
                   {s.positionCode ? `Jabatan: ${s.positionCode}` : s.unitCode ? `Unit: ${s.unitCode}` : '-'}

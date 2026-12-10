@@ -34,7 +34,7 @@ begin
  assert(select account_number='0002' from master_payment_accounts where id=another_account);
  assert manage_payment_account(admin,account,bank,'Pemilik Baru','0003',false)=account;
  assert(select holder_name='Pemilik Baru' and account_number='0003' and not is_active from master_payment_accounts where id=account);
- assert(select count(*)=2 from audit_logs where action='PAYMENT_ACCOUNT_SAVED' and entity_id=account::text and actor_id=finance);
+ assert(select count(*)=2 from audit_logs where action='PAYMENT_ACCOUNT_SAVED' and entity_id=account::text and actor_id=admin);
  assert save_r05_bank(admin,bank,'r05test','Bank fixture R05',false)=bank;
  assert(select code='R05TEST' and not is_active from master_bank where id=bank);
  assert not has_function_privilege('authenticated','public.publish_letterhead_named(uuid,text,text,text,text)','EXECUTE');
