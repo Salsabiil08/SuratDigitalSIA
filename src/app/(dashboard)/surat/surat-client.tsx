@@ -12,6 +12,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Chip, getStatusChipVariant } from "@/components/ui/chip";
+import { Input, Select } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import {
   STATUS_LABEL,
@@ -30,6 +31,7 @@ export function SuratSayaClient({
 }) {
   const [activeTab, setActiveTab] = React.useState(["DRAFT","NUMBERED","WAITING_SIGNATURE"].includes(initialStatus||"")?initialStatus!:"ALL");
   const [searchQuery, setSearchQuery] = React.useState("");
+  const [searchInput, setSearchInput] = React.useState("");
   const [selectedType, setSelectedType] = React.useState("ALL");
   const [letters, setLetters] = React.useState<LetterItemData[]>(initialData);
 
@@ -68,16 +70,13 @@ export function SuratSayaClient({
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
-        <input
-          type="search"
-          placeholder="Cari nomor surat, penerima, atau perihal..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full max-w-lg min-w-0 sm:min-w-[240px] min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red"
-        />
-      <div className="flex flex-wrap gap-2.5">
-        <select aria-label="Status surat" value={activeTab} onChange={e=>setActiveTab(e.target.value)}
-          className="min-h-[38px] rounded-lg border border-[#C9C9C3] bg-white px-3 text-sm">
+      <form className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" onSubmit={e=>{e.preventDefault();setSearchQuery(searchInput.trim());}}>
+        <Input type="search" aria-label="Cari nomor surat, penerima, atau perihal"
+          placeholder="Cari nomor surat, penerima, atau perihal"
+          value={searchInput} onChange={e=>setSearchInput(e.target.value)}
+          className="col-span-2 h-9 min-h-0 text-xs lg:col-span-1" />
+        <Select aria-label="Status surat" value={activeTab} onChange={e=>setActiveTab(e.target.value)}
+          className="h-9 min-h-0 text-xs">
           {[
           { id: "ALL", label: "Semua status" },
           ...(initialStatus === "WAITING_SIGNATURE" ? [{id:"WAITING_SIGNATURE",label:"Menunggu Tanda Tangan"}] : []),
@@ -87,19 +86,20 @@ export function SuratSayaClient({
           { id: "NUMBERED", label: "Sudah Bernomor" },
           { id: "CANCELLED", label: "Dibatalkan" },
         ].map(tab=><option key={tab.id} value={tab.id}>{tab.label}</option>)}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Jenis surat"
           value={selectedType}
           onChange={(e) => setSelectedType(e.target.value)}
-          className="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red/20"
+          className="h-9 min-h-0 text-xs"
         >
           <option value="ALL">Semua jenis surat</option>
           <option value="INTERNAL">Internal</option>
           <option value="EXTERNAL">Eksternal</option>
           <option value="BILLING">Surat Pengantar Tagihan</option>
-        </select>
-      </div>
+        </Select>
+        <div className="col-span-2 justify-self-end lg:col-span-1"><Button type="submit" size="sm">Cari</Button></div>
+      </form>
 
       {/* Tabel Surat Saya (Scroll Internal Bila Data Panjang) */}
       <Card className="overflow-hidden border border-[#EEEEEA]">

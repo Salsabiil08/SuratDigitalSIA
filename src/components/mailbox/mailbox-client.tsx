@@ -7,7 +7,7 @@ import {MailboxFolder,MailboxData,MailboxQuery,MAILBOX_FILTERS,MailboxFilter,mai
 import {receiveInternalLetterAction} from '@/server/actions/delivery';
 import {PageHeader} from '@/components/ui/page-header';
 import {Card} from '@/components/ui/card';
-import {Select} from '@/components/ui/field';
+import {Input,Select} from '@/components/ui/field';
 import type {PendingApprovalData} from '@/server/actions/approvals';
 import {Button} from '@/components/ui/button';
 export function MailboxClient({folder,data,query,approvals=[],showApprovals=false,approvalsOnly=false}:{folder:MailboxFolder;data:MailboxData;query:MailboxQuery;approvals?:PendingApprovalData[];showApprovals?:boolean;approvalsOnly?:boolean}){
@@ -21,18 +21,17 @@ export function MailboxClient({folder,data,query,approvals=[],showApprovals=fals
  return <div className="max-w-6xl w-full space-y-4">
   <PageHeader title={title} actions={<Button variant="secondary" onClick={()=>router.refresh()}>Perbarui</Button>}/>
   {error&&<ActionNotice>{error}</ActionNotice>}{message&&<ActionNotice kind="success">{message}</ActionNotice>}
-  <form action={base} method="get" className="space-y-2.5">
-   <div className="flex max-w-xl gap-2"><input type="search" name="q" aria-label="Cari perihal, nomor atau pengirim" placeholder="Cari perihal, nomor atau pengirim" defaultValue={query.q} maxLength={100} className="min-w-0 flex-1 rounded-lg border bg-white px-3 text-sm"/><Button type="submit">Cari</Button></div>
-   <div className="flex flex-wrap gap-2">
-    <Select name="filter" aria-label="Status surat" className="w-auto" defaultValue={approvalsOnly?'PENDING_APPROVAL':query.filter} onChange={e=>e.currentTarget.form?.requestSubmit()}>
+  <form action={base} method="get" className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+   <Input type="search" name="q" aria-label="Cari perihal, nomor atau pengirim" placeholder="Cari perihal, nomor atau pengirim" defaultValue={query.q} maxLength={100} className="col-span-2 h-9 min-h-0 text-xs lg:col-span-1"/>
+    <Select name="filter" aria-label="Status surat" className="h-9 min-h-0 text-xs" defaultValue={approvalsOnly?'PENDING_APPROVAL':query.filter} onChange={e=>e.currentTarget.form?.requestSubmit()}>
       {Object.entries(MAILBOX_FILTERS).map(([key,label])=><option key={key} value={key}>{key==='ALL'?'Semua status':label}</option>)}
       {showApprovals&&<option value="PENDING_APPROVAL">Menunggu Persetujuan</option>}
     </Select>
-    <Select name="jenis" aria-label="Jenis surat" className="w-auto" defaultValue={query.type||''} onChange={e=>e.currentTarget.form?.requestSubmit()}>
+    <Select name="jenis" aria-label="Jenis surat" className="h-9 min-h-0 text-xs" defaultValue={query.type||''} onChange={e=>e.currentTarget.form?.requestSubmit()}>
       <option value="">Semua jenis surat</option><option value="INTERNAL">Internal</option>
       {showApprovals&&<><option value="EXTERNAL">Eksternal</option><option value="BILLING">Surat Pengantar Tagihan</option></>}
     </Select>
-   </div>
+    <div className="col-span-2 justify-self-end lg:col-span-1"><Button type="submit" size="sm">Cari</Button></div>
   </form>
   {waiting.map(item=><Card key={item.letterId} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><h2 className="font-semibold break-words">{item.subject}</h2><p className="text-sm text-neutral-600">Menunggu Persetujuan · {item.letterType} · {item.creatorName}</p></div><Link className="text-sm text-brand-red underline" href={'/surat/'+encodeURIComponent(item.letterId)}>Buka Surat</Link></Card>)}
   {items.length===0?(waiting.length===0&&<Card className="p-6 text-sm text-neutral-600">{query.q||query.filter!=='ALL'?'Tidak ada surat yang sesuai pencarian atau filter ini.':'Belum ada surat resmi di '+title.toLowerCase()+'.'}</Card>):<div className="space-y-3">{items.map(item=>{
