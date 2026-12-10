@@ -761,10 +761,10 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
                   value={positionLevel}
                   onChange={(e) => setPositionLevel(Number(e.target.value))}
                 >
-                  <option value={1}>Level 1 - Staff / PIC Pelaksana</option>
+                  <option value={1}>Level 1 (Staff/PIC Pelaksana)</option>
                   <option value={2}>Level 2 (Senior Manager)</option>
                   <option value={3}>Level 3 (General Manager)</option>
-                  <option value={4}>Level 4 - Direktur Utama (Pucuk Pimpinan)</option>
+                  <option value={4}>Level 4 (Direktur Utama)</option>
                 </Select>
               </Field>
 
