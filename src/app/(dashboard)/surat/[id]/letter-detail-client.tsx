@@ -257,7 +257,7 @@ export function LetterDetailClient({
                 )
               }
             >
-              Ajukan Surat
+              {numberOnlyImport ? "Ajukan Nomor" : "Ajukan Surat"}
             </Button>
           </>
         )}

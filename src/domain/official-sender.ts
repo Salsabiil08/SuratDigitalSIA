@@ -1,8 +1,6 @@
-export type CorrespondenceRole = 'STF' | 'GM' | 'SM' | 'DIR';
+import { REVIEWER_ROLE_ORDER as ranks } from './reviewer-hierarchy';
 
-const ranks: Readonly<Record<CorrespondenceRole, number>> = {
-  STF: 1, GM: 2, SM: 3, DIR: 4,
-};
+export type CorrespondenceRole = 'STF' | 'GM' | 'SM' | 'DIR';
 
 export interface OrganizationMember {
   id: string;
@@ -25,7 +23,7 @@ export function internalSenderOptions(
   units: readonly OrganizationUnit[],
 ): OrganizationMember[] {
   if (creator.id === recipient.id) return [];
-  if (ranks[creator.role] >= ranks[recipient.role]) return [creator];
+  if (ranks[creator.role]! >= ranks[recipient.role]!) return [creator];
 
   const parentByUnit = new Map(units.map(unit => [unit.id, unit.parentId]));
   const ancestors = new Set<string>();

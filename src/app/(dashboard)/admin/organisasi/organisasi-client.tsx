@@ -82,8 +82,8 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
 
   // Posisi aktif untuk bagan hirarki
   const dirPosition = positions.find((p) => p.level === 4 && p.isActive);
-  const smPosition = positions.find((p) => p.level === 3 && p.isActive);
-  const gmPosition = positions.find((p) => p.level === 2 && p.isActive);
+  const gmPosition = positions.find((p) => p.code === 'GM' && p.isActive);
+  const smPosition = positions.find((p) => p.code === 'SM' && p.isActive);
   const stfPosition = positions.find((p) => p.level === 1 && p.isActive);
 
   // -------------------------------------------------------------
@@ -355,57 +355,57 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
               </div>
             </div>
 
-            {/* Garis Vertikal Bersih dari DIR ke SM */}
+            {/* Garis Vertikal Bersih dari DIR ke GM */}
             <div className="w-0.5 h-7 sm:h-8 bg-neutral-300"></div>
 
-            {/* LEVEL 3: SENIOR MANAGER (HANYA 1 CABANG SM) */}
+            {/* LEVEL 3: GENERAL MANAGER (HANYA 1 CABANG GM) */}
             <div className="flex flex-col items-center relative z-10 w-full">
               <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full ring-3 ring-orange-500/20 overflow-hidden shadow-xs bg-neutral-100 flex items-center justify-center">
                 <img
                   src="/images/avatar-user.png"
-                  alt="Avatar SM"
+                  alt="Avatar GM"
                   className="w-full h-full object-cover"
                 />
               </div>
               <div className="bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-xl px-4 py-1.5 sm:py-2 shadow-sm text-center -mt-2 z-20 w-[160px] sm:w-[180px]">
                 <div className="font-bold text-xs tracking-tight truncate">
-                  {smPosition?.name || 'Senior Manager'}
+                  {gmPosition?.name || 'General Manager'}
                 </div>
                 <div className="text-[10px] text-orange-100 font-medium mt-0.5">
-                  Level 3 ({smPosition?.code || 'SM'})
+                  Level 3 ({gmPosition?.code || 'GM'})
                 </div>
               </div>
             </div>
 
-            {/* Garis Vertikal Bersih dari SM ke Cabang GM */}
+            {/* Garis Vertikal Bersih dari GM ke Cabang SM */}
             <div className="w-0.5 h-6 sm:h-7 bg-neutral-300"></div>
 
-            {/* CABANG GM & STAFF (2 SUB-UNIT OPERASIONAL & AKUNTANSI) */}
+            {/* CABANG SM & STAFF (2 SUB-UNIT OPERASIONAL & AKUNTANSI) */}
             <div className="w-full relative pt-4">
               {/* Garis Horizontal Cabang Simetris */}
               <div className="absolute top-0 left-[24%] right-[24%] h-0.5 bg-neutral-300"></div>
 
-              {/* Garis Vertikal Turun ke Tiap GM */}
+              {/* Garis Vertikal Turun ke Tiap SM */}
               <div className="absolute top-0 left-[24%] w-0.5 h-4 bg-neutral-300"></div>
               <div className="absolute top-0 right-[24%] w-0.5 h-4 bg-neutral-300"></div>
 
               <div className="grid grid-cols-2 gap-2 sm:gap-4 w-full">
-                {/* KOLOM KIRI: GM UNIT 1 -> STAFF 1 */}
+                {/* KOLOM KIRI: SM UNIT 1 -> STAFF 1 */}
                 <div className="flex flex-col items-center">
-                  {/* GM Kiri */}
+                  {/* SM Kiri */}
                   <div className="w-10 h-10 rounded-full ring-3 ring-emerald-500/20 overflow-hidden shadow-xs bg-neutral-100 flex items-center justify-center">
                     <img
                       src="/images/avatar-user.png"
-                      alt="Avatar GM"
+                      alt="Avatar SM"
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-lg px-2 sm:px-3 py-1 shadow-xs text-center -mt-1.5 z-10 w-full max-w-[135px] sm:max-w-[155px]">
                     <div className="font-bold text-[11px] leading-tight truncate">
-                      {gmPosition?.name || 'GM / Ka. Unit'}
+                      {smPosition?.name || 'Senior Manager'}
                     </div>
                     <div className="text-[9px] text-emerald-100 mt-0.5">
-                      Level 2 ({gmPosition?.code || 'GM'})
+                      Level 2 ({smPosition?.code || 'SM'})
                     </div>
                   </div>
 
@@ -430,22 +430,22 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
                   </div>
                 </div>
 
-                {/* KOLOM KANAN: GM UNIT 2 -> STAFF 2 */}
+                {/* KOLOM KANAN: SM UNIT 2 -> STAFF 2 */}
                 <div className="flex flex-col items-center">
-                  {/* GM Kanan */}
+                  {/* SM Kanan */}
                   <div className="w-10 h-10 rounded-full ring-3 ring-emerald-500/20 overflow-hidden shadow-xs bg-neutral-100 flex items-center justify-center">
                     <img
                       src="/images/avatar-user.png"
-                      alt="Avatar GM"
+                      alt="Avatar SM"
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-lg px-2 sm:px-3 py-1 shadow-xs text-center -mt-1.5 z-10 w-full max-w-[135px] sm:max-w-[155px]">
                     <div className="font-bold text-[11px] leading-tight truncate">
-                      {gmPosition?.name || 'GM / Ka. Unit'}
+                      {smPosition?.name || 'Senior Manager'}
                     </div>
                     <div className="text-[9px] text-emerald-100 mt-0.5">
-                      Level 2 ({gmPosition?.code || 'GM'})
+                      Level 2 ({smPosition?.code || 'SM'})
                     </div>
                   </div>
 
@@ -592,7 +592,7 @@ export function OrganisasiClient({ initialUnits, initialPositions, tab }: Organi
                         {p.name}
                       </div>
                       <div className="text-[10px] text-neutral-400 mt-0.5">
-                        {p.level >= 3 ? '✓ Penandatangan Sah' : 'Pelaksana / Disposisi'}
+                        {['SM','DIR'].includes(p.code) ? 'Jabatan penandatangan (sesuai penugasan)' : 'Pelaksana / Disposisi'}
                       </div>
                     </TableCell>
                     <TableCell>

@@ -32,7 +32,8 @@ describe('R.05 internal official sender rules', () => {
   });
 
   it('keeps the recipient-level rule for a creator above Staff', () => {
-    expect(internalSenderOptions(gm, otherSm, [staff, gm, sm, director], units)).toEqual([sm]);
+    expect(internalSenderOptions(gm, otherSm, [staff, gm, sm, director], units)).toEqual([gm]);
+    expect(resolveInternalSender(sm, otherGm, [staff, gm, sm, director], units)).toEqual({ senderId: 'gm', approverId: 'gm' });
   });
 
   it('blocks self-addressed and directly addressed letters to the only eligible superior', () => {
