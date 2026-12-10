@@ -339,26 +339,23 @@ export function LetterEditor({
         {manualNumber && <Card className="p-5 space-y-3"><h2 className="font-bold">Nomor Surat</h2><p className="font-mono break-all">{manualNumber.official_number}</p><label className="flex gap-2 text-sm"><input type="checkbox" required checked={!!input.manualNumberConfirmed} onChange={e=>change("manualNumberConfirmed",e.target.checked)}/>Saya sudah mencantumkan nomor ini pada dokumen yang diunggah.</label></Card>}
         <Card className="p-5 space-y-4">
           <h2 className="font-bold">Data Surat</h2>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Jenis Surat" htmlFor="letter-type">
-              <Select
-                id="letter-type"
-                value={input.letterTypeCode}
-                disabled={!!id || !!manualNumber}
-                onChange={(e) => {
-                  const type=e.target.value as DraftInput["letterTypeCode"];
-                  if(billing && type!=="Tag")router.push(type==="KRE"?"/surat/buat?jenis=eksternal":"/surat/buat");
-                  else if(type==="Tag" && input.source==="CREATE" && canChooseBilling && !billing)router.push("/tagihan/buat");
-                  else setType(type);
-                }}
-              >
-                <option value="IN">Internal</option>
-                <option value="KRE">Eksternal</option>
-                {(isBill || canChooseBilling) && <option value="Tag">Surat Pengantar Tagihan</option>}
-              </Select>
-            </Field>
-
-          </div>
+          <Field label="Jenis Surat" htmlFor="letter-type">
+            <Select
+              id="letter-type"
+              value={input.letterTypeCode}
+              disabled={!!id || !!manualNumber}
+              onChange={(e) => {
+                const type=e.target.value as DraftInput["letterTypeCode"];
+                if(billing && type!=="Tag")router.push(type==="KRE"?"/surat/buat?jenis=eksternal":"/surat/buat");
+                else if(type==="Tag" && input.source==="CREATE" && canChooseBilling && !billing)router.push("/tagihan/buat");
+                else setType(type);
+              }}
+            >
+              <option value="IN">Internal</option>
+              <option value="KRE">Eksternal</option>
+              {(isBill || canChooseBilling) && <option value="Tag">Surat Pengantar Tagihan</option>}
+            </Select>
+          </Field>
 
           {!!options.organizationUnits && <Field label="Kategori Surat" htmlFor="letter-category">
             <Select id="letter-category" value={input.categoryCode||'PEMBERITAHUAN'} onChange={event=>change('categoryCode',event.target.value)}>
@@ -472,8 +469,8 @@ export function LetterEditor({
                 ? <p id="official-sender" role="status" className={missingInternalSender ? "text-sm text-amber-800" : "text-sm text-neutral-600"}>{senderHint}</p>
                 : <OfficialChoice id="official-sender" people={senderOptions} value={senderId||""} onChange={value=>change("officialSenderId",value)} />}
             </Field>
-            <Field label="Pemberi Persetujuan">
-              <output id="automatic-approver" className="text-sm" aria-label="Pemberi Persetujuan">{approverName}</output>
+            <Field label="Pemberi Persetujuan" htmlFor="automatic-approver">
+              <output id="automatic-approver" className="flex min-h-11 w-full items-center rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-2 text-sm [overflow-wrap:anywhere]">{approverName}</output>
             </Field>
             {(!internal || input.source === "CREATE") && <Field label="Kota surat" htmlFor="origin-city" required={!internal}>
               <Input id="origin-city" required={!internal} maxLength={100} value={input.originCity||""} onChange={event=>change("originCity",event.target.value)} />
