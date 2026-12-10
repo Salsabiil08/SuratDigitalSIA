@@ -10,13 +10,13 @@ begin
  l1:=test_support.draft(a);l2:=test_support.draft(a);l3:=test_support.draft(a,'KRE',array[d]);l4:=test_support.draft(a);
  failed:=false;begin perform issue_letter_number(l4,a,'draft');exception when others then failed:=true;end;assert failed,'Draft harus ditolak';
  perform test_support.submit(a,l1);perform test_support.submit(a,l2);
- iss:=test_support.number(a,l1,'k1');assert iss.sequence_number=1;assert iss.official_number~'^001[0-9]{2}-IN/ACH/SIA/[0-9]{2}\.[0-9]{4}$';
+ iss:=test_support.number(a,l1,'k1');assert iss.sequence_number=1;assert iss.official_number~'^001[0-9]{2}-IN/ACH/SIA/PBT/[0-9]{2}\.[0-9]{4}$';
  retry:=test_support.number(a,l1,'k1-retry');assert retry.id=iss.id;
  iss:=test_support.number(a,l2,'k2');assert iss.sequence_number=2;
  perform test_support.submit(a,l3);select revision into rev from letters where id=l3;
  failed:=false;begin perform review_letter(fin,l3,'APPROVE',rev,null);exception when others then failed:=true;end;assert failed,'Aktor lain tidak boleh approve';
  perform review_letter(d,l3,'APPROVE',rev,null);
- iss:=test_support.number(a,l3,'k3');assert iss.official_number~'^001[0-9]{2}/KRE\.DIR/[0-9]{2}\.[0-9]{4}$';
+ iss:=test_support.number(a,l3,'k3');assert iss.official_number~'^001[0-9]{2}/KRE\.DIR/PBT/[0-9]{2}\.[0-9]{4}$';
  assert(select signature_status='WAITING' from letters where id=l3);
  perform cancel_letter_workflow(a,l3,'REQUEST','Uji pembatalan sah');
  failed:=false;begin perform cancel_letter_workflow(fin,l3,'APPROVE',null);exception when others then failed:=true;end;assert failed;

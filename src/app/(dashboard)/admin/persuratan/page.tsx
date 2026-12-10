@@ -1,3 +1,4 @@
+import { CategorySection } from './category-section';
 import { AccessDenied } from '@/components/ui/access-denied';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui/page-header';
@@ -12,6 +13,7 @@ const tabs = [
   ['kop', 'Kop dan Template Surat'],
   ['kepada-dari', 'Master Kepada dan Dari'],
   ['jenis', 'Jenis Surat'],
+  ['kategori', 'Kategori Surat'],
   ['seri', 'Seri Penomoran'],
   ['ttd', 'Tanda Tangan'],
   ['stempel', 'Stempel'],
@@ -26,7 +28,7 @@ export default async function MasterPersuratanPage({searchParams}: {searchParams
   return <div className="min-w-0 space-y-4">
     <PageHeader title="Master Persuratan"/>
     <MasterTabs path="/admin/persuratan" label="Master Persuratan" tabs={tabs} active={tab}/>
-    {tab==='kepada-dari' ? <RecipientSenderSection/> : tab==='kop' ? <LetterheadSection/> : tab==='jenis'||tab==='seri'
+    {tab==='kategori' ? <CategorySection/> : tab==='kepada-dari' ? <RecipientSenderSection/> : tab==='kop' ? <LetterheadSection/> : tab==='jenis'||tab==='seri'
       ? <NumberingSection tab={tab}/> : <AdminSigningSection user={user} tab={tab}/>}
   </div>;
 }

@@ -68,42 +68,28 @@ export function SuratSayaClient({
 
   return (
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
-      {/* Tabs Filter Status */}
-      <div className="flex flex-wrap gap-1.5 sm:gap-2">
-        {[
-          { id: "ALL", label: "Semua" },
+        <input
+          type="search"
+          placeholder="Cari nomor surat, penerima, atau perihal..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full max-w-lg min-w-0 sm:min-w-[240px] min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red"
+        />
+      <div className="flex flex-wrap gap-2.5">
+        <select aria-label="Status surat" value={activeTab} onChange={e=>setActiveTab(e.target.value)}
+          className="min-h-[38px] rounded-lg border border-[#C9C9C3] bg-white px-3 text-sm">
+          {[
+          { id: "ALL", label: "Semua status" },
           ...(initialStatus === "WAITING_SIGNATURE" ? [{id:"WAITING_SIGNATURE",label:"Menunggu Tanda Tangan"}] : []),
           { id: "DRAFT", label: "Draft" },
           { id: "IN_REVIEW", label: "Menunggu Persetujuan" },
           { id: "READY_TO_ISSUE", label: "Siap Diberi Nomor" },
           { id: "NUMBERED", label: "Sudah Bernomor" },
           { id: "CANCELLED", label: "Dibatalkan" },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
-              activeTab === tab.id
-                ? "bg-gradient-to-r from-[#B30B0B] to-[#E62314] text-white shadow-xs"
-                : "bg-white hover:bg-neutral-50 hover:border-neutral-300 text-neutral-700 border border-[#E4E4E0] shadow-2xs"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Filter Pencarian & Jenis */}
-      <div className="flex flex-wrap gap-2.5 items-center">
-        <input
-          type="search"
-          placeholder="Cari nomor surat, penerima, atau perihal..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="flex-1 w-full min-w-0 sm:min-w-[240px] min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red"
-        />
+        ].map(tab=><option key={tab.id} value={tab.id}>{tab.label}</option>)}
+        </select>
         <select
+          aria-label="Jenis surat"
           value={selectedType}
           onChange={(e) => setSelectedType(e.target.value)}
           className="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red/20"

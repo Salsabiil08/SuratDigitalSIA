@@ -154,7 +154,7 @@ export async function reviewLetterAction(
     }
     for (const p of [
       "/surat",
-      "/persetujuan",
+      "/kotak-masuk",
       "/pemeriksaan",
       "/pengesahan",
       "/",
@@ -174,7 +174,7 @@ export async function retryR05OutputAction(id:string) {
     const {finishAuthorizedOutput}=await import('@/server/r05-authorized-output');
     await finishAuthorizedOutput(id);
     revalidatePath('/surat');
-    revalidatePath('/persetujuan');
+    revalidatePath('/kotak-masuk');
     revalidatePath(`/surat/${id}`);
     return {success:true};
   } catch(e) {
@@ -252,7 +252,7 @@ export async function restartApprovalAction(id:string, revision:number, reason:s
     const user=await requireUser();
     const {error}=await createAdminClient().rpc('restart_letter_approval',{p_actor:user.id,p_letter:id,p_revision:revision,p_reason:reason});
     if(error) throw new Error(error.message);
-    for(const path of ['/surat','/persetujuan','/pemeriksaan',`/surat/${id}`]) revalidatePath(path);
+    for(const path of ['/surat','/kotak-masuk','/pemeriksaan',`/surat/${id}`]) revalidatePath(path);
     return {success:true};
   }catch(e){return {success:false,error:e instanceof Error?e.message:'Pengajuan belum dapat dikoreksi.'};}
 }

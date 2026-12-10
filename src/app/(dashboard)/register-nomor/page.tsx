@@ -1,3 +1,4 @@
+import { RegisterPeriodPicker } from '@/components/letters/register-period-picker';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
@@ -16,6 +17,8 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
   const pageUrl = (value:number) => '/register-nomor?'+new URLSearchParams([...query,['halaman',String(value)]]);
   const register = await numberRegister(query);
   const rows = await register.read((page-1)*50,51);
+  const year=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Jakarta',year:'numeric'}).format(new Date()));
+  const years=Array.from(new Set([...Array.from({length:6},(_,i)=>year-i),...rows.flatMap(row=>row.year?[row.year]:[]),...(filters.p_year?[filters.p_year]:[])])).sort((a,b)=>b-a);
   const columnWidths = [48, 96, 200, 110, 138, 112, 158, 158, 210, 64, 64, 116];
   const centered = new Set([0, 1, 9, 10]);
   const searchLabel='Cari nomor atau perihal';
@@ -44,8 +47,8 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
     <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.4fr_auto]">
       <input type="hidden" name="jenis" value={filters.p_type}/>
       <Input name="q" className="min-h-0 h-9 text-xs" aria-label={searchLabel} placeholder={searchLabel} defaultValue={filters.p_search} />
-      <Input name="bulan" className="min-h-0 h-9 text-xs" type="number" min={1} max={12} aria-label="Bulan penerbitan" placeholder="Bulan (1 sampai 12)" defaultValue={filters.p_month??''} />
-      <Input name="tahun" className="min-h-0 h-9 text-xs" type="number" min={1900} max={9999} aria-label="Tahun penerbitan" placeholder="Tahun" defaultValue={filters.p_year??''} />
+      <RegisterPeriodPicker key={'bulan'+filters.p_month} kind="bulan" initial={filters.p_month}/>
+      <RegisterPeriodPicker key={'tahun'+filters.p_year} kind="tahun" initial={filters.p_year} years={years}/>
       <Select name="status" className="min-h-0 h-9 text-xs" aria-label="Status nomor" defaultValue={filters.p_status}>
         <option value="">Semua status</option><option value="ISSUED">Diterbitkan</option><option value="CANCELLED">Batal</option>
       </Select>

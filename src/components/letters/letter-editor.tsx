@@ -3,7 +3,7 @@ import { personOptionLabel, correspondenceGroups } from "@/domain/person-identit
 import { internalSenderOptions, organizationMember } from "@/domain/official-sender";
 import { NewPaymentAccountFields } from '@/components/master/new-payment-account-fields';
 import {ActionNotice} from "@/components/ui/action-notice";
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {createPortal} from "react-dom";
@@ -189,7 +189,8 @@ export function LetterEditor({
     !!initialData?.letter.signer_ids?.length,
   );
   const [error, setError] = useState<{ message: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'draft'|'preview'|null>(null);
+  const saving = useRef(false);
   function change<K extends keyof DraftInput>(key: K, value: DraftInput[K]) {
     setInput((x) => ({ ...x, [key]: value }));
   }
@@ -241,7 +242,8 @@ export function LetterEditor({
       )
     : senderOptions.length > 1 ? 'Pilih pengirim resmi yang berwenang.'
     : 'Belum ada SM atau Direktur yang berwenang. Hubungi pengelola Master Organisasi.';
-  const approverName = senderId === options.user.id ? 'Tidak diperlukan' : senderOptions.find(person => person.id === senderId)?.name || 'Mengikuti pengirim resmi';
+  const approver = senderOptions.find(person => person.id === senderId);
+  const approverName = senderId === options.user.id ? 'Tidak diperlukan' : approver ? personOptionLabel(approver) : 'Mengikuti pengirim resmi';
   const count = r05 ? (internal ? 0 : 1) : internal ? (peer ? 0 : formal ? 1 : 0) : isBill ? 2 : 1;
   const approvers=options.people.filter(p=>p.id!==options.user.id&&roleReviewer(options.user.position?.code||'',p.position)&&(p.position!=='GM'||p.unitId===options.user.unit?.id)).sort((a,b)=>(REVIEWER_ROLE_ORDER[a.position]||0)-(REVIEWER_ROLE_ORDER[b.position]||0)||a.name.localeCompare(b.name,'id'));
   const signers = options?.people.filter(p => p.signer && (!isBill || p.position==="DIR" || p.unitId===options.financeUnitId || !options.organizationUnits)) || [];
@@ -264,14 +266,15 @@ export function LetterEditor({
 
   const additionalApprovers=approvers;
   async function save(preview: boolean, formElement: HTMLFormElement) {
-    if (busy) return;
+    if (saving.current) return;
     setError(null);
     if (senderRequired) {
       setError({ message: senderHint });
       return;
     }
     if (!formElement.reportValidity()) return;
-    setBusy(true);
+    saving.current = true;
+    setBusy(preview && !numberOnlyImport ? 'preview' : 'draft');
     try {
       if(!id && input.source==="UPLOAD" && !file)throw new Error("Unggah surat sebelum menyimpan.");
       if(!id && isBill && !attachment)throw new Error("Unggah bukti tagihan sebelum menyimpan.");
@@ -305,7 +308,8 @@ export function LetterEditor({
     } catch (e) {
       setError({ message: e instanceof Error ? e.message : "Draft gagal disimpan." });
     } finally {
-      setBusy(false);
+      saving.current = false;
+      setBusy(null);
     }
   }
   const canBackdate = ["GM", "SM", "DIR"].includes(
@@ -729,13 +733,13 @@ export function LetterEditor({
             onReset={()=>setInput(old=>({...old,numberArea:undefined,areas:[],stampArea:undefined}))}/>
         </Card>}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" isLoading={busy}>
+          <Button type="submit" isLoading={busy==='draft'} disabled={busy!==null} loadingLabel="Menyimpan…">
             {numberOnlyImport ? "Ambil Nomor" : manualNumber ? "Simpan Arsip" : "Simpan Draft"}
           </Button>
           {input.source!=='UPLOAD' && <Button
             type="button"
             variant="secondary"
-            isLoading={busy}
+            isLoading={busy==='preview'} disabled={busy!==null}
             onClick={(e) => { if (e.currentTarget.form) void save(true, e.currentTarget.form); }}
           >
             Simpan dan Pratinjau
@@ -766,7 +770,7 @@ export function LetterEditor({
   );
 }
 function OfficialChoice({people,value,onChange,id}:{people:{id:string;name:string;title:string;unitName?:string;position?:string}[];value:string;onChange:(value:string)=>void;id?:string}){
- if(people.length===1 && (!value||value===people[0]!.id))return <p className="break-words py-2 text-sm font-semibold">{personOptionLabel(people[0]!)}</p>;
+ if(people.length===1 && (!value||value===people[0]!.id))return <output id={id} className="flex min-h-11 w-full items-center rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-2 text-sm [overflow-wrap:anywhere]">{personOptionLabel(people[0]!)}</output>;
  if(!people.length)return <p className="text-sm text-amber-800">Belum ada pejabat berwenang. Hubungi pengelola.</p>;
  return <Select id={id} value={value} onChange={e=>onChange(e.target.value)} required><option value="">Pilih pejabat</option>{correspondenceGroups(people).map(group=><optgroup key={group.label} label={group.label}>{group.people.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}</optgroup>)}</Select>;
 }

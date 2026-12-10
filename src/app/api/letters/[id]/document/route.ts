@@ -1,3 +1,4 @@
+import { letterContentDisposition } from '@/domain/letter-filename';
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/server/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -102,10 +103,18 @@ export async function GET(
     }
     const internalOutput = original || letter.official_sender_id || letter.source==='UPLOAD' ? bytes : await correctLegacyInternalOutput(bytes, letter, doc.format);
     const {bytes:output,corrected} = original || letter.official_sender_id || letter.source==='UPLOAD' ? {bytes:internalOutput,corrected:false} : await correctLegacyBillingOutput(internalOutput,letter,doc.format);
+    const attachment = new URL(request.url).searchParams.has("download");
+    let isDispositionResult=false;
+    if(attachment && letter.subject){
+      const admin=createAdminClient();
+      const {data,error}=await admin.from('disposition_result_links').select('id').eq('result_letter_id',letter.id).maybeSingle();
+      if(error)throw new Error('Asal dokumen hasil belum dapat diperiksa.');
+      isDispositionResult=!!data;
+    }
     return new NextResponse(new Uint8Array(output), {
       headers: {
         "Content-Type": DOCUMENT_MIME[doc.format],
-        "Content-Disposition": `${new URL(request.url).searchParams.has("download") ? "attachment" : "inline"}; filename="Surat${corrected ? "-salinan-format" : ""}${blank ? "-tanpa-TTD" : ""}.${doc.format.toLowerCase()}"`,
+        "Content-Disposition": letterContentDisposition(letter.subject ?? '', doc.format, attachment, isDispositionResult),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-SIADocs-Document-Variant": blank || doc.version.version_kind !== "SIGNED" ? "unsigned" : "signed",

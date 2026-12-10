@@ -7,22 +7,35 @@ import {MailboxFolder,MailboxData,MailboxQuery,MAILBOX_FILTERS,MailboxFilter,mai
 import {receiveInternalLetterAction} from '@/server/actions/delivery';
 import {PageHeader} from '@/components/ui/page-header';
 import {Card} from '@/components/ui/card';
+import {Select} from '@/components/ui/field';
+import type {PendingApprovalData} from '@/server/actions/approvals';
 import {Button} from '@/components/ui/button';
-export function MailboxClient({folder,data,query}:{folder:MailboxFolder;data:MailboxData;query:MailboxQuery}){
+export function MailboxClient({folder,data,query,approvals=[],showApprovals=false,approvalsOnly=false}:{folder:MailboxFolder;data:MailboxData;query:MailboxQuery;approvals?:PendingApprovalData[];showApprovals?:boolean;approvalsOnly?:boolean}){
  const router=useRouter();const[busy,setBusy]=useState<string|null>(null);const[error,setError]=useState('');const[message,setMessage]=useState('');
- const title=folder==='INBOX'?'Kotak Masuk':'Kotak Keluar';const base=mailboxPath(folder);const current={...query,page:data.page,pageSize:data.pageSize};
+ const title=folder==='INBOX'?'Kotak Masuk':'Kotak Keluar';const base=mailboxPath(folder);const items=query.type&&query.type!=='INTERNAL'?[]:data.items;
+ const q=query.q.toLocaleLowerCase('id-ID');
+ const waiting=approvalsOnly||query.filter==='ALL'?[...new Map(approvals.map(item=>[item.letterId,item])).values()].filter(item=>
+   (!query.type||item.typeCategory===query.type)&&[item.subject,item.creatorName].some(value=>value.toLocaleLowerCase('id-ID').includes(q))&&!items.some(letter=>letter.letter_id===item.letterId)):[];
  useEffect(()=>{try{if(sessionStorage.getItem('siadocs-mailbox-refresh')===base){sessionStorage.removeItem('siadocs-mailbox-refresh');router.refresh();}}catch{}const refresh=()=>{if(document.visibilityState==='visible')router.refresh();};const timer=window.setInterval(()=>{if(!busy&&navigator.onLine)refresh();},15000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};},[router,base,busy]);
  async function receive(id:string){setBusy(id);setError('');setMessage('');try{const r=await receiveInternalLetterAction(id);if(!r.success)throw new Error(r.error);setMessage('Penerimaan Anda telah dicatat.');router.refresh();}catch(e){setError(e instanceof Error?e.message:'Penerimaan belum dapat dicatat.');}finally{setBusy(null);}}
  return <div className="max-w-6xl w-full space-y-4">
   <PageHeader title={title} actions={<Button variant="secondary" onClick={()=>router.refresh()}>Perbarui</Button>}/>
   {error&&<ActionNotice>{error}</ActionNotice>}{message&&<ActionNotice kind="success">{message}</ActionNotice>}
-  <form action={base} method="get" className="flex flex-col sm:flex-row gap-3 sm:items-end">
-   <input type="hidden" name="filter" value={query.filter}/>
-   <label className="text-sm flex-1">Cari perihal, nomor atau pengirim<input name="q" defaultValue={query.q} maxLength={100} className="block w-full border rounded-xl px-3 py-2 mt-1"/></label>
-   <Button type="submit">Cari</Button>
+  <form action={base} method="get" className="space-y-2.5">
+   <div className="flex max-w-xl gap-2"><input type="search" name="q" aria-label="Cari perihal, nomor atau pengirim" placeholder="Cari perihal, nomor atau pengirim" defaultValue={query.q} maxLength={100} className="min-w-0 flex-1 rounded-lg border bg-white px-3 text-sm"/><Button type="submit">Cari</Button></div>
+   <div className="flex flex-wrap gap-2">
+    <Select name="filter" aria-label="Status surat" className="w-auto" defaultValue={approvalsOnly?'PENDING_APPROVAL':query.filter} onChange={e=>e.currentTarget.form?.requestSubmit()}>
+      {Object.entries(MAILBOX_FILTERS).map(([key,label])=><option key={key} value={key}>{key==='ALL'?'Semua status':label}</option>)}
+      {showApprovals&&<option value="PENDING_APPROVAL">Menunggu Persetujuan</option>}
+    </Select>
+    <Select name="jenis" aria-label="Jenis surat" className="w-auto" defaultValue={query.type||''} onChange={e=>e.currentTarget.form?.requestSubmit()}>
+      <option value="">Semua jenis surat</option><option value="INTERNAL">Internal</option>
+      {showApprovals&&<><option value="EXTERNAL">Eksternal</option><option value="BILLING">Surat Pengantar Tagihan</option></>}
+    </Select>
+   </div>
   </form>
-  <nav aria-label="Filter kotak surat" className="flex gap-2 flex-wrap">{Object.entries(MAILBOX_FILTERS).map(([key,label])=><Link key={key} prefetch={false} aria-current={query.filter===key?'page':undefined} href={mailboxHref(folder,{...current,filter:key as MailboxFilter,page:1})} className={`rounded-full border px-3 py-2 text-sm ${query.filter===key?'bg-red-50 border-red-300 text-brand-red':'bg-white text-neutral-700'}`}>{label}</Link>)}</nav>
-  {data.items.length===0?<Card className="p-6 text-sm text-neutral-600">{query.q||query.filter!=='ALL'?'Tidak ada surat yang sesuai pencarian atau filter ini.':'Belum ada surat resmi di '+title.toLowerCase()+'.'}</Card>:<div className="space-y-3">{data.items.map(item=>{
+  {waiting.map(item=><Card key={item.letterId} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><h2 className="font-semibold break-words">{item.subject}</h2><p className="text-sm text-neutral-600">Menunggu Persetujuan · {item.letterType} · {item.creatorName}</p></div><Link className="text-sm text-brand-red underline" href={'/surat/'+encodeURIComponent(item.letterId)}>Buka Surat</Link></Card>)}
+  {items.length===0?(waiting.length===0&&<Card className="p-6 text-sm text-neutral-600">{query.q||query.filter!=='ALL'?'Tidak ada surat yang sesuai pencarian atau filter ini.':'Belum ada surat resmi di '+title.toLowerCase()+'.'}</Card>):<div className="space-y-3">{items.map(item=>{
    const summary=recipientSummary(item.recipients);
    return <Card key={item.dispatch_id} className="p-4 sm:p-5 space-y-3">
     <div className="flex flex-col sm:flex-row sm:justify-between gap-2"><div className="min-w-0"><h2 className="font-bold break-words">{item.subject}</h2><p className="text-sm font-mono break-all">{item.official_number}</p><p className="text-sm text-neutral-600">Pengirim: {item.sender_name}</p></div><Link prefetch={false} className="text-brand-red underline text-sm shrink-0" onClick={()=>{try{sessionStorage.setItem('siadocs-mailbox-refresh',base);}catch{}}} href={`/surat/${encodeURIComponent(item.letter_id)}?asal=${base.slice(1)}`}>Buka Surat</Link></div>

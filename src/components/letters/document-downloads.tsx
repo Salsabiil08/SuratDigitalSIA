@@ -1,4 +1,5 @@
 'use client';
+import { convertedLetterFilename } from '@/domain/letter-filename';
 import {ActionNotice} from "@/components/ui/action-notice";
 import {useEffect,useRef,useState} from 'react';
 import {Button} from '@/components/ui/button';
@@ -28,7 +29,7 @@ export function DocumentDownloads({officialFinal=false,manualUpload=false,id,cur
       if(outputFormat!==source.format){const {convertDocument}=await import('@/lib/document-export');blob=await convertDocument(blob,source.format,outputFormat);}
       if(!mounted.current)return;
       const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
-      a.download=`Surat-${signatureCount===0?'dokumen':availableKind==='signed'?'bertanda-tangan':manualUpload?'unggahan':'belum-bertanda-tangan'}.${outputFormat.toLowerCase()}`;
+      a.download=convertedLetterFilename(response.headers.get('Content-Disposition'),outputFormat);
       document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
     }catch(e){if(mounted.current)setError(e instanceof Error?e.message:'Unduhan gagal. Coba lagi.');}
     finally{active.current=false;if(mounted.current)setBusy(false);}

@@ -23,6 +23,7 @@ export function internalSenderOptions(
   units: readonly OrganizationUnit[],
 ): OrganizationMember[] {
   if (creator.id === recipient.id) return [];
+  if (creator.role === 'STF' && recipient.role === 'SM' && creator.unitId === recipient.unitId) return [creator];
   if (recipient.role === 'DIR') {
     return creator.role === 'GM' ? [creator] : members.filter(member => member.role === 'GM');
   }

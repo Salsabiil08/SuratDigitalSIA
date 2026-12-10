@@ -14,6 +14,7 @@ export interface PendingApprovalData {
   letterId: string;
   subject: string;
   letterType: string;
+  typeCategory?: string;
   creatorName: string;
   recipientName: string;
   stepOrder: number;
@@ -106,7 +107,7 @@ export async function getPendingApprovalsAction(): Promise<
   const { data, error } = await (await createClient())
     .from("approval_steps")
     .select(
-      "id,letter_id,step_order,version_id,cycle,letter:letters!approval_steps_letter_id_fkey(id,subject,revision,current_version_id,approval_cycle,approval_plan,required_signature_count,recipient_external_name,letter_types(name),creator:profiles!letters_creator_id_fkey(full_name))",
+      "id,letter_id,step_order,version_id,cycle,letter:letters!approval_steps_letter_id_fkey(id,subject,revision,current_version_id,approval_cycle,approval_plan,required_signature_count,recipient_external_name,letter_types(name,category),creator:profiles!letters_creator_id_fkey(full_name))",
     )
     .eq("approver_id", user.id)
     .eq("status", "PENDING")
@@ -117,6 +118,7 @@ export async function getPendingApprovalsAction(): Promise<
     letterId: s.letter_id,
     subject: s.letter.subject,
     letterType: s.letter.letter_types?.name || "",
+    typeCategory: s.letter.letter_types?.category,
     creatorName: s.letter.creator?.full_name || "",
     recipientName: s.letter.recipient_external_name || "Penerima internal",
     stepOrder: s.step_order,
