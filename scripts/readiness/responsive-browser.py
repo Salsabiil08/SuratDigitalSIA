@@ -57,7 +57,7 @@ async def main():
     await page.locator('#official-sender').select_option('gm')
     check(await page.locator('#automatic-approver').inner_text()=='Pejabat GM',('R05',width,form,'GM approves when To is Director'))
     await recipient.select_option('gm')
-    check(await page.locator('#official-sender').input_value()=='sm',('R05',width,form,'source unit SM sends to GM'))
+    check(await page.locator('p.font-semibold').filter(has_text='Pejabat SM').count()==1,('R05',width,form,'source unit SM sends to GM'))
     check(await page.locator('#automatic-approver').inner_text()=='Pejabat SM',('R05',width,form,'source unit SM approves mail to GM'))
     await recipient.select_option('')
     await page.get_by_role('button',name='Simpan Draft' if form=='create' else 'Ambil Nomor',exact=True).click()
