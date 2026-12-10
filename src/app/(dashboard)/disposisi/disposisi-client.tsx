@@ -188,8 +188,8 @@ export function DisposisiClient({
   const [detailId,setDetailId]=useState(selectedTaskId);
   const [status,setStatus]=useState('');
   const changeTab=(next:typeof tab)=>{setTab(next);setStatus('');setDetailId(undefined);setDecisionTask(null);};
-  const statusLabel=(d:DispositionItem)=>d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
-    NEW:'Baru',IN_PROGRESS:'Dikerjakan',REVISION_REQUESTED:'Perlu Perbaikan',SUBMITTED:'Menunggu Pemeriksaan',DONE:'Selesai',
+  const statusLabel=(d:DispositionItem)=>tab==='PENDING'?'Menunggu Persetujuan':d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
+    NEW:'Baru',IN_PROGRESS:'Dikerjakan',REVISION_REQUESTED:'Perlu Perbaikan',IN_REVIEW:'Menunggu Pemeriksaan',DONE:'Selesai',
   } as Record<string,string>)[d.status]||'Dalam Proses';
   const shown=list.filter(row=>!status||statusLabel(row)===status);
   const units = Array.from(
@@ -222,7 +222,7 @@ export function DisposisiClient({
             <td className="px-3 py-2 break-words">{row.subject}</td>
             <td className="px-3 py-2">{row.letterNumber||'Belum tersedia'}</td>
             <td className="px-3 py-2">{tab==='INBOX'?row.giverName:row.recipientName}</td>
-            <td className="px-3 py-2">{tab==='PENDING'?'Menunggu Persetujuan':statusLabel(row)}</td>
+            <td className="px-3 py-2">{statusLabel(row)}</td>
             <td className="px-3 py-2"><Button size="sm" variant="secondary" onClick={()=>setDetailId(row.id)}>Buka</Button></td>
           </tr>)}</tbody>
         </table></Card>

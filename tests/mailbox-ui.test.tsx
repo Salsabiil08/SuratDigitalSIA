@@ -32,5 +32,5 @@ it('error query ditampilkan sebagai error, bukan keadaan sukses kosong',async()=
 });
 it('daftar tanpa pergantian halaman tetap menjaga filter dan pencarian',()=>{
  const html=renderToStaticMarkup(<MailboxClient folder="INBOX" data={{items:[],total:0,page:1,pageSize:10,pages:1}} query={query}/>);expect(html).toContain('Belum ada surat resmi');expect(html).not.toContain('Halaman kotak surat');expect(html).not.toContain('Jumlah per halaman');
- const paged=renderToStaticMarkup(<MailboxClient folder="OUTBOX" data={{...data,page:2,pages:3,total:25}} query={{...query,q:'Rapat & Unit',filter:'UNREAD'}}/>);expect(paged).not.toContain('Halaman 2 dari 3');expect(paged).toContain('q=Rapat+%26+Unit');expect(paged).toContain('filter=UNREAD');
+ const paged=renderToStaticMarkup(<MailboxClient folder="OUTBOX" data={{...data,page:2,pages:3,total:25}} query={{...query,q:'Rapat & Unit',filter:'UNREAD'}}/>);expect(paged).not.toContain('Halaman 2 dari 3');expect(paged).toContain('value="Rapat &amp; Unit"');expect(paged).toContain('value="UNREAD" selected');
 });
