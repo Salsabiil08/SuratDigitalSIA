@@ -43,7 +43,7 @@ export interface LetterDocxData {
 
 
 const escapeXml = (s:string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-const decode = (s:string) => s.replace(/&(?:amp|lt|gt|quot|apos);/g,m=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'"}[m] || m));
+const decode = (s:string) => s.replace(/&(?:amp|lt|gt|quot|apos);/g,m=>(({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'"} as Record<string,string>)[m] || m));
 type Values = Record<string,string>;
 const paragraphs=/<w:p(?=[\s>])[^>]*>[\s\S]*?<\/w:p>/g;
 const texts=/<w:t(?=[\s>])[^>]*>([\s\S]*?)<\/w:t>/g;
@@ -70,7 +70,7 @@ function fill(xml:string,values:Values,seen:Set<string>){
    }
   }
   let i=0;
-  return p.replace(texts,(_,raw:string)=>'<w:t xml:space="preserve">'+escapeXml(parts[i++]).replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t>');
+  return p.replace(texts,()=>'<w:t xml:space="preserve">'+escapeXml(parts[i++]).replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t>');
  });
 }
 function htmlText(html:string){return decode(html.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div|li|h[1-6])>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ')).trim();}
@@ -117,7 +117,7 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
    if(!plain(row).includes('{{#billing_items}}'))return row;
    rows++;
    return b.items.map((item,i)=>fill(row,{'{{#billing_items}}':'','{{/billing_items}}':'','{{item.no}}':String(i+1),
-    '{{item.document_no}}':item.documentNo||'','{{item.description}}':item.description||'','{{item.recipient}}':item.recipient||'',
+    '{{item.document_no}}':item.documentNumber||'','{{item.description}}':item.description||'','{{item.recipient}}':item.payeeName||b.accountHolder,
     '{{item.bank}}':item.bankName||b.bankName,'{{item.account_number}}':item.accountNumber||b.accountNumber,'{{item.amount}}':money(Number(item.amount))},seen)).join('');
   });
   if(rows!==1)throw new Error('Master tagihan harus memiliki satu baris placeholder billing_items.');
