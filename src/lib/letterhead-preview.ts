@@ -7,7 +7,7 @@ export const CANONICAL_SIG_BOX = { x: 23.05, y: 24.25, width: 56.7, height: 32.6
 
 export function canonicalLetterheadSvg(header: string, digest: string, logoBase64: string) {
   if (digest === CANONICAL_HEADER_SHA256) return LETTERHEAD_SVG;
-  if (!header.includes(`r:embed="${CANONICAL_SIG_REL_ID}"`)) return '';
+  if (!logoBase64 || !header.includes(`r:embed="${CANONICAL_SIG_REL_ID}"`)) return '';
   const {x, y, width, height} = CANONICAL_SIG_BOX;
   return LETTERHEAD_SVG
     .replace(/<g transform="translate\((?:42\.95 24\.25|49\.2 35\.1|23\.05 37\.1)\)[^"]*"[^>]*>[\s\S]*?<\/g>/g, '')
