@@ -4,7 +4,6 @@ import JSZip from 'jszip';
 import { paginateGeneratedLetter } from '@/lib/paginate-generated-letter';
 import { PDFDocument } from 'pdf-lib';
 import { canonicalLetterheadSvg } from '@/lib/letterhead-preview';
-import { SIG_LOGO_BASE64 } from '@/lib/sig-logo-asset';
 import { hashBytes } from '@/server/letter-workflow';
 
 const browserScripts = join(process.cwd(), 'node_modules');
@@ -70,7 +69,7 @@ export async function renderFinalPdf(bytes: Uint8Array) {
       await document.fonts.ready;
       await Promise.all(Array.from(document.images).map(image=>image.decode()));
 
-    },Buffer.from(bytes).toString('base64'),canonical && header ? canonicalLetterheadSvg(Buffer.from(header).toString('utf8'), hashBytes(header), SIG_LOGO_BASE64) : '');
+    },Buffer.from(bytes).toString('base64'),canonical && header ? canonicalLetterheadSvg(Buffer.from(header).toString('utf8'), hashBytes(header), '') : '');
     if(body.includes('<!-- SIADocs generated layout -->'))await page.evaluate(paginateGeneratedLetter);
     const count=await page.evaluate(()=>{
       const sections=Array.from(document.querySelectorAll<HTMLElement>('.docx-wrapper>section'));
