@@ -437,7 +437,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
 
   }
   const newDocXml = originalDocXml.replace(/<w:body>[\s\S]*?<\/w:body>/i, finalBody);
-  zip.file('word/document.xml', newDocXml);
+  zip.file('word/document.xml', data.r05 ? newDocXml.replace('<w:body>', '<w:body><!-- SIADocs generated layout -->') : newDocXml);
 
   // Buat berkas DOCX terkompresi
   const outputBuffer = await zip.generateAsync({

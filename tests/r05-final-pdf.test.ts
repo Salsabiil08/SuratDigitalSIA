@@ -43,3 +43,31 @@ it.runIf(!!process.env.SIADOCS_TEST_PDF)('renders the numbered tagihan with both
   const pdf=await PDFDocument.load(await renderFinalPdf(signed));
   expect(pdf.getPageCount()).toBe(1);
 },45000);
+
+it.runIf(!!process.env.SIADOCS_TEST_PDF)('keeps long generated letters on standard A4 pages',async()=>{
+  const doc=await generateLetterDocx({
+    r05:{kind:'EXTERNAL',city:'Sigli',senderName:'Pengirim Uji',senderTitle:'Direktur Utama'},
+    officialNumber:'0101-UJI',letterDate:'11 Desember 2026',subject:'Surat beberapa halaman',
+    contentHtml:'<p>'+'Isi surat untuk menguji aliran satu paragraf yang panjang. '.repeat(130)+'</p>',
+    recipientName:'Pejabat penerima',signatureCount:1,
+  });
+  const pdf=await PDFDocument.load(await renderFinalPdf(doc));
+  expect(pdf.getPageCount()).toBeGreaterThan(1);
+  for(const page of pdf.getPages()){
+    expect(page.getHeight()).toBeGreaterThan(840);
+    expect(page.getHeight()).toBeLessThan(845);
+  }
+},45000);
+
+it.runIf(!!process.env.SIADOCS_TEST_PDF)('flows a long payment table across A4 pages',async()=>{
+  const doc=await generateLetterDocx({
+    r05:{kind:'BILLING',senderName:'Pengirim Uji',senderTitle:'Senior Manager'},
+    officialNumber:'0201-UJI',letterDate:'11 Desember 2026',subject:'Rincian pembayaran',
+    billing:{bankName:'BCA',accountNumber:'000077',accountHolder:'Penerima Uji',
+      fromTitle:'Senior Manager',toTitle:'Direktur Utama',
+      items:Array.from({length:60},(_,i)=>({documentNumber:String(i+1),description:'Rincian pengujian',amount:1000}))},
+  });
+  const pdf=await PDFDocument.load(await renderFinalPdf(doc));
+  expect(pdf.getPageCount()).toBeGreaterThan(1);
+  for(const page of pdf.getPages())expect(page.getHeight()).toBeLessThan(845);
+},45000);
