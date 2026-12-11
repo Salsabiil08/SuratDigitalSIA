@@ -1,6 +1,5 @@
 import {paginateGeneratedLetter} from './paginate-generated-letter';
 import {canonicalLetterheadSvg} from "./letterhead-preview";
-import {SIG_LOGO_BASE64} from "./sig-logo-asset";
 
 export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promise<()=>void>{
         const doc = frame.contentDocument;
@@ -42,7 +41,7 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promi
           const rels=await zip.file('word/_rels/document.xml.rels')?.async('string')||'';
           const references=Array.from(body.matchAll(/<w:headerReference\b[^>]*r:id="([^"]+)"/g),m=>m[1]);
           const canonicalReference=references.length>0&&references.every(id=>id==='rId12')&&/<Relationship\b(?=[^>]*Id="rId12")(?=[^>]*Target="header1.xml")[^>]*\/>/.test(rels);
-          const fallback = canonicalReference ? canonicalLetterheadSvg(new TextDecoder().decode(header), digest, SIG_LOGO_BASE64) : "";
+          const fallback = canonicalReference ? canonicalLetterheadSvg(new TextDecoder().decode(header), digest, '') : "";
           if(fallback){
             for(const section of Array.from(doc.querySelectorAll<HTMLElement>('.docx-wrapper>section'))){
               const el=section.querySelector('header');if(!el)continue;
