@@ -1,3 +1,4 @@
+import { UsersClient } from '../../../src/app/(dashboard)/admin/pengguna/users-client';
 import { BankManagement } from '../../../src/app/(dashboard)/admin/bank/management-client';
 import { MasterLetterManagement } from '../../../src/app/(dashboard)/admin/master-surat/management-client';
 import { PaymentAccountManagement } from '../../../src/app/(dashboard)/master-rekening/management-client';
@@ -27,6 +28,10 @@ else if(page==='master-bank')content=<BankManagement banks={[
  {id:'bank-a',code:'RK-A',name:'Bank Uji A',is_active:true},
  {id:'bank-b',code:'RK-B',name:'Bank Uji B',is_active:false}
 ]} saveBank={async()=>({})} saveAccount={async()=>({})}/>;
+else if(page==='admin-users')content=<UsersClient selfId="admin" save={async()=>({})} positions={[{id:'sm',name:'Senior Manager'},{id:'staff',name:'Staff'}]} units={[{id:'fin',name:'Finance'},{id:'ach',name:'Accounting'}]} rows={[
+ {id:'one',full_name:'Akun Finance',email:'finance@example.test',is_active:true,position:'Senior Manager',positionId:'sm',unit:'Finance',unitId:'fin',canActivate:true,pending:false,isAdmin:false},
+ {id:'two',full_name:'Akun Accounting',email:'accounting@example.test',is_active:false,position:'Staff',positionId:'staff',unit:'Accounting',unitId:'ach',canActivate:true,pending:false,isAdmin:false},
+]}/>;
 else if(page==='master-accounts')content=<PaymentAccountManagement accounts={[
  {id:'acc-a',bank_id:'bank-a',bankName:'Bank Uji A',holder_name:'Pemilik Uji',account_number:'0012',is_active:true}
 ]} banks={[{id:'bank-a',name:'Bank Uji A',is_active:true}]} save={async()=>({})}/>;

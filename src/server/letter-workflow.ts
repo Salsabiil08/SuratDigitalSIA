@@ -116,7 +116,7 @@ export async function peopleOptions() {
       )
       .eq("is_active", true)
       .order("start_date", { ascending: false, nullsFirst: false }),
-    db.from("master_bank").select("id,name,code").eq("is_active", true).order("name").order("id"),
+    db.from("master_bank").select("id,name,code,legacy_account_materialized").eq("is_active", true).order("name").order("id"),
     db.from('letter_types').select('creator_unit_id').eq('category','BILLING').eq('is_active',true).maybeSingle(),
     db.from('organizational_units').select('id,parent_id').eq('is_active',true),
     db.from('document_categories').select('id,code,name').eq('is_active', true).in('code', ['PERMOHONAN','LAPORAN','PEMBERITAHUAN']),

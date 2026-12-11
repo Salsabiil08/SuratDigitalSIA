@@ -1,4 +1,4 @@
-export type CatalogBank = {id:string; name:string; code:string|null};
+export type CatalogBank = {id:string; name:string; code:string|null;legacy_account_materialized?:boolean};
 export type CatalogAccount = {id:string;bank_id:string;holder_name:string;account_number:string};
 
 export function legacyPaymentAccount(bank: CatalogBank) {
@@ -12,6 +12,7 @@ export function paymentAccountCatalog(banks: CatalogBank[], accounts: CatalogAcc
   const keys=new Set(accounts.map(account=>JSON.stringify([bankNames.get(account.bank_id)?.toLowerCase(),account.account_number])));
   const legacy:CatalogAccount[]=[];
   for (const bank of banks) {
+    if(bank.legacy_account_materialized)continue;
     const account=legacyPaymentAccount(bank);
     if(!account)continue;
     const key=JSON.stringify([account.bankName.toLowerCase(),account.number]);
