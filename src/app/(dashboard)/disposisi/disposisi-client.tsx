@@ -187,11 +187,14 @@ export function DisposisiClient({
   const list = tab === "PENDING" ? data.pending : tab === "INBOX" ? data.inbox : data.outbox;
   const [detailId,setDetailId]=useState(selectedTaskId);
   const [status,setStatus]=useState('');
+  const [search,setSearch]=useState('');
   const changeTab=(next:typeof tab)=>{setTab(next);setStatus('');setDetailId(undefined);setDecisionTask(null);};
   const statusLabel=(d:DispositionItem)=>tab==='PENDING'?'Menunggu Persetujuan':d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
     NEW:'Baru',IN_PROGRESS:'Dikerjakan',REVISION_REQUESTED:'Perlu Perbaikan',IN_REVIEW:'Menunggu Pemeriksaan',DONE:'Selesai',
   } as Record<string,string>)[d.status]||'Dalam Proses';
-  const shown=list.filter(row=>!status||statusLabel(row)===status);
+  const query=search.trim().toLocaleLowerCase('id-ID');
+  const shown=list.filter(row=>(!status||statusLabel(row)===status)&&(!query||[row.subject,row.letterNumber,row.giverName,row.recipientName].some(value=>value?.toLocaleLowerCase('id-ID').includes(query))));
+  const statusVariant=(d:DispositionItem):import('@/components/ui/chip').ChipVariant=>tab==='PENDING'?'amber':d.requestDecision==='REJECTED'?'red':d.requestDecision==='APPROVED'?'green':d.status==='DONE'?'green':d.status==='IN_REVIEW'?'amber':d.status==='REVISION_REQUESTED'?'red':d.status==='IN_PROGRESS'?'blue':'gray';
   const units = Array.from(
     new Map(
       data.availableProfiles.map((p) => [p.unitCode, p.unitName]),
@@ -212,17 +215,20 @@ export function DisposisiClient({
         <Button variant={tab === "OUTBOX" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("OUTBOX")}>Disposisi Keluar ({data.outbox.length})</Button>
       </div>
       {!detailId&&list.length>0&&<>
+        <div className="flex flex-wrap items-center gap-2">
+        <Input type="search" aria-label="Cari disposisi" placeholder="Cari perihal, nomor surat acuan, pemberi atau penerima" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 flex-1"/>
         <Select aria-label="Status disposisi" className="w-auto" value={status} onChange={e=>setStatus(e.target.value)}>
           <option value="">Semua status</option>
           {[...new Set(list.map(statusLabel))].map(label=><option key={label}>{label}</option>)}
         </Select>
+        </div>
         <Card className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm">
           <thead className="bg-neutral-100"><tr>{['Perihal','Nomor Surat Acuan',tab==='INBOX'?'Pemberi':'Penerima','Status','Aksi'].map(label=><th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr></thead>
-          <tbody>{shown.map(row=><tr key={row.id} className="border-t">
+          <tbody>{shown.length===0&&<tr><td colSpan={5} className="p-8 text-center text-neutral-500">Tidak ada disposisi yang sesuai pencarian atau status.</td></tr>}{shown.map(row=><tr key={row.id} className="border-t">
             <td className="px-3 py-2 break-words">{row.subject}</td>
             <td className="px-3 py-2">{row.letterNumber||'Belum tersedia'}</td>
             <td className="px-3 py-2">{tab==='INBOX'?row.giverName:row.recipientName}</td>
-            <td className="px-3 py-2">{statusLabel(row)}</td>
+            <td className="px-3 py-2"><Chip variant={statusVariant(row)}>{statusLabel(row)}</Chip></td>
             <td className="px-3 py-2"><Button size="sm" variant="secondary" onClick={()=>setDetailId(row.id)}>Buka</Button></td>
           </tr>)}</tbody>
         </table></Card>
