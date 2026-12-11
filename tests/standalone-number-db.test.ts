@@ -14,7 +14,7 @@ beforeAll(async()=>{
  for(const file of ['00_stub_supabase.sql','00_stub_storage.sql']) await db.exec(readFileSync('supabase/tests/'+file,'utf8'));
  for(const file of readdirSync('supabase/migrations').sort().filter(file=>file.endsWith('.sql')))await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
  await db.exec(readFileSync('supabase/seed.sql','utf8'));
- await db.exec('grant usage on schema public,app,auth to authenticated;');
+ await db.exec('grant usage on schema public,app,auth to authenticated; grant select on profiles,letters,organizational_units,letter_types to authenticated;');
 },30000);
 afterAll(()=>db.close());
 
@@ -29,6 +29,13 @@ it('allocates a single official number per intent and shares the category sequen
  expect(next.sequence_number).toBe(first.sequence_number+1);
  expect(first).toMatchObject({standalone:true,letter_id:null});
  expect((await db.query('select count(*)::integer total from letters')).rows).toEqual([{total:0}]);
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[doni]);
+ await db.exec('set role authenticated');
+ const visible=await db.query("select official_number,letter_date,recipient_name,number_status from read_number_register('Uji nomor mandiri','IN',null,null,'ISSUED')");
+ await db.exec('reset role');
+ expect(visible.rows).toHaveLength(2);
+ expect(visible.rows[0]).toMatchObject({recipient_name:'Siti Rahma',number_status:'ISSUED'});
+ expect(visible.rows[0]).toHaveProperty('letter_date');
  await expect(issue(doni,'IN',doni,siti,'PERMOHONAN',key)).rejects.toThrow(/sudah tercatat/);
  await expect(db.query("select cancel_taken_number($1,$2,'Tidak digunakan')",[doni,first.id])).rejects.toThrow(/otorisasi/);
 });
