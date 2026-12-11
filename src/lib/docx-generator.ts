@@ -134,11 +134,11 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
       <w:p><w:pPr><w:jc w:val="center"/><w:keepNext/></w:pPr>
         <w:r><w:rPr><w:b/></w:rPr><w:t>KORESPONDENSI INTERN</w:t></w:r>
       </w:p>
-      <w:p><w:pPr><w:jc w:val="right"/><w:keepNext/></w:pPr>
-        <w:r><w:t>${escapeXml(letterDate)}</w:t></w:r>
-      </w:p>
       <w:p><w:pPr><w:jc w:val="center"/><w:keepNext/></w:pPr>
         <w:r><w:t>No. ${escapeXml(officialNumber)}</w:t></w:r>
+      </w:p>
+      <w:p><w:pPr><w:jc w:val="right"/><w:keepNext/></w:pPr>
+        <w:r><w:t>${escapeXml(letterDate)}</w:t></w:r>
       </w:p>
       <w:tbl>
         <w:tblPr><w:tblW w:w="9497" w:type="dxa"/></w:tblPr>
