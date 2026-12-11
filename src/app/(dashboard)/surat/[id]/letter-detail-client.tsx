@@ -240,7 +240,6 @@ export function LetterDetailClient({
             kelengkapannya; sistem tidak membuat dokumen atau TTD pengganti.
           </p>
         )}
-      </Card>
       <div className="flex flex-wrap items-center gap-3">
         {editable && (
           <>
@@ -265,7 +264,7 @@ export function LetterDetailClient({
             </Button>
           </>
         )}
-        {combinedSigning&&(confirmOwnSignature||activeApproval||(editable&&creatorApprovalRequired))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={applyStamp} onChange={event=>setApplyStamp(event.target.checked)}/>Sertakan stempel perusahaan</label>}
+        {combinedSigning&&(confirmOwnSignature||(editable&&l.required_signature_count===2&&l.signer_ids?.includes(data.userId)))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={applyStamp} onChange={event=>setApplyStamp(event.target.checked)}/>Sertakan stempel perusahaan</label>}
         {confirmOwnSignature&&<Button disabled={!previewed} isLoading={busy} onClick={()=>act(()=>confirmR05OwnSignatureAction(id,l.revision,applyStamp),"Surat ditandatangani dan PDF final siap.")}>Finalisasi &amp; Tanda Tangani</Button>}
         {!numberOnlyImport && data.isCreator && !combinedSigning && l.status === "READY_TO_ISSUE" && !(l.official_sender_id&&l.required_signature_count===0) && (
           <Button id="number"
@@ -281,6 +280,7 @@ export function LetterDetailClient({
           </Button>
         )}
       </div>
+      </Card>
       {activeApproval && (
         <Card className="p-5 space-y-4">
           <h2 className="font-bold">
@@ -295,11 +295,15 @@ export function LetterDetailClient({
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          <div className="flex flex-wrap gap-3">
+          {combinedSigning&&l.signer_ids?.includes(data.userId)&&<label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={applyStamp} disabled={busy} onChange={event=>setApplyStamp(event.target.checked)}/>
+            Sertakan stempel perusahaan
+          </label>}
+          <div className="flex flex-wrap items-center gap-3">
             {(
               [
-                ["COMMENT", "Simpan Catatan"],
                 ["APPROVE", "Setujui"],
+                ["COMMENT", "Simpan Catatan"],
                 ["REQUEST_REVISION", "Minta Revisi"],
                 ["REJECT", "Tolak"],
               ] as const
@@ -307,7 +311,7 @@ export function LetterDetailClient({
               <Button
                 key={action}
                 variant={action === "APPROVE" ? "primary" : "secondary"}
-                disabled={busy||!previewed} disabledReason={!previewed?"Tunggu pratinjau selesai dimuat, lalu periksa dokumen.":action!=="APPROVE"&&!note.trim()?"Isi catatan alasan terlebih dahulu.":undefined}
+                disabled={busy||!previewed||(action!=="APPROVE"&&!note.trim())}
                 isLoading={busy&&approvalAction===action}
                 onClick={() =>
                   act(

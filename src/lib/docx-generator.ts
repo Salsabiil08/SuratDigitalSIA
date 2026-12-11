@@ -151,11 +151,11 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
       <w:p><w:pPr><w:jc w:val="center"/><w:keepNext/></w:pPr>
         <w:r><w:rPr><w:b/></w:rPr><w:t>KORESPONDENSI INTERN</w:t></w:r>
       </w:p>
-      <w:p><w:pPr><w:jc w:val="center"/><w:keepNext/></w:pPr>
-        <w:r><w:t>No. ${escapeXml(officialNumber)}</w:t></w:r>
-      </w:p>
       <w:p><w:pPr><w:jc w:val="right"/><w:keepNext/></w:pPr>
         <w:r><w:t>${escapeXml(letterDate)}</w:t></w:r>
+      </w:p>
+      <w:p><w:pPr><w:jc w:val="center"/><w:keepNext/></w:pPr>
+        <w:r><w:t>No. ${escapeXml(officialNumber)}</w:t></w:r>
       </w:p>
       <w:tbl>
         <w:tblPr><w:tblW w:w="9497" w:type="dxa"/></w:tblPr>
@@ -206,9 +206,27 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
       ${sectPrXml}
     </w:body>` : undefined;
 
+  const externalFront = data.r05?.kind === 'EXTERNAL' ? (() => {
+    const run = (text:string,bold=false) => `<w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/>${bold?'<w:b/>':''}<w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
+    const widths = [1200,200,8097];
+    const rows:[string,string,boolean][] = [['Nomor',officialNumber,true],['Lampiran','-',false],['Perihal',subject,true]];
+    const recipientLines = (data.recipientOrg||'').split('\n').map(line=>line.trim()).filter(Boolean);
+    return `
+      <w:p><w:pPr><w:jc w:val="right"/><w:keepNext/><w:spacing w:after="60"/></w:pPr>${run(letterDate)}</w:p>
+      <w:tbl><w:tblPr><w:tblW w:w="9497" w:type="dxa"/><w:tblLayout w:type="fixed"/>
+        <w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>
+      </w:tblPr><w:tblGrid>${widths.map(width=>`<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>
+        ${rows.map(([label,value,bold])=>`<w:tr>${[label,':',value].map((part,index)=>`<w:tc><w:tcPr><w:tcW w:w="${widths[index]}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:spacing w:after="60"/></w:pPr>${run(part,index===2&&bold)}</w:p></w:tc>`).join('')}</w:tr>`).join('')}
+      </w:tbl>
+      <w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="20"/></w:pPr>${run('Kepada Yth. ')}${data.recipientName?.trim()?run(data.recipientName.trim(),true):''}</w:p>
+      ${recipientLines.map(line=>`<w:p><w:pPr><w:keepNext/><w:spacing w:after="20"/></w:pPr>${run(line)}</w:p>`).join('')}
+      <w:p><w:pPr><w:spacing w:after="180"/></w:pPr>${run('di Tempat')}</w:p>`;
+  })() : undefined;
+
   // Rakit w:body lengkap
   const bodyXml = data.billing ? billingLetterBody(data, sectPrXml) : internalBody ?? `
     <w:body>
+      ${externalFront ?? `
       <!-- Ruang Meta Surat (Nomor, Lampiran, Perihal, Tanggal) -->
       <w:tbl>
         <w:tblPr>
@@ -299,6 +317,7 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
         <w:r><w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/><w:sz w:val="22"/></w:rPr><w:t>di Tempat</w:t></w:r>
       </w:p>
 
+      `}
       ${data.r05 ? '' : `
       <!-- Salam Pembuka -->
       <w:p>

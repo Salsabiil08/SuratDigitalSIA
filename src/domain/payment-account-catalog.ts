@@ -1,14 +1,18 @@
 export type CatalogBank = {id:string; name:string; code:string|null;legacy_account_materialized?:boolean};
 export type CatalogAccount = {id:string;bank_id:string;holder_name:string;account_number:string};
 
+export function normalizeBankName(name:string) {
+  return name.trim().replace(/^bank\s+/i,'').replace(/\s+/g,' ');
+}
+
 export function legacyPaymentAccount(bank: CatalogBank) {
   const parts = bank.name.match(/^(.+?) \(([^()]+)\)$/);
   if (!parts?.[1]?.trim() || !parts[2]?.trim() || !bank.code || !/^[0-9]{6,30}$/.test(bank.code)) return;
-  return {bankName:parts[1].trim(), holder:parts[2].trim(), number:bank.code};
+  return {bankName:normalizeBankName(parts[1]), holder:parts[2].trim(), number:bank.code};
 }
 
 export function paymentAccountCatalog(banks: CatalogBank[], accounts: CatalogAccount[]) {
-  const bankNames=new Map(banks.map(bank=>[bank.id,legacyPaymentAccount(bank)?.bankName ?? bank.name]));
+  const bankNames=new Map(banks.map(bank=>[bank.id,legacyPaymentAccount(bank)?.bankName ?? normalizeBankName(bank.name)]));
   const keys=new Set(accounts.map(account=>JSON.stringify([bankNames.get(account.bank_id)?.toLowerCase(),account.account_number])));
   const legacy:CatalogAccount[]=[];
   for (const bank of banks) {

@@ -90,3 +90,20 @@ describe('Docx Generator with Master Kop Surat & Font SIG', () => {
     expect(docXml2).toContain('Budi Hartono');
   });
 });
+
+it('lays out new external letters with a separate date, aligned metadata and recipient lines', async () => {
+  const bytes = await generateLetterDocx({
+    r05:{kind:'EXTERNAL',city:'Sigli',senderName:'Pejabat Uji',senderTitle:'Senior Manager'},
+    letterDate:'11 Desember 2026', officialNumber:'001-UJI',
+    subject:'Perihal panjang '.repeat(20),recipientName:'Bendahara 1',
+    recipientOrg:'PT Uji\n\nAlamat Uji',contentHtml:'<p>Isi surat pengujian</p>',signatureCount:1,
+  });
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file('word/document.xml')!.async('string');
+  const date = /<w:p>[^]*?<w:t xml:space="preserve">Sigli, 11 Desember 2026<\/w:t><\/w:r><\/w:p>/.exec(xml);
+  expect(date?.[0]).toContain('<w:jc w:val="right"/>');
+  expect(xml.indexOf('Sigli, 11 Desember 2026')).toBeLessThan(xml.indexOf('001-UJI'));
+  expect(xml).toMatch(/Kepada Yth\. <\/w:t><\/w:r><w:r>[^]*?Bendahara 1<\/w:t><\/w:r><\/w:p>/);
+  expect(xml.indexOf('PT Uji')).toBeLessThan(xml.indexOf('Alamat Uji'));
+  expect(xml).toContain('<w:tblLayout w:type="fixed"/>');
+});

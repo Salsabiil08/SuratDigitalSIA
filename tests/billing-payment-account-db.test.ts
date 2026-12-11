@@ -49,7 +49,7 @@ it('persists a Finance account in Master Rekening before any letter is saved',as
     await db.exec('set local role authenticated');
     const {rows}=await db.query('select id,bank_id,holder_name,account_number,is_active from master_payment_accounts where id=$1',[saved.account?.id]);
     const {bank_name,...account}=saved.account!;
-    expect(bank_name).toBe('Bank Uji');
+    expect(bank_name).toBe('Uji');
     expect(rows).toEqual([{...account,is_active:true}]);
   } finally {
     await db.exec('rollback');
@@ -60,15 +60,18 @@ it('allows GM Finance and Super Admin to reuse a shared bank and rejects duplica
   const gm='a0000000-0000-0000-0000-000000000004';
   const form=new FormData();
   form.set('bank','new');
-  form.set('bankName','Bank Gabungan');
+  form.set('bankName','Gabungan');
   form.set('holder','Pemilik Uji');
   form.set('account','000007');
   state.actor=gm;
   expect((await addBillingPaymentAccount(form)).error).toMatch(/tidak berwenang/i);
   await db.query("update user_assignments set unit_id=(select id from organizational_units where code='FIN') where profile_id=$1",[gm]);
+  expect((await addBillingPaymentAccount(form)).error).toMatch(/huruf kapital/i);
+  form.set('bankName','GABUNGAN');
   const gmResult=await addBillingPaymentAccount(form);
   expect(gmResult.account?.account_number).toBe('000007');
   state.actor='a0000000-0000-0000-0000-000000000001';
+  form.set('bankName','Bank Gabungan');
   expect((await addBillingPaymentAccount(form)).error).toMatch(/sudah terdaftar/i);
   form.set('account','000008');
   const adminResult=await addBillingPaymentAccount(form);
@@ -81,7 +84,7 @@ it('offers a legacy entry without inserting or changing the original record',asy
   const {rows:[bank]}=await db.query<{id:string;name:string;code:string}>(
     "insert into master_bank (code,name,is_active) values ('00000123','Bank Lama (Pemilik Lama)',true) returning id,name,code");
   expect(paymentAccountCatalog([bank!],[])).toEqual({
-    banks:[{id:bank!.id,name:'Bank Lama'}],
+    banks:[{id:bank!.id,name:'Lama'}],
     legacy:[{id:'legacy:'+bank!.id,bank_id:bank!.id,holder_name:'Pemilik Lama',account_number:'00000123'}],
   });
   const form=new FormData();

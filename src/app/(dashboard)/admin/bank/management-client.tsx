@@ -14,7 +14,7 @@ export function BankManagement({banks,saveBank,saveAccount}: {banks:Bank[];saveB
   const [addAccount,setAddAccount]=useState(false);
   return <>
     {saveAccount&&<Button type="button" variant="secondary" onClick={()=>setAddAccount(true)}>Tambah Rekening</Button>}
-    {addAccount&&saveAccount&&<MasterDialog title="Tambah Rekening" submit="Simpan ke Master Rekening" close={()=>setAddAccount(false)}
+    {addAccount&&saveAccount&&<MasterDialog title="Tambah Rekening" submit="Simpan Rekening" close={()=>setAddAccount(false)}
       save={saveAccount}>
       <NewPaymentAccountFields banks={banks.filter(row=>row.is_active).map(row=>({...row,name:legacyPaymentAccount(row)?.bankName??row.name}))}/>
     </MasterDialog>}
