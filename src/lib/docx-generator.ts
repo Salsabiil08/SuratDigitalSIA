@@ -47,12 +47,12 @@ const decode = (s:string) => s.replace(/&(?:amp|lt|gt|quot|apos);/g,m=>(({'&amp;
 type Values = Record<string,string>;
 const paragraphs=/<w:p(?=[\s>])[^>]*>[\s\S]*?<\/w:p>/g;
 const texts=/<w:t(?=[\s>])[^>]*>([\s\S]*?)<\/w:t>/g;
-function plain(xml:string){return Array.from(xml.matchAll(texts),m=>decode(m[1])).join('');}
+function plain(xml:string){return Array.from(xml.matchAll(texts),m=>decode(m[1]??'')).join('');}
 // Replace tokens across Word runs, keeping the first run's formatting and all surrounding XML.
 function fill(xml:string,values:Values,seen:Set<string>){
  return xml.replace(paragraphs,p=>{
   const nodes=Array.from(p.matchAll(texts));
-  const parts=nodes.map(n=>decode(n[1]));
+  const parts=nodes.map(n=>decode(n[1]??''));
   const joined=parts.join('');
   const tokens=Object.keys(values).sort((a,b)=>b.length-a.length);
   const matches:Array<{start:number;end:number;key:string}>=[];
@@ -64,13 +64,13 @@ function fill(xml:string,values:Values,seen:Set<string>){
   for(const m of matches.reverse()){
    seen.add(m.key);
    for(let i=parts.length-1;i>=0;i--){
-    const a=offsets[i],b=a+nodes[i][1].replace(/&(?:amp|lt|gt|quot|apos);/g,'x').length;
+    const a=offsets[i]!,b=a+(nodes[i]![1]??'').replace(/&(?:amp|lt|gt|quot|apos);/g,'x').length;
     if(m.start>=b||m.end<=a)continue;
-    parts[i]=parts[i].slice(0,Math.max(0,m.start-a))+(m.start>=a?values[m.key]:'')+parts[i].slice(Math.min(b-a,m.end-a));
+    parts[i]=parts[i]!.slice(0,Math.max(0,m.start-a))+(m.start>=a?(values[m.key]??''):'')+parts[i]!.slice(Math.min(b-a,m.end-a));
    }
   }
   let i=0;
-  return p.replace(texts,()=>'<w:t xml:space="preserve">'+escapeXml(parts[i++]).replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t>');
+  return p.replace(texts,()=>'<w:t xml:space="preserve">'+escapeXml(parts[i++]??'').replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t>');
  });
 }
 function htmlText(html:string){return decode(html.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div|li|h[1-6])>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ')).trim();}
@@ -81,7 +81,7 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  if(!xml)throw new Error('Struktur DOCX master tidak valid.');
  const number=data.officialNumber||'{{OFFICIAL_NUMBER}}';
  const sender=data.r05?.senderName||data.signerName||'';
- const title=displayPositionTitle(data.r05?.senderTitle||data.signerTitle)||'';
+ const title=displayPositionTitle(data.r05?.senderTitle||data.signerTitle||'')||'';
  const recipient=data.recipientName||'';
  const position=data.recipientPosition||'';
  const body=data.contentText??htmlText(data.contentHtml||'');
@@ -93,8 +93,8 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  const v:Values={
  '{{OFFICIAL_NUMBER}}':number,'{{NOMOR_SURAT}}':number,'{{letter_number}}':number,
  '[Kota]':city,'{{KOTA}}':city,'{{city}}':city,'[Tanggal Surat]':date,'{{TANGGAL}}':date,'{{letter_date}}':date,
- '[Nama dan Jabatan Penerima]':nameWithPosition(recipient,position),'{{NAMA_PENERIMA}}':recipient,'{{JABATAN_PENERIMA}}':position,
- '[Nama dan Jabatan Pengirim Resmi]':nameWithPosition(sender,title),'{{NAMA_PENGIRIM}}':sender,'{{JABATAN_PENGIRIM}}':title,
+ '[Nama dan Jabatan Penerima]':nameWithPosition(recipient,position)||'','{{NAMA_PENERIMA}}':recipient,'{{JABATAN_PENERIMA}}':position,
+ '[Nama dan Jabatan Pengirim Resmi]':nameWithPosition(sender,title)||'','{{NAMA_PENGIRIM}}':sender,'{{JABATAN_PENGIRIM}}':title,
  '[Perihal Surat]':data.subject||'','{{PERIHAL_SURAT}}':data.subject||'','{{subject}}':data.subject||'',
  '[Isi Surat]':body,'{{ISI_SURAT}}':body,'{{PENUTUP_SURAT}}':'','{{body}}':body,
  '[Nama Pengirim Resmi]':sender,'{{JABATAN_PENERIMA_DISPOSISI}}':data.r05?.dispositionRecipientTitle||'',
