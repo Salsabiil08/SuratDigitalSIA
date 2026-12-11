@@ -41,6 +41,13 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
    if(type==='Tag'){setError('Penerbitan nomor tagihan memerlukan persetujuan. Gunakan alur Surat Pengantar Tagihan.');return;}
    if(!sender){setError('Pilih pengirim resmi yang berwenang.');return;}
    const data=new FormData(event.currentTarget);
+   const source=data.get('source');
+   if(!(source instanceof File)||!source.size||source.size>3*1024*1024){
+    setError('Unggah surat PDF atau DOCX dengan ukuran maksimal 3 MB.');
+    return;
+   }
+   const archive=new FormData();
+   archive.set('source',source);
    const fields={type,sender,recipient:type==='IN'?recipient:undefined,recipientText:type==='IN'?undefined:String(data.get('recipientText')||'').trim(),
     subject:String(data.get('subject')||'').trim(),category:String(data.get('category')||''),date:String(data.get('date')||'')};
    const serialized=JSON.stringify(fields);
@@ -49,7 +56,7 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
    setPending(true);
    let issued=false;
    try {
-    const result=await takeOfficialNumber({...fields,key:request.current.key});
+    const result=await takeOfficialNumber({...fields,key:request.current.key}, archive);
     if(!result.id)throw new Error(result.error||'Nomor belum dapat diterbitkan.');
     router.replace('/surat/ambil-nomor?nomor='+encodeURIComponent(result.id));
     issued=true;
@@ -87,6 +94,9 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
        </Select>}
      </Field>
      <Field label="Perihal" htmlFor="take-subject" required><Input id="take-subject" name="subject" maxLength={500} required/></Field>
+     <Field label="Unggah Surat (PDF/DOCX, maks. 3 MB)" htmlFor="take-source" required>
+      <Input id="take-source" name="source" type="file" accept=".pdf,.docx" required onChange={()=>{request.current=undefined;}}/>
+     </Field>
     </fieldset>
    </Card>
    <Button type="submit" isLoading={pending}>Ambil Nomor</Button>
