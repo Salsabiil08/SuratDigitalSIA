@@ -31,7 +31,7 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
  const billingRecipients=options.people.filter(p=>p.signer&&p.position==='DIR');
  const billingSender=billingSenders.length===1?billingSenders[0]:undefined;
  const billingRecipient=billingRecipients.length===1?billingRecipients[0]:undefined;
- const sender=senders.length===1?senders[0]!.id:senders.some(p=>p.id===selectedSender)?selectedSender:'';
+ const sender=type==='Tag'?(billingSender?.id||''):senders.length===1?senders[0]!.id:senders.some(p=>p.id===selectedSender)?selectedSender:'';
  const canBill=!!options.financeUnitId&&options.user.unit?.id===options.financeUnitId;
  const today=jakartaDate();
 
@@ -42,7 +42,7 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
    event.preventDefault();
    if(active.current)return;
    setError('');
-   if(type==='Tag'){setError('Penerbitan nomor tagihan memerlukan persetujuan. Gunakan alur Surat Pengantar Tagihan.');return;}
+   if(type==='Tag'&&(!billingSender||!billingRecipient)){setError('Konfigurasi Kepada dan Dari tagihan belum lengkap.');return;}
    if(!sender){setError('Pilih pengirim resmi yang berwenang.');return;}
    const data=new FormData(event.currentTarget);
    const source=data.get('source');
@@ -52,7 +52,7 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
    }
    const archive=new FormData();
    archive.set('source',source);
-   const fields={type,sender,recipient:type==='IN'?recipient:undefined,recipientText:type==='IN'?undefined:String(data.get('recipientText')||'').trim(),
+   const fields={type,sender,recipient:type==='Tag'?billingRecipient?.id:type==='IN'?recipient:undefined,recipientText:type!=='KRE'?undefined:String(data.get('recipientText')||'').trim(),
     subject:String(data.get('subject')||'').trim(),category:String(data.get('category')||''),date:String(data.get('date')||'')};
    const serialized=JSON.stringify(fields);
    if(request.current?.serialized!==serialized)request.current={serialized,key:crypto.randomUUID()};
