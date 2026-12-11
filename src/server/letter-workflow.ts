@@ -1,6 +1,6 @@
 import { normalizeBankName, paymentAccountCatalog } from '@/domain/payment-account-catalog';
 import { displayPositionTitle, positionWithUnit } from '@/domain/person-identity';
-import { getLetterhead, normalizeLetterheadLogos } from "@/server/letterhead";
+import { getLetterhead } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
 import {storeAttachment,removeAttachments} from "@/server/attachments";
 import {validateBillingItems,billingItemsWithSharedPayment} from '@/domain/billing';
@@ -59,12 +59,8 @@ export async function downloadVersion(letter: any, materialize = true) {
   const storedBytes = Buffer.from(await data.arrayBuffer());
   if (version.file_hash && hashBytes(storedBytes) !== version.file_hash)
     throw new Error("Hash dokumen berbeda dari catatan versi.");
-  // Normalize only the presentation copy after verifying the immutable stored hash.
-  // The original Storage object, version metadata, and audit evidence are untouched.
-  const needsSigLogo = letter.type?.category === "EXTERNAL" || letter.type?.category === "BILLING" || letter.type?.code === "KRE";
-  const bytes = version.file_format === "DOCX" && needsSigLogo && letter.source !== "UPLOAD" && !letter.number_only_import
-    ? Buffer.from(await normalizeLetterheadLogos(storedBytes))
-    : storedBytes;
+  // Preserve the stored version and its configured letterhead.
+  const bytes = storedBytes;
   return {
     bytes: materialize && !letter.manual_number_reservation_id && !letter.number_only_import
       ? await fillOfficialNumber(
