@@ -51,15 +51,15 @@ export function MasterStatus({active}:{active:boolean}) {
 
 const pageSize=10;
 
-export function MasterTable<T extends {id:string;is_active:boolean}>({rows,columns,searchText,searchLabel,addLabel,onAdd,onEdit,canEdit,numbered=false}:{
+export function MasterTable<T extends {id:string;is_active:boolean}>({rows,columns,searchText,searchLabel,addLabel,onAdd,onEdit,canEdit,numbered=false,filters,filterRow}:{
   rows:T[];columns:{label:string;value:(row:T)=>ReactNode}[]; searchText:(row:T)=>string;
-  searchLabel:string;addLabel:string;onAdd:()=>void;onEdit:(row:T)=>void;canEdit?:(row:T)=>boolean;numbered?:boolean;
+  searchLabel:string;addLabel?:string;onAdd?:()=>void;filters?:ReactNode;filterRow?:(row:T)=>boolean;onEdit:(row:T)=>void;canEdit?:(row:T)=>boolean;numbered?:boolean;
 }) {
   const [query,setQuery]=useState('');
   const [status,setStatus]=useState('all');
   const [page,setPage]=useState(1);
   const term=query.trim().toLocaleLowerCase('id-ID');
-  const filtered=rows.filter(row=>searchText(row).toLocaleLowerCase('id-ID').includes(term) && (status==='all' || row.is_active===(status==='active')));
+  const filtered=rows.filter(row=>(!filterRow||filterRow(row)) && searchText(row).toLocaleLowerCase('id-ID').includes(term) && (status==='all' || row.is_active===(status==='active')));
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(page,pages);
   const offset=(current-1)*pageSize;
@@ -69,11 +69,12 @@ export function MasterTable<T extends {id:string;is_active:boolean}>({rows,colum
       <Select aria-label="Filter status" value={status} onChange={event=>{setStatus(event.target.value);setPage(1);}} className="sm:w-40">
         <option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option>
       </Select>
-      <Button type="button" className="sm:ml-auto" onClick={onAdd}>{addLabel}</Button>
+      {filters}
+      {onAdd&&<Button type="button" className="sm:ml-auto" onClick={onAdd}>{addLabel}</Button>}
     </div>
     <Table>
       <TableHeader><TableRow>
-        {numbered&&<TableHead scope="col">No</TableHead>}
+        {numbered&&<TableHead scope="col">No.</TableHead>}
         {columns.map(column=><TableHead key={column.label} scope="col">{column.label}</TableHead>)}
         <TableHead scope="col">Status</TableHead><TableHead scope="col">Aksi</TableHead>
       </TableRow></TableHeader>
@@ -82,7 +83,7 @@ export function MasterTable<T extends {id:string;is_active:boolean}>({rows,colum
           {numbered&&<TableCell>{offset+index+1}</TableCell>}
           {columns.map(column=><TableCell key={column.label} className="break-words">{column.value(row)}</TableCell>)}
           <TableCell><MasterStatus active={row.is_active}/></TableCell>
-          <TableCell>{canEdit&&!canEdit(row)?<span className="text-xs">Dari Master Bank</span>:<Button type="button" variant="secondary" size="sm" onClick={()=>onEdit(row)}>Edit</Button>}</TableCell>
+          <TableCell>{canEdit&&!canEdit(row)?null:<Button type="button" variant="secondary" size="sm" onClick={()=>onEdit(row)}>Edit</Button>}</TableCell>
         </TableRow>)}
         {!filtered.length&&<TableRow><TableCell colSpan={columns.length+2+Number(numbered)} className="py-8 text-center text-neutral-600">{rows.length?'Tidak ada hasil yang sesuai.':'Belum ada data.'}</TableCell></TableRow>}
       </TableBody>
