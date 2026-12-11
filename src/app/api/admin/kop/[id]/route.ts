@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/server/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { downloadLetterhead, shouldNormalizeSigLetterhead, type LetterheadVariant } from '@/server/letterhead';
+import { downloadLetterhead } from '@/server/letterhead';
 
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}) {
   const user=await getCurrentUser();
@@ -13,10 +13,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
   if(error)return new NextResponse('Kop belum dapat dimuat.',{status:500});
   if(!data?.template_path||!data.template_hash)return new NextResponse('Kop tidak ditemukan.',{status:404});
   try {
-    const type=data.letter_types as unknown as {category:string};
-    const variant=(data.template_variant||'STANDARD') as LetterheadVariant;
-    const replaceSigLogo=shouldNormalizeSigLetterhead(type.category,variant);
-    const bytes=await downloadLetterhead(data.template_path,data.template_hash,replaceSigLogo);
+    const bytes=await downloadLetterhead(data.template_path,data.template_hash);
     const fileName=encodeURIComponent(data.original_file_name||`Kop-Surat-v${data.version}.docx`).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16));
     const preview=new URL(request.url).searchParams.has('preview');
     return new NextResponse(new Uint8Array(bytes),{headers:{
