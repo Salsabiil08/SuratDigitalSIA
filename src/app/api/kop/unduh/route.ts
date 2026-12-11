@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { generateLetterDocx } from '@/lib/docx-generator';
 
 import { requireUser } from '@/server/auth';
 import { getLetterhead } from '@/server/letterhead';
@@ -9,20 +8,8 @@ export async function GET(request:Request) {
     await requireUser();
     const requested=new URL(request.url).searchParams.get('jenis')||'IN';
     const code=['IN','KRE','Tag'].includes(requested)?requested:'IN';
-    const master=await getLetterhead(code);
-    const docxBuffer = master??await generateLetterDocx({
-      officialNumber: '00___/___/SIA/11.2026 (Nomor Resmi Terbit Melalui SIADocs)',
-      subject: '[Tuliskan Perihal Surat Resmi di Sini]',
-      recipientName: '[Nama Penerima / Jabatan]',
-      recipientOrg: '[Instansi / Unit Kerja Perusahaan]',
-      signerName: '[Nama Penandatangan Sah]',
-      signerTitle: 'Senior Manager / Pejabat Berwenang',
-      contentHtml: `
-        <p>Silakan susun isi naskah surat dinas Anda menggunakan template resmi PT Semen Indonesia Aceh ini.</p>
-        <p>Dokumen ini menggunakan tata letak kop surat resmi dan font SIG Text yang terstandar.</p>
-        <p>Setelah dokumen selesai disusun dan siap ditandatangani, Anda dapat mengunggahnya kembali ke sistem SIADocs sebagai dokumen persuratan bernomor resmi.</p>
-      `,
-    });
+    const variant=new URL(request.url).searchParams.get('variant')==='WITH_DISPOSITION'&&code==='IN'?'WITH_DISPOSITION':'STANDARD';
+    const docxBuffer=await getLetterhead(code,variant);
 
     return new NextResponse(new Uint8Array(docxBuffer), {
       status: 200,
@@ -34,6 +21,6 @@ export async function GET(request:Request) {
     });
   } catch (error) {
     console.error('Gagal mengunduh template kop surat docx:', error);
-    return new NextResponse('Gagal membuat berkas Word kop surat', { status: 500 });
+    return new NextResponse(error instanceof Error ? error.message : 'Gagal membuat berkas Word kop surat', { status: 500 });
   }
 }
