@@ -1,29 +1,29 @@
 'use client';
 
-import { useState } from 'react';
-import { Field, Input, Select } from '@/components/ui/field';
+import { useId } from 'react';
+import { Field, Input } from '@/components/ui/field';
+import { normalizeBankName } from '@/domain/payment-account-catalog';
 
-export function NewPaymentAccountFields({banks,initialBank=''}:{
+export function NewPaymentAccountFields({banks}:{
   banks:{id:string;name:string}[];
-  initialBank?:string;
 }) {
-  const [bank,setBank]=useState(initialBank);
+  const id=useId();
+  const names=new Map<string,string>();
+  for(const bank of banks){
+    const name=normalizeBankName(bank.name);
+    if(name&&!names.has(name.toLowerCase()))names.set(name.toLowerCase(),name);
+  }
   return <>
-    <Field label="Bank" htmlFor="new-account-bank" required>
-      <Select id="new-account-bank" name="bank" required value={bank} onChange={event=>setBank(event.target.value)}>
-        <option value="" disabled>Pilih bank aktif</option>
-        <option value="new">Tambah Bank Baru</option>
-        {banks.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
-      </Select>
+    <Field label="Nama Bank" htmlFor={id+'-bank'} required>
+      <Input id={id+'-bank'} name="bankName" list={id+'-banks'} maxLength={150}
+        autoComplete="off" required/>
+      <datalist id={id+'-banks'}>{[...names].map(([key,name])=><option key={key} value={name}/>)}</datalist>
     </Field>
-    {bank==='new'&&<Field label="Nama bank baru" htmlFor="new-account-bank-name" required>
-      <Input id="new-account-bank-name" name="bankName" maxLength={150} required/>
-    </Field>}
-    <Field label="Nama pemilik" htmlFor="new-account-holder" required>
-      <Input id="new-account-holder" name="holder" maxLength={500} required/>
+    <Field label="Nama Pemilik Rekening" htmlFor={id+'-holder'} required>
+      <Input id={id+'-holder'} name="holder" maxLength={500} required/>
     </Field>
-    <Field label="Nomor rekening" htmlFor="new-account-number" required>
-      <Input id="new-account-number" name="account" inputMode="numeric" pattern="[0-9]+" maxLength={100} required/>
+    <Field label="Nomor Rekening" htmlFor={id+'-number'} required>
+      <Input id={id+'-number'} name="account" inputMode="numeric" pattern="[0-9]+" maxLength={100} required/>
     </Field>
   </>;
 }

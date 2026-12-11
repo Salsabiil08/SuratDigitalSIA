@@ -1,3 +1,4 @@
+import {paginateGeneratedLetter} from './paginate-generated-letter';
 import {canonicalLetterheadSvg} from "./letterhead-preview";
 import {SIG_LOGO_BASE64} from "./sig-logo-asset";
 
@@ -34,10 +35,10 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promi
           table.style.borderCollapse='collapse';
           for(const cell of Array.from(table.querySelectorAll<HTMLTableCellElement>('td,th'))){cell.style.border='0.5pt solid #333333';cell.style.backgroundColor='#ffffff';}
         }
+        const body=await zip.file('word/document.xml')?.async('string')||'';
         const header=await zip.file('word/header1.xml')?.async('uint8array');
         if(header){
           const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(header)))).map(b=>b.toString(16).padStart(2,'0')).join('');
-          const body=await zip.file('word/document.xml')?.async('string')||'';
           const rels=await zip.file('word/_rels/document.xml.rels')?.async('string')||'';
           const references=Array.from(body.matchAll(/<w:headerReference\b[^>]*r:id="([^"]+)"/g),m=>m[1]);
           const canonicalReference=references.length>0&&references.every(id=>id==='rId12')&&/<Relationship\b(?=[^>]*Id="rId12")(?=[^>]*Target="header1.xml")[^>]*\/>/.test(rels);
@@ -56,6 +57,10 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promi
           if(anchor.style.width==='0px'&&anchor.style.height==='0px'&&anchor.style.position==='relative'){
             anchor.style.display='inline-block';anchor.style.verticalAlign='top';anchor.style.zIndex='2';
           }
+        }
+        if(body.includes('<!-- SIADocs generated layout -->')){
+          await doc.fonts.ready;
+          paginateGeneratedLetter(doc);
         }
         const pages=Array.from(doc.querySelectorAll<HTMLElement>('.docx-wrapper>section'));
         const wrapper=doc.querySelector<HTMLElement>('.docx-wrapper');

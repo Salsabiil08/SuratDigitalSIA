@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import JSZip from 'jszip';
+import { paginateGeneratedLetter } from '@/lib/paginate-generated-letter';
 import { PDFDocument } from 'pdf-lib';
 import { canonicalLetterheadSvg } from '@/lib/letterhead-preview';
 import { SIG_LOGO_BASE64 } from '@/lib/sig-logo-asset';
@@ -41,7 +42,7 @@ export async function renderFinalPdf(bytes: Uint8Array) {
     await page.setContent('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data: blob:; base-uri \'none\'; form-action \'none\'"><main></main>');
     await page.addScriptTag({content:zipBundle});
     await page.addScriptTag({content:bundle});
-    const count=await page.evaluate(async (base64,logo)=>{
+    await page.evaluate(async (base64,logo)=>{
       const docx=(window as unknown as {docx:{renderAsync:(input:Uint8Array,body:HTMLElement,style:undefined,options:Record<string,boolean>)=>Promise<void>}}).docx;
       await docx.renderAsync(Uint8Array.from(atob(base64),char=>char.charCodeAt(0)),document.querySelector('main')!,undefined,{
         renderComments:false,renderAltChunks:false,useBase64URL:true,ignoreFonts:true,
@@ -68,6 +69,12 @@ export async function renderFinalPdf(bytes: Uint8Array) {
       }
       await document.fonts.ready;
       await Promise.all(Array.from(document.images).map(image=>image.decode()));
+
+    },Buffer.from(bytes).toString('base64'),canonical && header ? canonicalLetterheadSvg(Buffer.from(header).toString('utf8'), hashBytes(header), SIG_LOGO_BASE64) : '');
+    if(body.includes('<!-- SIADocs generated layout -->'))await page.evaluate(paginateGeneratedLetter);
+    const count=await page.evaluate(()=>{
+      const sections=Array.from(document.querySelectorAll<HTMLElement>('.docx-wrapper>section'));
+      if(sections.length>40)throw new Error('Dokumen harus berisi 1 sampai 40 halaman.');
       const layout=document.createElement('style');
       layout.textContent='html,body {margin:0;padding:0;background:white}.docx-wrapper{display:block!important;padding:0!important;background:white!important}.docx-wrapper>section{margin:0!important;box-shadow:none!important;break-after:page}.docx-wrapper>section:last-child{break-after:auto}';
       document.head.append(layout);
@@ -80,7 +87,7 @@ export async function renderFinalPdf(bytes: Uint8Array) {
         layout.append(document.createTextNode('@page '+name+'{size:'+(bounds.width+.1)+'px '+(bounds.height+.1)+'px;margin:0}'));
       }
       return sections.length;
-    },Buffer.from(bytes).toString('base64'),canonical && header ? canonicalLetterheadSvg(Buffer.from(header).toString('utf8'), hashBytes(header), SIG_LOGO_BASE64) : '');
+    });
     const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:15000});
     const parsed=await PDFDocument.load(pdf,{updateMetadata:false});
     if(parsed.getPageCount()!==count)throw new Error('Jumlah halaman PDF berbeda dari pratinjau.');

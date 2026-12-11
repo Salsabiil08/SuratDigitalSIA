@@ -18,7 +18,7 @@ export function PaymentAccountManagement({accounts,banks,save}:{accounts:Account
       {label:'Nomor Rekening',value:account=><span className="font-mono">{account.account_number}</span>},
     ]} searchText={account=>`${account.bankName} ${account.holder_name} ${account.account_number}`} searchLabel="Cari bank, pemilik, atau rekening"
       addLabel="Tambah Rekening" onAdd={()=>setSelected('new')} onEdit={setSelected}/>
-    {selected&&<MasterDialog title={row?'Edit Rekening':'Tambah Rekening'} close={()=>setSelected(null)} save={save}>
+    {selected&&<MasterDialog title={row?'Edit Rekening':'Tambah Rekening'} close={()=>setSelected(null)} save={save} submit={row?'Simpan':'Simpan Rekening'}>
       <input type="hidden" name="id" value={row?.id||''}/>
       {!row?<NewPaymentAccountFields banks={banks.filter(bank=>bank.is_active)}/>:<>
       <Field label="Bank" htmlFor="account-bank" required>

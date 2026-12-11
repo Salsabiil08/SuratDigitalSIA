@@ -33,15 +33,15 @@ async def main():
    first=page.locator('#shared-account option:not([hidden])').first
    assert await first.inner_text()=='Tambah Rekening Baru'
    assert await page.get_by_role('button',name='Tambah Rekening',exact=True).count()==0
-   await page.locator('#shared-account').select_option('bank:mandiri')
+   await page.locator('#shared-account').select_option('new')
    dialog=page.get_by_role('dialog',name='Tambah Rekening')
-   assert await dialog.locator('#new-account-bank').input_value()=='mandiri'
-   await dialog.locator('#new-account-holder').fill('Rekening Baru')
-   await dialog.locator('#new-account-number').fill('000077')
-   await dialog.get_by_role('button',name='Simpan ke Master Rekening',exact=True).click()
+   await dialog.get_by_label('Nama Bank',exact=False).fill('Mandiri')
+   await dialog.get_by_label('Nama Pemilik Rekening',exact=False).fill('Rekening Baru')
+   await dialog.get_by_label('Nomor Rekening',exact=False).fill('000077')
+   await dialog.get_by_role('button',name='Simpan Rekening',exact=True).click()
    await dialog.wait_for(state='hidden')
    assert await page.locator('#shared-account').input_value()=='new-account'
-   assert await page.get_by_role('status').get_by_text('Rekening disimpan ke Master Rekening',exact=False).is_visible()
+   assert await page.get_by_role('status').get_by_text('Rekening berhasil disimpan',exact=False).is_visible()
    assert await page.locator('#item-0').input_value()=='Biaya operasional pengurusan IUP OP'
    selects=page.locator('select');all_ids=await selects.evaluate_all('(els)=>els.map(x=>x.id)')
    # Slot order remains SM then director; position in the document is independent.
@@ -59,16 +59,15 @@ async def main():
    await page.locator('#stored-account-0').select_option('new-account')
    await page.locator('#stored-account-1').select_option('new')
    await dialog.wait_for()
-   assert await dialog.locator('#new-account-bank').input_value()==''
-   await dialog.locator('#new-account-bank').select_option('new')
-   await dialog.locator('#new-account-bank-name').fill('Bank Baru Bersama')
-   await dialog.locator('#new-account-holder').fill('Rekening Rincian')
-   await dialog.locator('#new-account-number').fill('000088')
-   await dialog.get_by_role('button',name='Simpan ke Master Rekening',exact=True).click()
+   assert await dialog.get_by_label('Nama Bank',exact=False).input_value()==''
+   await dialog.get_by_label('Nama Bank',exact=False).fill('BARU BERSAMA')
+   await dialog.get_by_label('Nama Pemilik Rekening',exact=False).fill('Rekening Rincian')
+   await dialog.get_by_label('Nomor Rekening',exact=False).fill('000088')
+   await dialog.get_by_role('button',name='Simpan Rekening',exact=True).click()
    await dialog.wait_for(state='hidden')
    assert await page.locator('#stored-account-0').input_value()=='new-account'
    assert await page.locator('#stored-account-1').input_value()=='new-account-000088'
-   assert 'Bank Baru Bersama' in await page.locator('#stored-account-0 option[value="new-account-000088"]').inner_text()
+   assert 'BARU BERSAMA' in await page.locator('#stored-account-0 option[value="new-account-000088"]').inner_text()
    await page.get_by_role('button',name='Hapus rincian 2',exact=True).click()
    assert await page.locator('#item-1').count()==0
    await page.screenshot(path=str(out/('billing-form-'+name+'.png')),full_page=True)

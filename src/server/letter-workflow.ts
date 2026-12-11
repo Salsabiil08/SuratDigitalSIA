@@ -1,4 +1,4 @@
-import { paymentAccountCatalog } from '@/domain/payment-account-catalog';
+import { normalizeBankName, paymentAccountCatalog } from '@/domain/payment-account-catalog';
 import { displayPositionTitle, positionWithUnit } from '@/domain/person-identity';
 import { getLetterhead, normalizeLetterheadLogos } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
@@ -252,18 +252,19 @@ export async function saveDraft(
     if (!input.billing) throw new Error('Lengkapi rincian pembayaran.');
     const billing = input.billing;
     const selectedBank = banks.find(bank => bank.id === billing.bankId)?.name;
-    const items = billing.sharedPayment === false
+    const paymentItems = billing.sharedPayment === false
       ? billing.items
       : billingItemsWithSharedPayment(billing.sharedPayment===true ? {
           ...billing,
           items:billing.items.map(item=>({...item,payeeName:undefined,bankName:undefined,accountNumber:undefined})),
         } : billing, selectedBank);
+    const items=paymentItems.map(item=>({...item,bankName:normalizeBankName(item.bankName||'')}));
     validateBillingItems(items);
     const first = items[0]!;
     input.billing = {
       ...billing, items, layout:'PAYMENT_REQUEST',
       bankId: billing.sharedPayment === false ? '' : billing.bankId,
-      bankName: billing.sharedPayment === false ? first.bankName : selectedBank || billing.bankName,
+      bankName: billing.sharedPayment === false ? first.bankName : normalizeBankName(selectedBank || billing.bankName || ''),
       accountNumber: first.accountNumber!, accountHolder: first.payeeName!,
     };
     }else input.billing=undefined;
@@ -300,7 +301,7 @@ export async function saveDraft(
       if (!input.billing) throw new Error('Lengkapi rincian pembayaran.');
       const b = input.billing;
       billingData = {
-        bankName: banks.find(x => x.id === b.bankId)?.name || b.bankName || '',
+        bankName: normalizeBankName(banks.find(x => x.id === b.bankId)?.name || b.bankName || ''),
         accountNumber: b.accountNumber,
         accountHolder: b.accountHolder,
         fromTitle: `${signers[0]?.title || 'Senior Manager'} PT Semen Indonesia Aceh`,
