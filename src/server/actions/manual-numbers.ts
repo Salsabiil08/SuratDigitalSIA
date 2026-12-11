@@ -1,4 +1,5 @@
 'use server';
+import {peopleOptions} from '@/server/letter-workflow';
 import {requireUser} from '@/server/auth';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {createHash} from 'node:crypto';
@@ -16,6 +17,14 @@ export async function takeOfficialNumber(input:{type:string;subject:string;sende
   if(!['IN','KRE','Tag'].includes(input.type)||!uuid(input.key)||!uuid(input.sender)||(input.recipient&&!uuid(input.recipient))
     ||!input.subject?.trim()||input.subject.trim().length>500||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)
     ||!['PERMOHONAN','PEMBERITAHUAN','LAPORAN'].includes(input.category))throw new Error('Lengkapi data surat.');
+  if(input.type==='Tag'){
+   const options=await peopleOptions();
+   if(!options.financeUnitId||options.user.unit?.id!==options.financeUnitId)throw new Error('Surat penagihan khusus unit Finance.');
+   const senders=options.people.filter(p=>p.signer&&p.position==='SM'&&p.unitId===options.financeUnitId);
+   const recipients=options.people.filter(p=>p.signer&&p.position==='DIR');
+   if(senders.length!==1||recipients.length!==1||input.sender!==senders[0]!.id||input.recipient!==recipients[0]!.id)throw new Error('Konfigurasi Kepada dan Dari tagihan berubah. Muat ulang halaman.');
+   input={...input,recipientText:undefined};
+  }
   const source=archive instanceof FormData?archive.get('source'):null;
   if(!(source instanceof File)||!source.size||source.size>3*1024*1024)
    throw new Error('Unggah surat PDF atau DOCX dengan ukuran maksimal 3 MB.');
