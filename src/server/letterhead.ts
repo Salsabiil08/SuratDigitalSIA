@@ -260,9 +260,10 @@ export async function getLetterhead(code:string, variant:LetterheadVariant='STAN
     .select('template_path,template_hash,letter_types!inner(code,category)')
     .eq('letter_types.code',code).eq('template_variant',variant).eq('is_active',true).not('template_path','is',null).maybeSingle();
   if(error)throw new Error('Master kop belum dapat dimuat.');
-  if(!data)return undefined;
-  const type=data.letter_types as unknown as {code:string;category:string};
-  return downloadLetterhead(data.template_path,data.template_hash,shouldNormalizeSigLetterhead(type.category,variant));
+  if(!data)throw new Error(`Kop aktif untuk ${code} (${variant}) belum tersedia. Hubungi Super Admin melalui Master Persuratan.`);
+  const bytes=await downloadLetterhead(data.template_path,data.template_hash);
+  await validateLetterhead(bytes);
+  return bytes;
 }
 
 export async function downloadLetterhead(path:string,hash:string,replaceSigLogo=false) {
