@@ -1,8 +1,6 @@
 import { displayPositionTitle, nameWithPosition } from '@/domain/person-identity';
 import {richTextDocx} from './rich-docx';
 import {billingLetterBody} from './billing-docx';
-import fs from 'node:fs';
-import path from 'node:path';
 import JSZip from 'jszip';
 
 export interface SignerInfo {
@@ -56,13 +54,8 @@ function escapeXml(str = ''): string {
  * Menghasilkan file Word (.docx) berbasis template resmi PT Semen Indonesia Aceh (KOP Asli).
  */
 export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: Uint8Array): Promise<Buffer> {
-  const templatePath = path.resolve(process.cwd(), 'public/templates/template-kop-sia.docx');
-
-  if (!masterTemplate && !fs.existsSync(templatePath)) {
-    throw new Error(`Master template KOP tidak ditemukan di ${templatePath}`);
-  }
-
-  const templateBuffer = masterTemplate ?? fs.readFileSync(templatePath);
+  if (!masterTemplate) throw new Error('Master kop aktif belum tersedia. Hubungi Super Admin melalui Master Persuratan.');
+  const templateBuffer = masterTemplate;
   const zip = await JSZip.loadAsync(templateBuffer);
 
   const fontName = 'SIG Text';
@@ -82,18 +75,8 @@ export async function generateLetterDocx(data: LetterDocxData, masterTemplate?: 
   const originalDocXml = (await zip.file('word/document.xml')?.async('string')) || '';
   const sectPrMatch = originalDocXml.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/i);
 
-  const defaultSectPr = `
-    <w:sectPr>
-      <w:headerReference w:type="default" r:id="rId12"/>
-      <w:footerReference w:type="default" r:id="rId13"/>
-      <w:type w:val="continuous"/>
-      <w:pgSz w:w="11906" w:h="16838" w:code="9"/>
-      <w:pgMar w:top="1736" w:right="1133" w:bottom="720" w:left="1276" w:header="706" w:footer="414" w:gutter="0"/>
-      <w:cols w:space="708"/>
-      <w:docGrid w:linePitch="360"/>
-    </w:sectPr>`;
-
-  const sectPrXml = sectPrMatch ? sectPrMatch[0] : defaultSectPr;
+  if (!sectPrMatch) throw new Error('Master kop tidak memiliki konfigurasi halaman Word yang valid.');
+  const sectPrXml = sectPrMatch[0];
 
   // Data variabel surat
   const officialNumber = data.officialNumber || '[Akan terbit melalui sistem SIADocs setelah disetujui]';
