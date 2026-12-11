@@ -31,7 +31,7 @@ begin
  into bank_key from master_bank where id=new.bank_id;
  perform pg_advisory_xact_lock(hashtextextended('master-bank:'||bank_key,0));
  if exists(select 1 from master_payment_accounts a join master_bank b on b.id=a.bank_id
-  where a.id<>new.id and a.account_number=new.account_number and
+  where a.bank_id<>new.bank_id and a.id<>new.id and a.account_number=new.account_number and
    lower(case when b.code~'^[0-9]{6,30}$' then regexp_replace(b.name,' \([^()]+\)$','') else trim(b.name) end)=bank_key) then
    raise exception 'Nomor rekening ini sudah terdaftar pada bank yang sama.';
  end if;
