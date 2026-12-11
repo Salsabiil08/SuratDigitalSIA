@@ -14,5 +14,11 @@ export default async function Page({searchParams}:{searchParams:Promise<{nomor?:
   if(reservation.letter_id)redirect('/surat/'+reservation.letter_id);
   return <TakenNumber id={reservation.id} canCancel={!!reservation.standalone&&reservation.status==='COMPLETED'&&await canCancelTakenNumber(reservation.id)} number={reservation.official_number} cancelled={reservation.status==='CANCELLED'}/>;
  }
- return <TakeNumberForm options={await getWorkflowOptions()}/>;
+ try {
+  const options=await getWorkflowOptions();
+  if(!options.user.position || !options.user.unit)throw new Error('Akun tidak memiliki penugasan aktif.');
+  return <TakeNumberForm options={options}/>;
+ }catch(error){
+  return <RecoveryState title="Formulir tidak dapat dibuka" message={error instanceof Error?error.message:'Coba kembali.'} href="/surat" label="Kembali ke Surat Saya"/>;
+ }
 }

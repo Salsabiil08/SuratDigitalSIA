@@ -35,7 +35,7 @@ export default async function DashboardPage({searchParams}:{searchParams:Promise
         </Card></Link>
         <Link href="/surat?status=NUMBERED" className="block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"><Card className="h-full group p-3 sm:p-3.5 border border-[#EEEEEA] relative overflow-hidden transition-all duration-300 hover:border-emerald-300/80 hover:shadow-lg hover:-translate-y-1 cursor-pointer">
           <div className="absolute top-0 left-0 right-0 h-1 bg-transparent group-hover:bg-gradient-to-r group-hover:from-emerald-500 group-hover:to-teal-500 transition-all duration-300" />
-          <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider group-hover:text-emerald-700 transition-colors">Surat Bernomor</div>
+          <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider group-hover:text-emerald-700 transition-colors">Nomor Aktif</div>
           <div className="text-2xl sm:text-3xl font-extrabold text-neutral-900 mt-1 transition-transform duration-200 group-hover:scale-105 origin-left">{data.numberedCount}</div>
           <div className="text-[11px] text-neutral-400 mt-0.5">Nomor resmi terbit</div>
         </Card></Link>
