@@ -51,5 +51,5 @@ interface RegisterRow {
 
 export function registerCells(row:RegisterRow,index:number) {
   const date=row.letter_date?.split('-').reverse().join('/') ?? null;
-  return [index+1,row.sequence_number,row.official_number,date,row.type_name,row.unit_name,row.sender_name,row.recipient_name,row.subject,row.month,row.year,row.number_status==='CANCELLED'?'Batal':'Diterbitkan'];
+  return [index+1,row.sequence_number,row.official_number,date,row.type_name,row.unit_name,row.sender_name,row.recipient_name,row.subject,row.month,row.year,row.number_status==='CANCELLED'?'Batal':'Aktif'];
 }

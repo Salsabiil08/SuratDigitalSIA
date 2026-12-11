@@ -50,7 +50,7 @@ export default async function NumberRegisterPage({searchParams}: {searchParams:P
       <RegisterPeriodPicker key={'bulan'+filters.p_month} kind="bulan" initial={filters.p_month}/>
       <RegisterPeriodPicker key={'tahun'+filters.p_year} kind="tahun" initial={filters.p_year} years={years}/>
       <Select name="status" className="min-h-0 h-9 text-xs" aria-label="Status nomor" defaultValue={filters.p_status}>
-        <option value="">Semua status</option><option value="ISSUED">Diterbitkan</option><option value="CANCELLED">Batal</option>
+        <option value="">Semua status</option><option value="ISSUED">Aktif</option><option value="CANCELLED">Batal</option>
       </Select>
       <Button type="submit" size="sm">Cari</Button>
     </form>

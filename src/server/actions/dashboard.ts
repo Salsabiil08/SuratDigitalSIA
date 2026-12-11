@@ -40,6 +40,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
       .select('*', { count: 'exact', head: true })
       .eq('status', 'NUMBERED');
 
+    const { count: standaloneCount }=await supabase.from('manual_number_reservations').select('id',{count:'exact',head:true}).eq('standalone',true).eq('status','COMPLETED');
     const { count: waitingSignatureCount } = await supabase
       .from('letters')
       .select('*', { count: 'exact', head: true })
@@ -143,7 +144,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
 
     return {
       draftCount: draftCount || 0,
-      numberedCount: numberedCount || 0,
+      numberedCount: (numberedCount || 0)+(standaloneCount||0),
       waitingSignatureCount: waitingSignatureCount || 0,
       activeDispositionsCount: activeDispositionsCount || 0,
       pendingActions,

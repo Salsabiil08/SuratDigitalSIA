@@ -129,8 +129,8 @@ export function SuratSayaClient({
               <p className="font-mono text-xs break-all">{letter.officialNumber||"Belum terbit"}</p>
               <p className="text-sm break-words">Penerima: {letter.recipientText}</p>
               <p className="text-xs text-neutral-500">{letter.typeName} · {new Date(letter.createdAt).toLocaleDateString("id-ID",{timeZone:"Asia/Jakarta",day:"numeric",month:"short",year:"numeric"})}</p>
-              <div className="flex flex-wrap gap-2"><Chip variant={getStatusChipVariant(letter.status)}>{letter.workflowStatus||STATUS_LABEL[letter.status as LetterStatus]||"Belum diketahui"}</Chip><Chip variant={letter.signatureStatus==="WAITING"?"amber":letter.signatureStatus==="UPLOADED"?"green":"gray"}>{SIGNATURE_STATUS_LABEL[letter.signatureStatus as SignatureStatus]||"Belum diketahui"}</Chip></div>
-              <Link className="inline-flex text-sm text-brand-red underline py-2" href={`/surat/${letter.id}`}>Buka Surat →</Link>
+              <div className="flex flex-wrap gap-2"><Chip variant={getStatusChipVariant(letter.status)}>{letter.workflowStatus||STATUS_LABEL[letter.status as LetterStatus]||"Belum diketahui"}</Chip><Chip variant={letter.signatureStatus==="WAITING"?"amber":letter.signatureStatus==="UPLOADED"?"green":"gray"}>{letter.numberOnly?'Tidak berlaku':SIGNATURE_STATUS_LABEL[letter.signatureStatus as SignatureStatus]||"Belum diketahui"}</Chip></div>
+              <Link className="inline-flex text-sm text-brand-red underline py-2" href={letter.numberOnly?'/surat/ambil-nomor?nomor='+letter.id:'/surat/'+letter.id}>{letter.numberOnly?'Buka Nomor':'Buka Surat'} →</Link>
             </article>)}
           </div>
           <div className="hidden lg:block overflow-x-auto max-h-[calc(100vh-270px)] overflow-y-auto">
@@ -195,13 +195,13 @@ export function SuratSayaClient({
                               : "gray"
                         }
                       >
-                        {SIGNATURE_STATUS_LABEL[
+                        {letter.numberOnly ? 'Tidak berlaku' : SIGNATURE_STATUS_LABEL[
                           letter.signatureStatus as SignatureStatus
                         ] || "Belum diketahui"}
                       </Chip>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Link href={`/surat/${letter.id}`}>
+                      <Link href={letter.numberOnly?'/surat/ambil-nomor?nomor='+letter.id:'/surat/'+letter.id}>
                         <Button variant="ghost" size="sm">
                           Buka &rarr;
                         </Button>
