@@ -225,9 +225,14 @@ export async function validateLetterhead(bytes:Uint8Array) {
   await inspectDocument(bytes,'DOCX',0,[],false,false);
   const zip=await JSZip.loadAsync(bytes);
   const body=await zip.file('word/document.xml')?.async('string');
-  if(!body?.includes('<w:headerReference'))throw new Error('DOCX kop harus menyimpan kop di bagian header Word.');
+  if(!body||!/<w:body\b/.test(body))throw new Error('Struktur DOCX kop tidak valid.');
   const relations=await Promise.all(zip.file(/\.rels$/).map(file=>file.async('string')));
   if(relations.some(xml=>/TargetMode\s*=\s*["']External["']/i.test(xml)))throw new Error('Gunakan kop dengan gambar lokal di dalam DOCX.');
+  for(const xml of relations)for(const [entry] of xml.matchAll(/<Relationship\b[^>]*>/g)){
+    if(!/\/image["']/.test(entry))continue;
+    const target=entry.match(/\bTarget=["']([^"']+)["']/)?.[1];
+    if(target?.startsWith('media/')&&!zip.file('word/'+target))throw new Error('Aset gambar DOCX kop tidak lengkap.');
+  }
 }
 
 /** Remove a machine-specific attached Word template link without changing the visible letterhead. */
@@ -254,16 +259,37 @@ export function shouldNormalizeSigLetterhead(category:string|undefined|null,vari
   return variant==='STANDARD' && (category==='EXTERNAL' || category==='BILLING');
 }
 
+/** Verify that the entire uploaded template can be populated before activation. */
+export async function validateMasterTemplate(bytes:Uint8Array,code:string,variant:LetterheadVariant) {
+  await validateLetterhead(bytes);
+  const {generateLetterDocx}=await import('@/lib/docx-generator');
+  const billing=code==='Tag';
+  const internal=code==='IN';
+  const kind=billing?'BILLING':internal?'INTERNAL':'EXTERNAL';
+  const draft=await generateLetterDocx({
+    officialNumber:'{{OFFICIAL_NUMBER}}',
+    r05:{kind,city:'Kota Uji',senderName:'Pengirim Uji',senderTitle:'Jabatan Pengirim',
+      dispositionRecipientTitle:variant==='WITH_DISPOSITION'?'Jabatan Penerima':undefined},
+    letterDate:'1 Januari 2026',subject:'Perihal Uji',recipientName:'Penerima Uji',recipientPosition:'Jabatan Penerima',
+    recipientOrg:'Instansi Uji',recipientAddress:'Alamat Uji',contentHtml:'<p>Isi surat uji</p>',
+    signers:[{name:'Pejabat Pengirim',title:'Jabatan Pengirim'},{name:'Pejabat Penerima',title:'Jabatan Penerima'}],
+    signatureCount:billing?2:1,signaturePlaceholders:true,
+    billing:billing?{bankName:'Bank Uji',accountHolder:'Pemilik Uji',accountNumber:'0001',fromTitle:'Pengirim Uji',toTitle:'Penerima Uji',
+      items:[{documentNumber:'001',description:'Rincian Uji',amount:1000},{documentNumber:'002',description:'Rincian Uji 2',amount:2000}]}:undefined,
+  },bytes);
+  await inspectDocument(draft,'DOCX',billing?2:1,[]);
+}
+
 export async function getLetterhead(code:string, variant:LetterheadVariant='STANDARD') {
   const db=createAdminClient();
   const {data,error}=await db.from('letter_templates')
-    .select('template_path,template_hash,letter_types!inner(code,category)')
+    .select('id,version,template_path,template_hash,letter_types!inner(code)')
     .eq('letter_types.code',code).eq('template_variant',variant).eq('is_active',true).not('template_path','is',null).maybeSingle();
   if(error)throw new Error('Master kop belum dapat dimuat.');
   if(!data)throw new Error(`Kop aktif untuk ${code} (${variant}) belum tersedia. Hubungi Super Admin melalui Master Persuratan.`);
   const bytes=await downloadLetterhead(data.template_path,data.template_hash);
   await validateLetterhead(bytes);
-  return bytes;
+  return {bytes,id:data.id as string,version:data.version as number,hash:data.template_hash as string};
 }
 
 export async function downloadLetterhead(path:string,hash:string,replaceSigLogo=false) {

@@ -135,7 +135,11 @@ export async function applyDocumentImages(
       throw new Error("Placeholder harus utuh dalam satu teks Word.");
     xml = xml.replace(
       re,
-      drawImageXml(
+      (matched)=>{
+        const text=matched.replace(/^<w:t[^>]*>|<\/w:t>$/g,'');
+        const index=text.indexOf(image.marker);
+        const textRun=(value:string)=>value?'<w:t xml:space="preserve">'+value+'</w:t>':'';
+        return textRun(text.slice(0,index))+drawImageXml(
         key,
         9000 +
           parseInt(
@@ -143,7 +147,8 @@ export async function applyDocumentImages(
             16,
           ),
         pngWidth*scale,pngHeight*scale,overlay,
-      ),
+      )+textRun(text.slice(index+image.marker.length));
+      },
     );
     rels = rels.replace(
       "</Relationships>",
@@ -204,16 +209,18 @@ export async function fillOfficialNumber(
     return Buffer.from(await pdf.save());
   }
   const zip = await JSZip.loadAsync(bytes);
-  let xml = await zip.file("word/document.xml")!.async("string");
-  const originalXml = xml;
   const safe = (number || "BELUM BERNOMOR")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;");
-  xml = xml.replace(/\{\{OFFICIAL_NUMBER\}\}/g, safe);
-  if (blankAreas) xml = xml.replace(/\{\{(?:SIGNATURE_\d+|STAMP)\}\}/g, "");
-  if (xml === originalXml) return Buffer.from(bytes);
-  zip.file("word/document.xml", xml, {
-    date: zip.file("word/document.xml")!.date,
-  });
+  let changed=false;
+  for(const file of zip.file(/^word\/(?:document|header\d+|footer\d+)\.xml$/)){
+    const original=await file.async('string');
+    let xml=original.replace(/\{\{OFFICIAL_NUMBER\}\}/g,()=>safe);
+    if(blankAreas)xml=xml.replace(/\{\{(?:SIGNATURE_\d+|STAMP(?:_\d+)?)\}\}/g,'');
+    if(original===xml)continue;
+    changed=true;
+    zip.file(file.name,xml,{date:file.date});
+  }
+  if(!changed)return Buffer.from(bytes);
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }

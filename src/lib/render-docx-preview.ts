@@ -1,7 +1,7 @@
 import {paginateGeneratedLetter} from './paginate-generated-letter';
-import {canonicalLetterheadSvg} from "./letterhead-preview";
+import {CANONICAL_HEADER_SHA256, LETTERHEAD_SVG} from "./letterhead-preview";
 
-export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promise<()=>void>{
+export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement,exactMaster=false):Promise<()=>void>{
         const doc = frame.contentDocument;
         if (!doc) throw new Error("Pratinjau tidak dapat dimuat.");
         doc.open();
@@ -15,7 +15,7 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promi
           renderComments: false,
           renderAltChunks: false,
           useBase64URL: true,
-          ignoreFonts: true,
+          ignoreFonts: false,
         });
         // Hide technical signing markers in the display copy only; stored bytes remain intact.
         const textNodes=doc.createTreeWalker(doc.body,NodeFilter.SHOW_TEXT);
@@ -26,22 +26,22 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement):Promi
         // Word grouped vector logos are unsupported by docx-preview. Only the exact existing SIA header gets this visual fallback.
         const {default:JSZip}=await import('jszip');
         const zip=await JSZip.loadAsync(await blob.arrayBuffer());
+        const body=await zip.file('word/document.xml')?.async('string')||'';
         // Recognize only the seven-column billing detail grid; metadata/signature tables stay borderless.
         const billingHeaders=['No','No Dokumen','Keterangan','Penerima','Bank','No Rekening','Nominal (Rp)'];
-        for(const table of Array.from(doc.querySelectorAll<HTMLTableElement>('table'))){
+        for(const table of exactMaster||body.includes('<!-- SIADocs master ')?[]:Array.from(doc.querySelectorAll<HTMLTableElement>('table'))){
           const cells=Array.from(table.rows[0]?.cells||[]);
           if(cells.length!==billingHeaders.length || !cells.every((cell,i)=>{const label=cell.textContent?.replace(/\s+/g,' ').trim();return label===billingHeaders[i]||(i===1&&label==='No Document');}))continue;
           table.style.borderCollapse='collapse';
           for(const cell of Array.from(table.querySelectorAll<HTMLTableCellElement>('td,th'))){cell.style.border='0.5pt solid #333333';cell.style.backgroundColor='#ffffff';}
         }
-        const body=await zip.file('word/document.xml')?.async('string')||'';
         const header=await zip.file('word/header1.xml')?.async('uint8array');
         if(header){
           const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(header)))).map(b=>b.toString(16).padStart(2,'0')).join('');
           const rels=await zip.file('word/_rels/document.xml.rels')?.async('string')||'';
           const references=Array.from(body.matchAll(/<w:headerReference\b[^>]*r:id="([^"]+)"/g),m=>m[1]);
           const canonicalReference=references.length>0&&references.every(id=>id==='rId12')&&/<Relationship\b(?=[^>]*Id="rId12")(?=[^>]*Target="header1.xml")[^>]*\/>/.test(rels);
-          const fallback = canonicalReference ? canonicalLetterheadSvg(new TextDecoder().decode(header), digest, '') : "";
+          const fallback = canonicalReference && digest===CANONICAL_HEADER_SHA256 ? LETTERHEAD_SVG : "";
           if(fallback){
             for(const section of Array.from(doc.querySelectorAll<HTMLElement>('.docx-wrapper>section'))){
               const el=section.querySelector('header');if(!el)continue;
