@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { generateLetterDocx } from '@/lib/docx-generator';
+import { generateLetterDocx } from './fixtures/docx-generator';
 import { hasOrganizationSuffix, personOptionLabel } from '@/domain/person-identity';
 
 describe('identitas surat R.05', () => {

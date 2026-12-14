@@ -305,7 +305,9 @@ export async function saveDraft(
         items: b.items,
       };
     }
+    const master=await getLetterhead(input.letterTypeCode,input.letterTypeCode==='IN'&&input.includeDisposition?'WITH_DISPOSITION':'STANDARD');
     bytes = await generateLetterDocx({
+      templateVersion:{id:master.id,version:master.version,hash:master.hash},
       officialNumber: "{{OFFICIAL_NUMBER}}",
       r05: billingData ? {kind:"BILLING",senderName:signers[0]!.name,senderTitle:signers[0]!.title} : officialSender ? {
         kind: input.letterTypeCode === "IN" ? "INTERNAL" : "EXTERNAL",
@@ -326,13 +328,10 @@ export async function saveDraft(
           },
         ),
       subject: input.subject,
-      recipientName: rec?.name ?? input.recipientName,
-      recipientPosition: rec ? (positionWithUnit(rec.title, rec.unitName, rec.position)) : undefined,
-      recipientOrg: rec
-        ? undefined
-        : [input.recipientOrg, input.recipientAddress]
-            .filter(Boolean)
-            .join("\n"),
+      recipientName: signers[1]?.name ?? rec?.name ?? input.recipientName,
+      recipientPosition: billingData ? signers[1]?.title : rec ? (positionWithUnit(rec.title, rec.unitName, rec.position)) : undefined,
+      recipientOrg: rec ? undefined : input.recipientOrg,
+      recipientAddress: rec ? undefined : input.recipientAddress,
       contentHtml: escaped,
       billing: billingData,
       signatureCount: signers.length,
@@ -340,7 +339,7 @@ export async function saveDraft(
       signerName: signers[0]?.name || user.fullName,
       signerTitle: signers[0]?.title || user.unit?.name,
       signaturePlaceholders: true,
-    },await getLetterhead(input.letterTypeCode, input.letterTypeCode === 'IN' && input.includeDisposition ? 'WITH_DISPOSITION' : 'STANDARD'));
+    },master.bytes);
     format = "DOCX";
   }
   const numberOnlyImport=input.source==="UPLOAD" && !input.manualNumberId;

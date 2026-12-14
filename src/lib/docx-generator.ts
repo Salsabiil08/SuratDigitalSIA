@@ -1,5 +1,6 @@
 import { displayPositionTitle, nameWithPosition } from '@/domain/person-identity';
 import {terbilangRupiah} from '../domain/terbilang';
+import {richTextDocx} from './rich-docx';
 import JSZip from 'jszip';
 
 export interface SignerInfo {
@@ -31,6 +32,8 @@ export interface LetterDocxData {
   recipientName?: string;
   recipientPosition?: string;
   recipientOrg?: string;
+  recipientAddress?: string;
+  templateVersion?: {id:string;version:number;hash:string};
   contentHtml?: string;
   contentText?: string;
   signerName?: string;
@@ -69,6 +72,7 @@ function fill(xml:string,values:Values,seen:Set<string>){
     parts[i]=parts[i]!.slice(0,Math.max(0,m.start-a))+(m.start>=a?(values[m.key]??''):'')+parts[i]!.slice(Math.min(b-a,m.end-a));
    }
   }
+  if(!matches.length)return p;
   let i=0;
   return p.replace(texts,()=>'<w:t xml:space="preserve">'+escapeXml(parts[i++]??'').replace(/\r?\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t>');
  });
@@ -81,15 +85,16 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  if(!xml)throw new Error('Struktur DOCX master tidak valid.');
  const number=data.officialNumber||'{{OFFICIAL_NUMBER}}';
  const sender=data.r05?.senderName||data.signerName||'';
- const title=displayPositionTitle(data.r05?.senderTitle||data.signerTitle||'')||'';
+ const title=data.r05?.senderTitle||displayPositionTitle(data.signerTitle||'')||'';
  const recipient=data.recipientName||'';
  const position=data.recipientPosition||'';
  const body=data.contentText??htmlText(data.contentHtml||'');
- const city=data.r05?.city||'Aceh Besar';
+ const city=data.r05?.city||'';
  const date=data.letterDate||'';
  const signature=(n:number)=>data.signaturePlaceholders&&(data.signatureCount||0)>=n?'{{SIGNATURE_'+n+'}}':'';
- const stamp=data.signaturePlaceholders&&data.signatureCount?'{{STAMP}}':'';
+ const stamp=data.signaturePlaceholders&&data.signatureCount?(data.billing?'{{STAMP_2}}':'{{STAMP}}'):'';
  const org=(data.recipientOrg||'').split('\n');
+ const bodyKeys=['[Isi Surat]','{{ISI_SURAT}}','{{body}}'];
  const v:Values={
  '{{OFFICIAL_NUMBER}}':number,'{{NOMOR_SURAT}}':number,'{{letter_number}}':number,
  '[Kota]':city,'{{KOTA}}':city,'{{city}}':city,'[Tanggal Surat]':date,'{{TANGGAL}}':date,'{{letter_date}}':date,
@@ -98,16 +103,27 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  '[Perihal Surat]':data.subject||'','{{PERIHAL_SURAT}}':data.subject||'','{{subject}}':data.subject||'',
  '[Isi Surat]':body,'{{ISI_SURAT}}':body,'{{PENUTUP_SURAT}}':'','{{body}}':body,
  '[Nama Pengirim Resmi]':sender,'{{JABATAN_PENERIMA_DISPOSISI}}':data.r05?.dispositionRecipientTitle||'',
- '{{recipient_name}}':recipient,'{{recipient_company}}':org[0]||'','{{recipient_address}}':org.slice(1).join('\n'),
+ '{{recipient_name}}':recipient,'{{recipient_company}}':org[0]||'','{{recipient_address}}':data.recipientAddress??org.slice(1).join('\n'),
  '{{attachment_count}}':String(data.attachmentCount??0),'{{sender_name}}':sender,'{{sender_position}}':title,
- '{{signature}}':signature(1),'{{stamp}}':stamp
+ '{{signature}}':signature(1),'{{stamp}}':stamp,
+ '[Lampiran]':String(data.attachmentCount??0),'[Nama Perusahaan/Instansi]':org[0]||'','[Alamat Penerima]':data.recipientAddress??org.slice(1).join('\n'),
+ '[Nama Penandatangan]':data.signers?.[0]?.name||data.signerName||sender,
+ '[Jabatan Penandatangan]':data.signers?.[0]?.title||data.signerTitle||title,
+ '{{signer_name}}':data.signers?.[0]?.name||data.signerName||sender,
+ '{{signer_position}}':data.signers?.[0]?.title||data.signerTitle||title,
+ '{{signature_1}}':signature(1),'{{signature_2}}':signature(2),
+ '{{stamp_1}}':signature(1)?'{{STAMP_1}}':'','{{stamp_2}}':signature(2)?'{{STAMP_2}}':''
  };
  const seen=new Set<string>();
+ for(const n of [1,2])v['{{SIGNATURE_'+n+'}}']=signature(n);
+ v['{{STAMP}}']=stamp;
+ for(const n of [1,2])v['{{STAMP_'+n+'}}']=signature(n)?'{{STAMP_'+n+'}}':'';
  if(data.billing){
   const b=data.billing;
   const total=b.items.reduce((s,i)=>s+Math.round(Number(i.amount)*100),0)/100;
   const money=(n:number)=>n.toLocaleString('id-ID',{maximumFractionDigits:2});
   Object.assign(v,{'{{payment_bank}}':Array.from(new Set(b.items.map(i=>i.bankName||b.bankName))).join(', '),
+   '{{payment_holder}}':b.accountHolder,'{{payment_account_number}}':b.accountNumber,
    '{{total_amount}}':money(total),'{{amount_in_words}}':terbilangRupiah(total),
    '{{director_name}}':data.signers?.[1]?.name||'','{{finance_manager_name}}':data.signers?.[0]?.name||'',
    '{{director_signature}}':signature(2),'{{finance_manager_signature}}':signature(1),
@@ -116,20 +132,56 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
   xml=xml.replace(/<w:tr(?=[\s>])[^>]*>[\s\S]*?<\/w:tr>/g,row=>{
    if(!plain(row).includes('{{#billing_items}}'))return row;
    rows++;
+   if(!['{{item.no}}','{{item.document_no}}','{{item.description}}','{{item.recipient}}','{{item.bank}}','{{item.account_number}}','{{item.amount}}','{{/billing_items}}'].every(token=>plain(row).includes(token)))throw new Error('Baris rincian DOCX tagihan belum memiliki semua placeholder wajib.');
    return b.items.map((item,i)=>fill(row,{'{{#billing_items}}':'','{{/billing_items}}':'','{{item.no}}':String(i+1),
-    '{{item.document_no}}':item.documentNumber||'','{{item.description}}':item.description||'','{{item.recipient}}':item.payeeName||b.accountHolder,
+    '{{item.document_no}}':item.documentNumber||'','{{item.description}}':item.description||'','{{item.recipient}}':item.payeeName||b.accountHolder,'{{item.holder}}':item.payeeName||b.accountHolder,
     '{{item.bank}}':item.bankName||b.bankName,'{{item.account_number}}':item.accountNumber||b.accountNumber,'{{item.amount}}':money(Number(item.amount))},seen)).join('');
   });
   if(rows!==1)throw new Error('Master tagihan harus memiliki satu baris placeholder billing_items.');
  }
+ if(data.contentHtml&&data.contentText===undefined&&!data.billing){
+  // A standalone body token is an editable paragraph prototype. Keep the
+  // master's paragraph and default run styling while retaining authored emphasis.
+  const rich=Array.from(richTextDocx(data.contentHtml).matchAll(paragraphs),match=>match[0]);
+  if(rich.length)xml=xml.replace(paragraphs,p=>{
+   const key=bodyKeys.find(token=>plain(p).trim()===token);
+   if(!key||/<w:(?:drawing|pict|object)\b/.test(p))return p;
+   seen.add(key);
+   const start=p.match(/^<w:p(?=[\s>])[^>]*>/)?.[0]||'<w:p>';
+   const paragraphStyle=p.match(/<w:pPr(?=[\s>])[^>]*>[\s\S]*?<\/w:pPr>/)?.[0]||'';
+   const runStyle=(p.match(/<w:rPr(?=[\s>])[^>]*>([\s\S]*?)<\/w:rPr>/)?.[1]||'');
+   return rich.map(rendered=>start+paragraphStyle+rendered.replace(/^<w:p>.*?<\/w:pPr>/s,'').replace(/<\/w:p>$/,'')
+    .replace(/<w:rPr>([\s\S]*?)<\/w:rPr>/g,(_,props:string)=>{
+      const emphasis=props.replace(/<w:(?:rFonts|sz|szCs)\b[^>]*\/>/g,'');
+      const inherited=runStyle.replace(/<w:(b|i|u|strike)\b[^>]*\/>/g,(markup,tag:string)=>emphasis.includes('<w:'+tag)?'':markup);
+      return '<w:rPr>'+inherited+emphasis+'</w:rPr>';
+    })+'</w:p>').join('');
+  });
+ }
+ const sourceTokens=new Set<string>();
+ const inspect=(source:string)=>{for(const paragraph of source.matchAll(paragraphs)){
+  for(const token of plain(paragraph[0]).matchAll(/\{\{\s*[#/]?[\w.]+\s*\}\}/g))sourceTokens.add(token[0]);
+ }};
+ // The row prototype is consumed above. Its placeholders must also be validated.
+ const originalDocument=await zip.file('word/document.xml')!.async('string');
+ inspect(originalDocument);
  xml=fill(xml,v,seen);
+ for(const file of zip.file(/^word\/(?:header|footer)\d+\.xml$/)){
+  const source=await file.async('string');
+  inspect(source);
+  const replaced=fill(source,v,seen);
+  if(replaced!==source)zip.file(file.name,replaced);
+ }
+ const unknown=[...sourceTokens].filter(key=>!seen.has(key));
+ if(unknown.length)throw new Error('Placeholder DOCX tidak dikenali: '+unknown.slice(0,8).join(', ')+'.');
  if(!['{{OFFICIAL_NUMBER}}','{{NOMOR_SURAT}}','{{letter_number}}'].some(k=>seen.has(k)))throw new Error('Master kop tidak memiliki placeholder nomor surat.');
  if(!data.billing&&!['[Isi Surat]','{{ISI_SURAT}}','{{body}}'].some(k=>seen.has(k)))throw new Error('Master kop tidak memiliki placeholder isi surat.');
  if(data.signaturePlaceholders)for(let n=1;n<=(data.signatureCount||0);n++){
   const marker='{{SIGNATURE_'+n+'}}';
   if(!xml.includes(marker)){
-   if(data.r05?.kind!=='INTERNAL')throw new Error('Master kop tidak memiliki area tanda tangan yang diperlukan.');
-   const nameToken=seen.has('[Nama Pengirim Resmi]')?'[Nama Pengirim Resmi]':'{{NAMA_PENGIRIM}}';
+   const externalLegacy=data.r05?.kind==='EXTERNAL'&&seen.has('[Nama Penandatangan]');
+   if(data.r05?.kind!=='INTERNAL'&&!externalLegacy)throw new Error('Master kop tidak memiliki area tanda tangan yang diperlukan.');
+   const nameToken=externalLegacy?'[Nama Penandatangan]':seen.has('[Nama Pengirim Resmi]')?'[Nama Pengirim Resmi]':'{{NAMA_PENGIRIM}}';
    // Internal masters reserve the space immediately before the sender name.
    const original=await zip.file('word/document.xml')!.async('string');
    const candidates=Array.from(original.matchAll(paragraphs)).filter(p=>plain(p[0]).includes(nameToken));
@@ -143,6 +195,18 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
    xml=xml.slice(0,index)+block+xml.slice(index+filled.length);
   }
  }
- zip.file('word/document.xml',xml);
+ // Preserve an explicit legacy billing stamp in its master position. Where an
+ // old template has no separate stamp slot, put the marker beside its signature.
+ if(data.signaturePlaceholders)for(let i=1;i<=(data.signatureCount||0);i++){
+  const sign='{{SIGNATURE_'+i+'}}';
+  const marker=data.billing?'{{STAMP_'+i+'}}':'{{STAMP}}';
+  if(xml.includes(marker))continue;
+  xml=xml.replace(texts,(element,text:string)=>text.includes(sign)
+   ?element.replace(sign,marker+'</w:t><w:t xml:space="preserve">'+sign):element);
+ }
+ const provenance=data.templateVersion;
+ const revision=provenance&&/^[a-f0-9-]{36}$/i.test(provenance.id)&&Number.isSafeInteger(provenance.version)&&/^[a-f0-9]{64}$/i.test(provenance.hash)
+  ? '<!-- SIADocs master '+provenance.id+' '+provenance.version+' '+provenance.hash+' -->' : '';
+ zip.file('word/document.xml',xml.replace(/<w:body(?:\s[^>]*)?>/,tag=>tag+'<!-- SIADocs generated layout -->'+revision));
  return zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'});
 }

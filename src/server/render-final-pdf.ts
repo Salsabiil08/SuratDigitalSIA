@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import JSZip from 'jszip';
 import { paginateGeneratedLetter } from '@/lib/paginate-generated-letter';
 import { PDFDocument } from 'pdf-lib';
-import { canonicalLetterheadSvg } from '@/lib/letterhead-preview';
+import { CANONICAL_HEADER_SHA256, LETTERHEAD_SVG } from '@/lib/letterhead-preview';
 import { hashBytes } from '@/server/letter-workflow';
 
 const browserScripts = join(process.cwd(), 'node_modules');
@@ -44,7 +44,7 @@ export async function renderFinalPdf(bytes: Uint8Array) {
     await page.evaluate(async (base64,logo)=>{
       const docx=(window as unknown as {docx:{renderAsync:(input:Uint8Array,body:HTMLElement,style:undefined,options:Record<string,boolean>)=>Promise<void>}}).docx;
       await docx.renderAsync(Uint8Array.from(atob(base64),char=>char.charCodeAt(0)),document.querySelector('main')!,undefined,{
-        renderComments:false,renderAltChunks:false,useBase64URL:true,ignoreFonts:true,
+        renderComments:false,renderAltChunks:false,useBase64URL:true,ignoreFonts:false,
       });
       const sections=Array.from(document.querySelectorAll<HTMLElement>('.docx-wrapper>section'));
       if(sections.length<1||sections.length>40) throw new Error('Dokumen harus berisi 1 sampai 40 halaman.');
@@ -69,7 +69,7 @@ export async function renderFinalPdf(bytes: Uint8Array) {
       await document.fonts.ready;
       await Promise.all(Array.from(document.images).map(image=>image.decode()));
 
-    },Buffer.from(bytes).toString('base64'),canonical && header ? canonicalLetterheadSvg(Buffer.from(header).toString('utf8'), hashBytes(header), '') : '');
+    },Buffer.from(bytes).toString('base64'),canonical && header && hashBytes(header)===CANONICAL_HEADER_SHA256 ? LETTERHEAD_SVG : '');
     if(body.includes('<!-- SIADocs generated layout -->'))await page.evaluate(paginateGeneratedLetter);
     const count=await page.evaluate(()=>{
       const sections=Array.from(document.querySelectorAll<HTMLElement>('.docx-wrapper>section'));

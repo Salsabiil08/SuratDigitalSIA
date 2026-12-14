@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { requireSuperAdmin } from '@/server/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { storeBytes } from '@/server/letter-workflow';
-import { sanitizeLetterhead, validateLetterhead, validateDispositionLetterhead } from '@/server/letterhead';
+import { sanitizeLetterhead, validateMasterTemplate } from '@/server/letterhead';
 import { MasterLetterManagement, type LetterheadVersion } from '../master-surat/management-client';
 
 async function publish(form:FormData) {
@@ -16,15 +16,15 @@ async function publish(form:FormData) {
     return {error:'Pilih berkas DOCX kop maksimal 3 MB dengan nama yang valid.'};
   try {
     const bytes=await sanitizeLetterhead(new Uint8Array(await file.arrayBuffer()));
-    if(variant==='WITH_DISPOSITION')await validateDispositionLetterhead(bytes);else await validateLetterhead(bytes);
+    await validateMasterTemplate(bytes,jenis,variant as 'STANDARD'|'WITH_DISPOSITION');
     const document=await storeBytes(actor.id,bytes,'DOCX');
     const db=createAdminClient();
     const {error}=variant==='WITH_DISPOSITION'
       ? await db.rpc('publish_letterhead_variant_named',{p_actor:actor.id,p_type:jenis,p_variant:variant,p_path:document.path,p_hash:document.hash,p_filename:file.name})
       : await db.rpc('publish_letterhead_named',{p_actor:actor.id,p_type:jenis,p_path:document.path,p_hash:document.hash,p_filename:file.name});
-    if(error)return {error:'Kop belum dapat diaktifkan. Coba lagi.'};
+    if(error){await db.storage.from('letter-documents').remove([document.path]);return {error:'Kop belum dapat diaktifkan. Coba lagi.'};}
   } catch(error) {
-    return {error:error instanceof Error && /DOCX kop|gambar lokal|dokumen|DOCX/i.test(error.message)
+    return {error:error instanceof Error && /DOCX|gambar lokal|dokumen|placeholder|master kop|pengesahan internal/i.test(error.message)
       ? error.message : 'Berkas DOCX belum dapat diproses.'};
   }
   revalidatePath('/admin/persuratan');
@@ -46,5 +46,14 @@ export async function LetterheadSection() {
       uploadedAt:event?.occurred_at||null,
       uploadedBy:(event?.profiles as unknown as {full_name:string}|null)?.full_name||null};
   });
-  return <MasterLetterManagement versions={versions} publish={publish}/>;
+  return <>
+    <details className="rounded-xl border bg-white p-4 text-sm">
+      <summary className="cursor-pointer font-semibold">Panduan placeholder DOCX</summary>
+      <p className="mt-2">Pertahankan tata letak di Word. Letakkan <code>{'{{body}}'}</code> pada paragraf tersendiri. Gunakan satu baris contoh untuk rincian tagihan.</p>
+      <p className="mt-2"><strong>Umum</strong> <code>{'{{letter_number}}, {{city}}, {{letter_date}}, {{recipient_name}}, {{JABATAN_PENERIMA}}, {{recipient_company}}, {{recipient_address}}, {{sender_name}}, {{sender_position}}, {{attachment_count}}, {{subject}}, {{body}}'}</code></p>
+      <p className="mt-2"><strong>Tagihan</strong> <code>{'{{#billing_items}}, {{item.no}}, {{item.document_no}}, {{item.description}}, {{item.recipient}}, {{item.bank}}, {{item.account_number}}, {{item.amount}}, {{/billing_items}}, {{total_amount}}, {{amount_in_words}}'}</code></p>
+      <p className="mt-2"><strong>Pengesahan dan disposisi</strong> <code>{'{{signer_name}}, {{signer_position}}, {{signature_1}}, {{signature_2}}, {{stamp}}, {{stamp_1}}, {{stamp_2}}, {{JABATAN_PENERIMA_DISPOSISI}}'}</code></p>
+    </details>
+    <MasterLetterManagement versions={versions} publish={publish}/>
+  </>;
 }

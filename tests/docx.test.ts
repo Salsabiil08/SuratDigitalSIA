@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { generateLetterDocx } from '../src/lib/docx-generator';
+import { generateLetterDocx } from './fixtures/docx-generator';
 
 describe('Docx Generator with Master Kop Surat & Font SIG', () => {
   it('berhasil menghasilkan berkas Word (.docx) dengan kop surat resmi SIG', async () => {

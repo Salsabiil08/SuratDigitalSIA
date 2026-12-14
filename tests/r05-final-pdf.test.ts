@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest';
 import {PDFDocument} from 'pdf-lib';
-import {generateLetterDocx} from '../src/lib/docx-generator';
+import {generateLetterDocx} from './fixtures/docx-generator';
 vi.mock('@/server/letter-workflow',async()=>{
   const {createHash}=await import('node:crypto');
   return {hashBytes:(input:Uint8Array)=>createHash('sha256').update(input).digest('hex')};

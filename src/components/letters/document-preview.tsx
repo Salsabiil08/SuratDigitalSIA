@@ -52,7 +52,7 @@ export function DocumentPreview({
         if (format === 'PDF') {setPdfBlob(blob);return;}
         if (!frame.current) return;
         const {renderDocxInFrame}=await import('@/lib/render-docx-preview');
-        const stopFit=await renderDocxInFrame(blob,frame.current);
+        const stopFit=await renderDocxInFrame(blob,frame.current,url.startsWith('/api/admin/kop/'));
         if (alive) {stopDocxFit=stopFit;onLoaded?.();}
         else stopFit();
       } catch (e) {

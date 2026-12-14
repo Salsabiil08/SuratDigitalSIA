@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import JSZip from "jszip";
-import { generateLetterDocx } from "../src/lib/docx-generator";
+import { generateLetterDocx } from "./fixtures/docx-generator";
 import {
   inspectDocument,
   applyDocumentImages,

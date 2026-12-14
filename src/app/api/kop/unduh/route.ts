@@ -11,7 +11,7 @@ export async function GET(request:Request) {
     const variant=new URL(request.url).searchParams.get('variant')==='WITH_DISPOSITION'&&code==='IN'?'WITH_DISPOSITION':'STANDARD';
     const docxBuffer=await getLetterhead(code,variant);
 
-    return new NextResponse(new Uint8Array(docxBuffer), {
+    return new NextResponse(new Uint8Array(docxBuffer.bytes), {
       status: 200,
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
