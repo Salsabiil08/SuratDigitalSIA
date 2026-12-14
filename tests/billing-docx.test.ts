@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import {mkdir,writeFile} from 'node:fs/promises';
 import JSZip from 'jszip';
-import {generateLetterDocx} from '../src/lib/docx-generator';
+import {generateLetterDocx} from './fixtures/docx-generator';
 import {inspectDocument,applyDocumentImages,fillOfficialNumber} from '../src/lib/letter-document';
 import {validateBillingItems} from '../src/domain/billing';
 const item={documentNumber:'1900000110',description:'Biaya operasional pengurusan perpanjangan IUP OP kegiatan MPP Peduli Layanan Terpadu',payeeName:'Penerima Pengujian',bankName:'BSI',accountNumber:'7636363008',amount:10000000};

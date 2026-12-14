@@ -5,7 +5,7 @@ import {
   plainTextHtml,
   letterText,
 } from "../src/domain/rich-text";
-import { generateLetterDocx } from "../src/lib/docx-generator";
+import { generateLetterDocx } from "./fixtures/docx-generator";
 describe("Format isi surat yang aman dan tersimpan dalam dokumen", () => {
   it("menghapus konten aktif dan atribut berbahaya, mempertahankan format yang diizinkan", () => {
     const safe = sanitizeLetterHtml(

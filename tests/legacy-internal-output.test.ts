@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import JSZip from 'jszip';
 import {readFileSync} from 'node:fs';
-import {generateLetterDocx} from '../src/lib/docx-generator';
+import {generateLetterDocx} from './fixtures/docx-generator';
 import {correctLegacyInternalOutput} from '../src/lib/legacy-internal-output';
 const heading='<!-- Ruang Tanda Tangan Sesuai Jumlah Penandatangan (0, 1, atau 2) -->';
 const marker='<!-- 0 Tanda Tangan: Surat Internal (Hanya Unit Pengirim, Tanpa Pengesahan Pejabat) -->';

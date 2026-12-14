@@ -2,7 +2,7 @@ import {it,expect} from 'vitest';
 import {mkdir,writeFile} from 'node:fs/promises';
 import JSZip from 'jszip';
 import {PDFDocument} from 'pdf-lib';
-import {generateLetterDocx} from '../src/lib/docx-generator';
+import {generateLetterDocx} from './fixtures/docx-generator';
 import {applyDocumentImages} from '../src/lib/letter-document';
 import {CANONICAL_HEADER_SHA256} from '../src/lib/letterhead-preview';
 import {createHash} from 'node:crypto';

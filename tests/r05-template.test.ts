@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
-import { generateLetterDocx, type LetterDocxData } from '../src/lib/docx-generator';
+import { generateLetterDocx, type LetterDocxData } from './fixtures/docx-generator';
 
 async function documentXml(data: LetterDocxData) {
   const zip = await JSZip.loadAsync(await generateLetterDocx(data));
