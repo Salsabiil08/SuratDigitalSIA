@@ -92,7 +92,7 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  const city=data.r05?.city||'';
  const date=data.letterDate||'';
  const signature=(n:number)=>data.signaturePlaceholders&&(data.signatureCount||0)>=n?'{{SIGNATURE_'+n+'}}':'';
- const stamp=data.signaturePlaceholders&&data.signatureCount?'{{STAMP}}':'';
+ const stamp=data.signaturePlaceholders&&data.signatureCount?(data.billing?'{{STAMP_2}}':'{{STAMP}}'):'';
  const org=(data.recipientOrg||'').split('\n');
  const bodyKeys=['[Isi Surat]','{{ISI_SURAT}}','{{body}}'];
  const v:Values={
@@ -106,6 +106,9 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  '{{recipient_name}}':recipient,'{{recipient_company}}':org[0]||'','{{recipient_address}}':data.recipientAddress??org.slice(1).join('\n'),
  '{{attachment_count}}':String(data.attachmentCount??0),'{{sender_name}}':sender,'{{sender_position}}':title,
  '{{signature}}':signature(1),'{{stamp}}':stamp,
+ '[Lampiran]':String(data.attachmentCount??0),'[Nama Perusahaan/Instansi]':org[0]||'','[Alamat Penerima]':data.recipientAddress??org.slice(1).join('\n'),
+ '[Nama Penandatangan]':data.signers?.[0]?.name||data.signerName||sender,
+ '[Jabatan Penandatangan]':data.signers?.[0]?.title||data.signerTitle||title,
  '{{signer_name}}':data.signers?.[0]?.name||data.signerName||sender,
  '{{signer_position}}':data.signers?.[0]?.title||data.signerTitle||title,
  '{{signature_1}}':signature(1),'{{signature_2}}':signature(2),
@@ -176,8 +179,9 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  if(data.signaturePlaceholders)for(let n=1;n<=(data.signatureCount||0);n++){
   const marker='{{SIGNATURE_'+n+'}}';
   if(!xml.includes(marker)){
-   if(data.r05?.kind!=='INTERNAL')throw new Error('Master kop tidak memiliki area tanda tangan yang diperlukan.');
-   const nameToken=seen.has('[Nama Pengirim Resmi]')?'[Nama Pengirim Resmi]':'{{NAMA_PENGIRIM}}';
+   const externalLegacy=data.r05?.kind==='EXTERNAL'&&seen.has('[Nama Penandatangan]');
+   if(data.r05?.kind!=='INTERNAL'&&!externalLegacy)throw new Error('Master kop tidak memiliki area tanda tangan yang diperlukan.');
+   const nameToken=externalLegacy?'[Nama Penandatangan]':seen.has('[Nama Pengirim Resmi]')?'[Nama Pengirim Resmi]':'{{NAMA_PENGIRIM}}';
    // Internal masters reserve the space immediately before the sender name.
    const original=await zip.file('word/document.xml')!.async('string');
    const candidates=Array.from(original.matchAll(paragraphs)).filter(p=>plain(p[0]).includes(nameToken));
@@ -190,6 +194,15 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
    const block=filled.replace(/<w:r(?=[\s>])[^>]*>/,m=>run+m);
    xml=xml.slice(0,index)+block+xml.slice(index+filled.length);
   }
+ }
+ // Preserve an explicit legacy billing stamp in its master position. Where an
+ // old template has no separate stamp slot, put the marker beside its signature.
+ if(data.signaturePlaceholders)for(let i=1;i<=(data.signatureCount||0);i++){
+  const sign='{{SIGNATURE_'+i+'}}';
+  const marker=data.billing?'{{STAMP_'+i+'}}':'{{STAMP}}';
+  if(xml.includes(marker))continue;
+  xml=xml.replace(texts,(element,text:string)=>text.includes(sign)
+   ?element.replace(sign,marker+'</w:t><w:t xml:space="preserve">'+sign):element);
  }
  const provenance=data.templateVersion;
  const revision=provenance&&/^[a-f0-9-]{36}$/i.test(provenance.id)&&Number.isSafeInteger(provenance.version)&&/^[a-f0-9]{64}$/i.test(provenance.hash)

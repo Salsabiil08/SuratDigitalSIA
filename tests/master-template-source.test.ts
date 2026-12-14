@@ -67,3 +67,18 @@ describe('Master DOCX as the document source',()=>{
    await fixture('<w:tbl>'+row(['{{#billing_items}}{{/billing_items}}'])+'</w:tbl>'))).rejects.toThrow(/rincian DOCX/);
  });
 });
+
+it('materializes the number in header and body and clears unused signing markers',async()=>{
+ const {fillOfficialNumber}=await import('@/lib/letter-document');
+ const base=await fixture(p('{{body}}')+p('TTD {{signature_1}} {{stamp_1}}'));
+ const zip=await JSZip.loadAsync(base);
+ const header=await zip.file('word/header1.xml')!.async('string');
+ zip.file('word/header1.xml',header.replace(/<\/w:hdr>/,p('{{letter_number}}')+'</w:hdr>'));
+ const output=await generateLetterDocx({...example,officialNumber:'{{OFFICIAL_NUMBER}}',signatureCount:1,signaturePlaceholders:true},await zip.generateAsync({type:'nodebuffer'}));
+ const numbered=await JSZip.loadAsync(await fillOfficialNumber(output,'DOCX','TEST-002',true));
+ expect(await numbered.file('word/header1.xml')!.async('string')).toContain('TEST-002');
+ const body=await numbered.file('word/document.xml')!.async('string');
+ expect(body).toContain('TEST-002');
+ expect(body).not.toMatch(/\{\{(?:OFFICIAL_NUMBER|SIGNATURE_1|STAMP_1)\}\}/);
+ expect(body).toContain('TTD ');
+});
