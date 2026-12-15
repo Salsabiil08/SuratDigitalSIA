@@ -67,7 +67,7 @@ it('returns each result to the direct reviewer and completes only after the root
  expect((await db.query('select status from dispositions where id=$1',[task])).rows).toEqual([{status:'IN_PROGRESS'}]);
  await action(gm,'SUBMIT',task);
  await action(dir,'ACCEPT',task);
- const {rows}=await db.query('select status,letter_id from dispositions where id in($1,$2,$3)',[task,toSm,toStaff]);
+ const {rows}=await db.query<{status:string;letter_id:string}>('select status,letter_id from dispositions where id in($1,$2,$3)',[task,toSm,toStaff]);
  expect(rows.every(row=>row.status==='DONE')).toBe(true);
  expect(new Set(rows.map(row=>row.letter_id)).size).toBe(1);
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[accounting]);
