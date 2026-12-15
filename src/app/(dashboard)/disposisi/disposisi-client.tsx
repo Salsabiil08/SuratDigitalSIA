@@ -1,5 +1,6 @@
 "use client";
 
+import { letterFilename } from '@/domain/letter-filename';
 import { nameWithPosition } from "@/domain/person-identity";
 import {DispositionStatusBanner} from '@/components/letters/disposition-status-banner';
 import {startLiveUpdates} from '@/domain/live-updates';
@@ -73,6 +74,33 @@ export function DisposisiClient({
   const [syncError,setSyncError]=useState('');
   const [loadFailed,setLoadFailed]=useState(!!initialError);
   useEffect(()=>{let alive=true;const stop=startLiveUpdates({poll:true,blocked:()=>pauseRefresh.current,onError:()=>{if(alive)setSyncError('Pembaruan disposisi tertunda. Data terakhir tetap ditampilkan.');},refresh:async()=>{const res=await getDispositionsAction(sourceLetterId);if(!res.success)throw new Error(res.error);if(alive){setData(res.data);setLoadFailed(false);setSyncError('');setMessage(previous=>previous===initialError?'':previous);}}}, {window,document,navigator});return()=>{alive=false;stop();};},[sourceLetterId,initialError]);
+  const downloadInProgress=useRef(false);
+  const [downloading,setDownloading]=useState(false);
+  async function downloadResult(task:DispositionItem){
+    if(downloadInProgress.current)return;
+    downloadInProgress.current=true;
+    setDownloading(true);
+    setMessage("");
+    try{
+      const response=await fetch(`/api/dispositions/${task.id}/result`);
+      if(!response.ok)throw new Error(response.status===422?(await response.text())||"Hasil disposisi belum dapat diunduh.":"Hasil disposisi belum dapat diunduh.");
+      if(!response.headers.get("Content-Type")?.includes("application/pdf"))throw new Error("Berkas PDF belum dapat diunduh. Periksa sesi masuk Anda.");
+      const url=URL.createObjectURL(await response.blob());
+      const link=document.createElement("a");
+      link.href=url;
+      link.download=letterFilename(task.subject,"PDF",true);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(error){
+      setMessageKind("error");
+      setMessage(error instanceof Error?error.message:"Hasil disposisi belum dapat diunduh.");
+    }finally{
+      downloadInProgress.current=false;
+      setDownloading(false);
+    }
+  }
   async function refresh() {
     const res = await getDispositionsAction(sourceLetterId);
     if (!res.success) throw new Error(res.error);
@@ -315,7 +343,7 @@ export function DisposisiClient({
           {d.canDecide && <Button size="sm" onClick={() => {
             setDecision("APPROVED"); setDecisionNote(""); setAssignee(""); setDecisionTask(d);
           }}>Berikan Keputusan</Button>}
-          {d.requestDecision && !d.archivedReason && d.letterId && <a className="text-sm text-brand-red underline" href={`/api/dispositions/${d.id}/result`}>Unduh surat dan hasil disposisi</a>}
+          {d.requestDecision && !d.archivedReason && d.letterId && <a className="text-sm text-brand-red underline" href={`/api/dispositions/${d.id}/result`} aria-busy={downloading} onClick={event=>{event.preventDefault();void downloadResult(d);}}>Unduh surat dan hasil disposisi</a>}
           <p className="text-sm whitespace-pre-wrap">{d.instruction}</p>
           {d.dueDate&&<p className="text-xs text-neutral-500">Batas waktu: {new Date(d.dueDate+'T00:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})}</p>}
           {d.letterId && (

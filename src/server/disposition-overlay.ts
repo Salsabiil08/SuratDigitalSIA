@@ -18,10 +18,10 @@ export function dispositionDecisionText(decision:"APPROVED"|"REJECTED"|"FOLLOW_U
 }
 
 type Box = { x: number; y: number; width: number; height: number }; // koordinat PDF (asal kiri-bawah)
-type Found = { pageIndex: number; labelX: number; labelBaseline: number; box: Box; font: StandardFonts };
+type Found = { pageIndex: number; labelX: number; labelBaseline: number; box: Box; font: StandardFonts; labelSize:number };
 
 const PADDING = 6;
-const FONT_SIZES = [10.5, 10, 9.5, 9, 8.5, 8];
+const MIN_READABLE_SIZE = 6;
 const MAX_BOX_GAP = 60; // jarak maksimum label ke garis atas kotak (pt)
 const MIN_DETECTED_BOX_HEIGHT = 40;
 const MAX_DETECTED_BOX_HEIGHT = 140;
@@ -99,7 +99,7 @@ async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
         })
         .sort((a, b) => (labelBaseline - (a.y + a.height)) - (labelBaseline - (b.y + b.height)))[0];
       if (wholeBox) {
-        return { pageIndex: n - 1, labelX, labelBaseline, box: wholeBox, font };
+        return { pageIndex: n - 1, labelX, labelBaseline, box: wholeBox, font, labelSize:hit.height };
       }
 
       // Kompatibilitas dengan PDF lama yang menggambar setiap sisi sebagai garis terpisah.
@@ -120,7 +120,7 @@ async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
           && Math.abs(shape.y-bottom.y)<4&&Math.abs(shape.y+shape.height-top.y)<4);
         if(!edge(top.x)||!edge(top.x+top.width))continue;
         const box={x:top.x,y:bottom.y,width:top.width,height:top.y-bottom.y};
-        return {pageIndex:n-1,labelX,labelBaseline,box,font};
+        return {pageIndex:n-1,labelX,labelBaseline,box,font,labelSize:hit.height};
       }
     }
     return null;
@@ -129,21 +129,30 @@ async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
   }
 }
 
-// Helvetica bawaan PDF hanya mengenal WinAnsi; karakter lain diganti agar tidak melempar galat.
-const safe = (text: string) => text.replace(/[^\x20-\x7E -ÿ–—‘’“”•]/g, "?");
-
-function wrap(text: string, font: PDFFont, size: number, width: number) {
+function wrap(text: string, font: PDFFont, size: number, width: number, maxLines:number) {
   const lines: string[] = [];
-  for (const paragraph of text.split("\n")) {
-    let line = "";
-    for (const word of safe(paragraph).split(/\s+/).filter(Boolean)) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && font.widthOfTextAtSize(next, size) > width) {
-        lines.push(line);
-        line = word;
-      } else line = next;
+  const measure = (value:string)=>font.widthOfTextAtSize(value,size);
+  for (const paragraph of text.split(/\r\n?|\n/)) {
+    let line="";
+    for (const token of paragraph.match(/\S+|[ \u00a0]+/gu)||[]) {
+      if(measure(line+token)<=width){line+=token;continue;}
+      if(line){lines.push(line.trimEnd());line="";}
+      if(lines.length>=maxLines)return null;
+      if(!token.trim())continue;
+      if(measure(token)<=width){line=token;continue;}
+      // Break a long reference or URL without inserting or dropping characters.
+      for(const character of token){
+        if(measure(line+character)>width){
+          if(!line)return null;
+          lines.push(line);
+          if(lines.length>=maxLines)return null;
+          line="";
+        }
+        line+=character;
+      }
     }
     lines.push(line);
+    if(lines.length>maxLines)return null;
   }
   return lines;
 }
@@ -162,20 +171,38 @@ export async function placeDispositionResult(original: Uint8Array, text: string)
   const page = pdf.getPage(found.pageIndex);
   const font = await pdf.embedFont(found.font);
   const box = found.box;
-  const left = box.x;
-  const boxWidth = box.width;
-  const top = box.y + box.height;
-
-  for (const size of FONT_SIZES) {
-    const lineHeight = size * 1.2;
-    const lines = wrap(text, font, size, boxWidth - 2 * PADDING);
-    const needed = size + (lines.length - 1) * lineHeight + 2 * PADDING;
-    if (needed > box.height || lines.some((line) => font.widthOfTextAtSize(line, size) > boxWidth - 2 * PADDING)) continue;
-    lines.forEach((line, i) =>
-      page.drawText(line, { x: left + PADDING, y: top - PADDING - size - i * lineHeight + 2, size, font, color: rgb(0, 0, 0) }),
-    );
-    pdf.setSubject(DISPOSITION_RESULT_VERSION);
-    return pdf.save();
+  const width=box.width-2*PADDING;
+  const height=box.height-2*PADDING;
+  const supported=new Set(font.getCharacterSet());
+  if([...text].some(character=>!['\r','\n','\t'].includes(character)&&!supported.has(character.codePointAt(0)!))){
+    throw new DispositionResultError("Ada karakter dalam hasil disposisi yang tidak didukung font pada kotak surat.");
   }
-  throw new DispositionResultError("Isi hasil disposisi terlalu panjang untuk kotak disposisi di surat. Persingkat catatan, lalu coba lagi.");
+  const layout=(size:number)=>{
+    const fullHeight=font.heightAtSize(size);
+    const ascent=font.heightAtSize(size,{descender:false});
+    if(fullHeight>height)return null;
+    const tightAdvance=Math.max(fullHeight,size*1.08);
+    const maxLines=1+Math.floor((height-fullHeight)/tightAdvance);
+    const lines=wrap(text.replace(/\t/g,'    '),font,size,width,maxLines);
+    if(!lines)return null;
+    const advance=lines.length>1?Math.min(size*1.24,(height-fullHeight)/(lines.length-1)):0;
+    return {size,lines,ascent,advance};
+  };
+  let low=MIN_READABLE_SIZE;
+  let high=Math.max(low,found.labelSize||11);
+  let best=layout(low);
+  if(!best)throw new DispositionResultError("Hasil disposisi tidak muat dalam kotak surat pada ukuran huruf yang masih terbaca. Catatan tersimpan tetap tersedia di detail disposisi.");
+  const preferred=layout(high);
+  if(preferred)best=preferred;
+  else for(let step=0;step<12&&high-low>0.04;step++){
+    const middle=(low+high)/2;
+    const candidate=layout(middle);
+    if(candidate){best=candidate;low=middle;}else high=middle;
+  }
+  const y=box.y+box.height-PADDING-best.ascent;
+  for(const [index,line] of best.lines.entries()){
+    if(line)page.drawText(line,{x:box.x+PADDING,y:y-index*best.advance,size:best.size,font,color:rgb(0,0,0)});
+  }
+  pdf.setSubject(DISPOSITION_RESULT_VERSION);
+  return pdf.save();
 }
