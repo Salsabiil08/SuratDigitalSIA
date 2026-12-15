@@ -82,3 +82,22 @@ it('materializes the number in header and body and clears unused signing markers
  expect(body).not.toMatch(/\{\{(?:OFFICIAL_NUMBER|SIGNATURE_1|STAMP_1)\}\}/);
  expect(body).toContain('TTD ');
 });
+
+it('keeps the master alignment and removes only reserved blank lines for an unsigned disposition',async()=>{
+ const closing=p('Hormat kami,')+p('')+p('')+p('{{NAMA_PENGIRIM}}');
+ const box=p('Disposisi {{JABATAN_PENERIMA_DISPOSISI}}');
+ const source=await fixture(p('{{body}}')+closing+box);
+ const data:LetterDocxData={...example,r05:{kind:'INTERNAL',senderName:'Pengirim Resmi Uji',senderTitle:'General Manager',dispositionRecipientTitle:'Direktur Utama'}};
+ for(const signatureCount of [0,1]){
+  const bytes=await generateLetterDocx({...data,signatureCount,signaturePlaceholders:true},source);
+  const xml=await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+  const blocks=Array.from(xml.matchAll(/<w:p(?=[\s>])[^>]*>[\s\S]*?<\/w:p>/g),m=>m[0]);
+  const index=blocks.findIndex(block=>block.includes('Hormat kami,'));
+  const sender=blocks.findIndex((block,i)=>i>index&&block.includes('Pengirim Resmi Uji'));
+  expect(sender-index).toBe(signatureCount?3:1);
+  expect(blocks[index]).toContain('w:pos="813"');
+  expect(blocks[sender]).toContain('w:pos="813"');
+  expect(xml).toContain('Disposisi Direktur Utama');
+  expect(xml.includes('{{SIGNATURE_1}}')).toBe(!!signatureCount);
+ }
+});

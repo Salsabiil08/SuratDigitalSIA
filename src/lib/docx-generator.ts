@@ -164,6 +164,30 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  }};
  // The row prototype is consumed above. Its placeholders must also be validated.
  const originalDocument=await zip.file('word/document.xml')!.async('string');
+ // Legacy disposition masters reserve blank paragraphs for a signature.
+ // Collapse only that reservation on letters whose workflow has no signature.
+ if(data.r05?.kind==='INTERNAL'&&!data.signatureCount&&plain(originalDocument).includes('{{JABATAN_PENERIMA_DISPOSISI}}')){
+  const blocks=Array.from(xml.matchAll(paragraphs));
+  const layout=(paragraph:string)=>paragraph.match(/<w:pPr(?:\s[^>]*)?>[\s\S]*?<\/w:pPr>/)?.[0]
+    .replace(/<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>/g,'')||'';
+  for(let i=blocks.length-1;i>=0;i--){
+   const greeting=blocks[i]!;
+   if(!/^Hormat kami,?$/i.test(plain(greeting[0]).trim()))continue;
+   let last=greeting.index!+greeting[0].length;
+   const from=last;
+   for(const block of blocks.slice(i+1)){
+    if(xml.slice(last,block.index).trim())break;
+    if(['{{NAMA_PENGIRIM}}','[Nama Pengirim Resmi]','{{sender_name}}'].includes(plain(block[0]).trim())){
+     if(last!==from)xml=xml.slice(0,from)+xml.slice(block.index);
+     break;
+    }
+    if(plain(block[0]).trim()||layout(block[0])!==layout(greeting[0])
+      ||/<w:(?:drawing|pict|object|fldChar|instrText|tab|br|bookmarkStart|bookmarkEnd|sectPr)\b/.test(block[0].replace(/<w:pPr(?:\s[^>]*)?>[\s\S]*?<\/w:pPr>/,'')))break;
+    last=block.index!+block[0].length;
+   }
+   break;
+  }
+ }
  inspect(originalDocument);
  xml=fill(xml,v,seen);
  for(const file of zip.file(/^word\/(?:header|footer)\d+\.xml$/)){
