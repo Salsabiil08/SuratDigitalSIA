@@ -86,3 +86,28 @@ it.each([
  await expect(placeDispositionResult(original,text)).resolves.toBeInstanceOf(Uint8Array);
  expect(Buffer.from(original)).toEqual(snapshot);
 });
+
+it("shrinks below 8 pt and preserves a long unbroken reference inside the existing box",async()=>{
+ const original=await letter({label:true,strokedBox:true});
+ const ref="X".repeat(115);
+ const text=["Keputusan: Perlu Tindak Lanjut","Instruksi: Silakan proses dokumen lengkap.",ref,"Penanggung jawab: GM. Pejabat: Direktur Utama"].join("\n");
+ const bytes=await placeDispositionResult(original,text);
+ const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");
+ const task=pdfjs.getDocument({data:new Uint8Array(bytes),verbosity:0});
+ try{
+  const document=await task.promise;
+  expect(document.numPages).toBe(1);
+  const content=await (await document.getPage(1)).getTextContent();
+  const items=content.items.filter(item=>"str" in item).filter(item=>item.transform[5]<530&&item.str.trim());
+  expect(items.some(item=>item.height<8)).toBe(true);
+  const referenceParts=items.filter(item=>/^X+$/.test(item.str.trim())).map(item=>item.str.trim());
+  expect(referenceParts.length).toBeGreaterThan(1);
+  expect(referenceParts.join("")).toBe(ref);
+  expect(items.every(item=>item.transform[4]>=72&&item.transform[4]+item.width<=523&&item.transform[5]>=480)).toBe(true);
+ }finally{await task.destroy();}
+});
+
+it("reports an unreadable layout without asking to shorten stored notes",async()=>{
+ const original=await letter({label:true,strokedBox:true});
+ await expect(placeDispositionResult(original,"Catatan panjang. ".repeat(250))).rejects.toThrow(/masih terbaca.*tersimpan/);
+});
