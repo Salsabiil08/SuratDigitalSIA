@@ -38,6 +38,10 @@ export interface DispositionItem {
   requestNote?: string;
   canDecide: boolean;
   canExecute?: boolean;
+  canForward?: boolean;
+  waitingOnChild?: boolean;
+  archivedReason?: string;
+  parentId?: string;
   letterNumber?: string;
   responseLetterId?: string;
   responseLabel?: string;
@@ -57,6 +61,7 @@ export interface DispositionItem {
 }
 export interface DispositionsData {
   pending: DispositionItem[];
+  monitoring?: DispositionItem[];
   inbox: DispositionItem[];
   outbox: DispositionItem[];
   availableLetters: Array<{
@@ -92,7 +97,11 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
   try {
     const user = await requireUser();
     const db = await createClient();
-    const opts = await peopleOptions();
+    const [opts,reports]=await Promise.all([
+      peopleOptions(),createAdminClient().rpc('disposition_direct_reports',{p_actor:user.id}),
+    ]);
+    if(reports.error)throw new Error('Hubungan bawahan langsung belum dapat diambil.');
+    const directIds=new Set((reports.data||[]).map((row:{profile_id:string})=>row.profile_id));
     const canCreate = (user.position?.level || 0) > 1;
     const [{ data: disps, error }, { data: letters, error: le }] =
       await Promise.all([
@@ -123,9 +132,15 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         requested: !!d.requester_id,
         requestDecision: d.request_decision,
         requestNote: d.request_note,
-        canExecute: d.recipient_id === user.id,
+        canExecute: d.recipient_id===user.id && !d.archived_reason && !d.waiting_on_child,
+        canForward: d.recipient_id===user.id && !d.archived_reason && !!d.source_dispatch_id && !d.response_letter_id
+          && (!d.requester_id || d.request_decision==='FOLLOW_UP') && ['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(d.status)
+          && directIds.size>0 && !(disps||[]).some(child=>child.parent_disposition_id===d.id),
+        waitingOnChild:d.waiting_on_child,
+        archivedReason:d.archived_reason,
+        parentId:d.parent_disposition_id,
         canDecide: !!d.requester_id && !d.request_decision && d.giver_id === user.id,
-        editable: !d.requester_id && d.giver_id === user.id && d.status === "NEW" && !d.response_letter_id && !d.submitted_at && !(submissions||[]).some(s=>s.disposition_id===d.id),
+        editable: !d.archived_reason && !d.parent_disposition_id && !d.requester_id && d.giver_id === user.id && d.status === "NEW" && !d.response_letter_id && !d.submitted_at && !(submissions||[]).some(s=>s.disposition_id===d.id),
         subject: d.subject,
         instruction: d.instruction,
         priority: d.priority,
@@ -152,18 +167,14 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         createdAt: d.created_at,
       }),
     );
-    const recipients = opts.people.filter(
-      (p) =>
-        p.id !== user.id &&
-        p.level < (user.position?.level || 0) &&
-        (user.position?.code !== 'GM' || p.unitId === user.unit?.id),
-    );
+    const recipients=opts.people.filter(p=>directIds.has(p.id));
     return {
       success: true,
       data: {
         pending: items.filter(item => item.requested && !item.requestDecision),
+        monitoring:items.filter((item,i)=>!!item.requestDecision && disps![i].requester_id===user.id && !item.canExecute),
         inbox: items.filter((item, i) => (!item.requested || !!item.requestDecision) &&
-          (disps![i].recipient_id === user.id || disps![i].requester_id === user.id)),
+          disps![i].recipient_id === user.id && !['APPROVED','REJECTED'].includes(item.requestDecision||'')),
         outbox: items.filter((item, i) => (!item.requested || !!item.requestDecision) && disps![i].giver_id === user.id),
         availableLetters: (letters || []).map((l:any) => ({
           id: l.id,
@@ -256,7 +267,8 @@ export async function updateDispositionAction(input: UpdateDispositionInput) {
 export async function updateDispositionStatusAction(input: {
   dispositionId: string;
   revision: number;
-  action: "START" | "SUBMIT" | "ACCEPT" | "RETURN";
+  action: "START" | "SUBMIT" | "ACCEPT" | "RETURN" | "FORWARD";
+  recipientId?:string;
   note?: string;
   operationKey?:string;
   attachmentIds?:string[];
@@ -268,7 +280,7 @@ export async function updateDispositionStatusAction(input: {
       p_action: input.action,
       p_id: input.dispositionId,
       p_revision: input.revision,
-      p_data: { note: input.note || "",operationKey:input.operationKey,attachmentIds:input.attachmentIds||[] },
+      p_data: { recipientId:input.recipientId,note: input.note || "",operationKey:input.operationKey,attachmentIds:input.attachmentIds||[] },
     });
     if (error) throw new Error(error.message);
     revalidatePath("/disposisi");revalidatePath("/surat/[id]","page");

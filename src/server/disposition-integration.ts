@@ -7,7 +7,7 @@ export async function readDispositionLetterContext(id:string):Promise<Dispositio
  return {...data,canCreate:false};
 }
 export async function readDispositionDraftSeed(id:string){
- const user=await requireUser();const {data,error}=await (await createClient()).from('dispositions').select('id,recipient_id,giver_id,subject,status,source_dispatch_id,requester_id,request_decision').eq('id',id).single();
- if(error||!data||data.recipient_id!==user.id||(data.requester_id&&data.request_decision!=='FOLLOW_UP')||!['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(data.status))throw new Error('Surat hasil hanya dapat disiapkan pelaksana sebelum pemeriksaan.');
+ const user=await requireUser();const {data,error}=await (await createClient()).from('dispositions').select('id,recipient_id,giver_id,subject,status,source_dispatch_id,requester_id,request_decision,waiting_on_child,archived_reason').eq('id',id).single();
+ if(error||!data||data.archived_reason||data.waiting_on_child||data.recipient_id!==user.id||(data.requester_id&&data.request_decision!=='FOLLOW_UP')||!['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(data.status))throw new Error('Surat hasil hanya dapat disiapkan pelaksana sebelum pemeriksaan.');
  return data.source_dispatch_id?{dispositionId:data.id,recipientId:data.giver_id,subject:`Hasil tindak lanjut: ${data.subject}`} :undefined;
 }

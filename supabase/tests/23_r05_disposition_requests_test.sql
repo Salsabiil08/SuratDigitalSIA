@@ -60,15 +60,15 @@ begin
      begin perform decide_disposition_request(sm,task,rev,choice,' ',null); exception when others then denied:=true; end;
      assert denied, 'Alasan penolakan wajib disimpan';
    end if;
-   perform decide_disposition_request(sm,task,rev,choice,'Catatan',case when choice='FOLLOW_UP' then staff else null end);
+   perform decide_disposition_request(sm,task,rev,choice,'Catatan',case when choice='FOLLOW_UP' then unrelated else null end);
    assert (select request_decision=choice from dispositions where dispositions.id=task);
    if choice='FOLLOW_UP' then
      select revision into rev from dispositions where dispositions.id=task;
-     perform disposition_workflow(staff,'SUBMIT',task,rev,jsonb_build_object('note','Hasil pertama','operationKey',gen_random_uuid()));
+     perform disposition_workflow(unrelated,'SUBMIT',task,rev,jsonb_build_object('note','Hasil pertama','operationKey',gen_random_uuid()));
      select revision into rev from dispositions where dispositions.id=task;
      perform disposition_workflow(sm,'RETURN',task,rev,jsonb_build_object('note','Perbaiki hasil','operationKey',gen_random_uuid()));
      select revision into rev from dispositions where dispositions.id=task;
-     perform disposition_workflow(staff,'SUBMIT',task,rev,jsonb_build_object('note','Hasil revisi','operationKey',gen_random_uuid()));
+     perform disposition_workflow(unrelated,'SUBMIT',task,rev,jsonb_build_object('note','Hasil revisi','operationKey',gen_random_uuid()));
      select revision into rev from dispositions where dispositions.id=task;
      perform disposition_workflow(sm,'ACCEPT',task,rev,jsonb_build_object('operationKey',gen_random_uuid()));
    end if;
