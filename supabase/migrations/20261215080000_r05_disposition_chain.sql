@@ -122,6 +122,9 @@ begin
  child:=disposition_workflow_pre_r05_requests(p_actor,p_action,p_id,p_revision,p_data);
  if p_action='ACCEPT' and d.parent_disposition_id is not null then
   update dispositions set waiting_on_child=false,revision=revision+1 where id=d.parent_disposition_id and waiting_on_child;
+ elsif p_action='ACCEPT' and d.status='IN_REVIEW' and d.requester_id is not null and d.requester_id<>d.recipient_id then
+  insert into notifications(recipient_id,letter_id,disposition_id,event_type,title,is_read)
+   values(d.requester_id,d.letter_id,d.id,'DISPOSITION','Tindak lanjut disposisi telah selesai',false);
  end if;
  return child;
 end $$;
@@ -156,6 +159,15 @@ from app.disposition_chain_archive_backup b where b.id=d.id;
 insert into audit_logs(letter_id,action,entity_type,entity_id,status_before,status_after,reason)
 select d.letter_id,'DISPOSITION_LEGACY_ARCHIVED','dispositions',d.id::text,d.status,'ARCHIVED',d.archived_reason
 from dispositions d join app.disposition_chain_archive_backup b on b.id=d.id;
+
+do $$
+declare original text; revised text;
+begin
+ original:=pg_get_functiondef('public.get_disposition_letter_context(uuid)'::regprocedure);
+ revised:=replace(original,'''status'',d.status','''status'',case when d.archived_reason is not null then ''ARCHIVED'' when d.waiting_on_child then ''WAITING_CHILD'' when d.request_decision in (''APPROVED'',''REJECTED'') then d.request_decision else d.status end');
+ if revised=original then raise exception 'Definisi ringkasan disposisi tidak sesuai.';end if;
+ execute revised;
+end $$;
 
 notify pgrst,'reload schema';
 commit;
