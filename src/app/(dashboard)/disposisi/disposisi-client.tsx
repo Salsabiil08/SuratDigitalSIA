@@ -62,6 +62,10 @@ export function DisposisiClient({
     [requiresLetter, setRequires] = useState(false),
     [letterId, setLetter] = useState(source?.id||"");
   const [attachmentIds,setAttachmentIds]=useState<string[]>([]);
+  const [forwarding,setForwarding]=useState<string|null>(null);
+  const [forwardTo,setForwardTo]=useState('');
+  const [forwardNote,setForwardNote]=useState('');
+  const [activeAction,setActiveAction]=useState('');
   function intent(scope:string,payload:unknown){const slot=`siadocs-disp-${scope}`;const value=JSON.stringify(payload);const old=JSON.parse(sessionStorage.getItem(slot)||'null');if(old?.value===value&&old?.key)return old.key as string;const key=crypto.randomUUID();sessionStorage.setItem(slot,JSON.stringify({key,value}));return key;}
   useEffect(()=>{setData(initialData);},[initialData]);
   useEffect(()=>{if(selectedTaskId)document.getElementById(`disposisi-${selectedTaskId}`)?.scrollIntoView({block:'center'});},[selectedTaskId]);
@@ -76,32 +80,38 @@ export function DisposisiClient({
   }
   async function act(
     d: DispositionItem,
-    action: "START" | "SUBMIT" | "ACCEPT" | "RETURN",
+    action: "START" | "SUBMIT" | "ACCEPT" | "RETURN" | "FORWARD",
   ) {
     if(busyRef.current)return;busyRef.current=true;
     setBusy(true);
+    setActiveAction(action);
     setMessage("");
     let saved=false;
+    const taskNote=action==="FORWARD"?forwardNote:note;
+    const target=action==="FORWARD"?forwardTo:undefined;
     try {
       const r = await updateDispositionStatusAction({
         dispositionId: d.id,
         revision: d.revision,
         action,
-        note,
-        operationKey:intent(`action-${d.id}`,{revision:d.revision,action,note,attachmentIds}),
+        note:taskNote,
+        recipientId:target,
+        operationKey:intent(`action-${d.id}`,{revision:d.revision,action,note:taskNote,target,attachmentIds}),
         attachmentIds,
       });
       if (!r.success) throw new Error(r.error);
       saved=true;
       setSelected(null);
+      setForwarding(null);
       setNote("");setAttachmentIds([]);
       await refresh();
       setMessageKind("success");
       setMessage(
-        action === "SUBMIT"
+        action === "FORWARD" ? "Instruksi diteruskan kepada bawahan langsung."
+          : action === "SUBMIT"
           ? "Hasil dikirim kepada pemberi untuk diperiksa."
           : action === "ACCEPT"
-            ? "Hasil diterima. Disposisi selesai."
+            ? d.parentId?"Hasil bawahan diterima. Lanjutkan pengiriman ke pemberi tugas Anda.":"Hasil diterima. Disposisi selesai."
             : action === "RETURN"
               ? "Arahan perbaikan dikirim kepada penerima."
               : "Disposisi mulai dikerjakan.",
@@ -189,7 +199,7 @@ export function DisposisiClient({
   const [status,setStatus]=useState('');
   const [search,setSearch]=useState('');
   const changeTab=(next:typeof tab)=>{setTab(next);setStatus('');setDetailId(undefined);setDecisionTask(null);};
-  const statusLabel=(d:DispositionItem)=>tab==='PENDING'?'Menunggu Persetujuan':d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
+  const statusLabel=(d:DispositionItem)=>d.archivedReason?'Diarsipkan':d.waitingOnChild?'Menunggu Hasil Bawahan':tab==='PENDING'?'Menunggu Persetujuan':d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
     NEW:'Baru',IN_PROGRESS:'Dikerjakan',REVISION_REQUESTED:'Perlu Perbaikan',IN_REVIEW:'Menunggu Pemeriksaan',DONE:'Selesai',
   } as Record<string,string>)[d.status]||'Dalam Proses';
   const query=search.trim().toLocaleLowerCase('id-ID');
@@ -203,7 +213,7 @@ export function DisposisiClient({
   return (
     <div className="space-y-4">
       <PageHeader title="Disposisi" />
-      {selectedTaskId&&![...data.pending,...data.inbox,...data.outbox].some(d=>d.id===selectedTaskId)&&<ActionNotice>Disposisi tidak tersedia untuk akun Anda.</ActionNotice>}
+      {selectedTaskId&&![...data.pending,...data.inbox,...data.outbox,...(data.monitoring||[])].some(d=>d.id===selectedTaskId)&&<ActionNotice>Disposisi tidak tersedia untuk akun Anda.</ActionNotice>}
       {message && (
         <ActionNotice kind={messageKind}>
           {message}
@@ -280,7 +290,7 @@ export function DisposisiClient({
           </div>
         </form>
       </Card>}
-      {list.filter(d=>d.id===detailId).map((d) => (
+      {[...list,...(data.monitoring||[]).filter(task=>!list.some(row=>row.id===task.id))].filter(d=>d.id===detailId).map((d) => (
         <Card id={`disposisi-${d.id}`} key={d.id} className="p-5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <b>{d.subject}</b>
@@ -288,10 +298,10 @@ export function DisposisiClient({
               {priorities[d.priority]}
             </Chip>
           </div>
-          {tab === "PENDING" ? <p>Menunggu keputusan penerima surat.</p>
+          {tab === "PENDING" && !d.requestDecision ? <p>Menunggu keputusan penerima surat.</p>
             : d.requestDecision === "APPROVED" ? <p>Disetujui · Selesai</p>
             : d.requestDecision === "REJECTED" ? <p>Ditolak · Selesai</p>
-            : <DispositionStatusBanner task={d}/>}
+            : !d.archivedReason && !d.waitingOnChild && <DispositionStatusBanner task={d}/>}
           {d.requestNote && d.requestNote !== d.instruction && <p className="whitespace-pre-wrap text-sm">{d.requestNote}</p>}
           {d.canDecide && <Button size="sm" onClick={() => {
             setDecision("APPROVED"); setDecisionNote(""); setAssignee(""); setDecisionTask(d);
@@ -334,6 +344,27 @@ export function DisposisiClient({
           {tab==='INBOX'&&d.canExecute&&['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(d.status)&&<label className="block">Tambah lampiran (semua jenis file, maks. 1 MB)<input type="file" className="block w-full min-w-0 max-w-full" disabled={busy} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setMessage("");setBusy(true);try{const form=new FormData();form.set('file',f);form.set('key',intent(`upload-${d.id}`,{name:f.name,size:f.size,modified:f.lastModified}));const res=await fetch(`/api/dispositions/${d.id}/attachments`,{method:'POST',body:form});const j=await res.json();if(!res.ok)throw new Error(j.error);await refresh();setMessageKind('success');setMessage('Lampiran hasil tersimpan; belum diajukan untuk pemeriksaan.');}catch(err){setMessageKind('error');setMessage(err instanceof Error?err.message:'Unggah gagal.');}finally{setBusy(false);e.target.value='';}}}/></label>}
           {d.submissions.length>0&&<details><summary className="cursor-pointer font-semibold">Riwayat hasil dan pemeriksaan</summary>
           {d.submissions.map(s=><div key={s.id} className="border rounded-xl p-3"><p>Hasil diajukan: {new Date(s.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB: {s.note}</p>{s.decision&&<p>{s.decision.decision==='RETURN'?'Perbaikan diminta':'Diterima / Selesai'}: {s.decision.note||'Hasil diterima'} ({new Date(s.decision.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB)</p>}</div>)}</details>}
+          </div>}
+          {d.archivedReason&&<p className="text-sm">{d.archivedReason}</p>}
+          {d.waitingOnChild&&<p className="text-sm font-semibold">Menunggu Hasil Bawahan</p>}
+          {d.parentId&&[...data.inbox,...data.outbox].some(task=>task.id===d.parentId)&&
+            <Link className="text-sm text-brand-red underline" href={'/disposisi?tugas='+d.parentId}>Buka instruksi sebelumnya</Link>}
+          {tab==="INBOX"&&d.canForward&&forwarding!==d.id&&<Button size="sm" variant="secondary" disabled={busy}
+            onClick={()=>{setForwardTo('');setForwardNote('');setForwarding(d.id);}}>Teruskan Disposisi</Button>}
+          {tab==="INBOX"&&d.canForward&&forwarding===d.id&&<div className="space-y-2">
+            <Field label="Bawahan langsung" htmlFor="forward-recipient" required>
+              <Select id="forward-recipient" value={forwardTo} disabled={busy} onChange={event=>setForwardTo(event.target.value)}>
+                <option value="">Pilih penerima</option>
+                {data.availableProfiles.map(profile=><option key={profile.id} value={profile.id}>{nameWithPosition(profile.fullName,profile.roleInfo)}</option>)}
+              </Select>
+            </Field>
+            <Field label="Instruksi penerusan" htmlFor="forward-instruction" required>
+              <Textarea id="forward-instruction" value={forwardNote} disabled={busy} maxLength={5000} onChange={event=>setForwardNote(event.target.value)}/>
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={busy||!forwardTo||!forwardNote.trim()} isLoading={busy&&activeAction==="FORWARD"} onClick={()=>act(d,"FORWARD")}>Teruskan Disposisi</Button>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={()=>setForwarding(null)}>Batal</Button>
+            </div>
           </div>}
           <div className="flex flex-wrap gap-2">
             {tab === "INBOX" && d.canExecute &&
@@ -384,7 +415,7 @@ export function DisposisiClient({
                   </Button>
                 </>
               )}
-            {tab === "OUTBOX" && d.status === "IN_REVIEW" && (
+            {tab === "OUTBOX" && !d.archivedReason && d.status === "IN_REVIEW" && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -460,7 +491,7 @@ export function DisposisiClient({
               {tab === "INBOX" ? (
                 <Button
                   disabledReason={!note.trim()?"Isi catatan hasil pekerjaan terlebih dahulu.":undefined}
-                  isLoading={busy} loadingLabel="Mengirim hasil…"
+                  disabled={busy} isLoading={busy&&activeAction==="SUBMIT"} loadingLabel="Mengirim hasil…"
                   onClick={() => act(selected, "SUBMIT")}
                 >
                   Kirim kepada Pemberi
@@ -475,10 +506,10 @@ export function DisposisiClient({
                     Minta Perbaikan
                   </Button>
                   <Button
-                    isLoading={busy}
+                    disabled={busy} isLoading={busy&&activeAction==="ACCEPT"}
                     onClick={() => act(selected, "ACCEPT")}
                   >
-                    Terima Hasil dan Selesaikan
+                    {selected.parentId?"Terima Hasil Bawahan":"Terima Hasil dan Selesaikan"}
                   </Button>
                 </>
               )}
