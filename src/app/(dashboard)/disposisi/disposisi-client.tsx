@@ -244,7 +244,7 @@ export function DisposisiClient({
         </table></Card>
       </>}
       {detailId&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>{setDetailId(undefined);setDecisionTask(null);}}>Kembali ke daftar</Button>}
-      {!list.length && !loadFailed && (
+      {!list.length && !detailId && !decisionTask && !loadFailed && (
         <Card className="p-8 text-center text-sm text-neutral-500">
           Belum ada disposisi pada tab ini.
         </Card>
@@ -253,21 +253,30 @@ export function DisposisiClient({
       {decisionTask && <Card className="p-5">
         <form className="space-y-3" onSubmit={async event=>{
           event.preventDefault();
-          if(busy) return;
+          if(busyRef.current) return;
+          busyRef.current=true;
           setBusy(true);
+          let saved=false;
           try {
             const result=await decideDispositionRequestAction({id:decisionTask.id,revision:decisionTask.revision,decision,note:decisionNote,assignee:decision==="FOLLOW_UP"?assignee:undefined});
             if(!result.success) throw new Error(result.error);
+            saved=true;
             setDecisionTask(null);
             setMessageKind("success");
             setMessage("Keputusan disposisi tersimpan.");
             await refresh();
+            changeTab("OUTBOX");
+            setDetailId(decisionTask.id);
           } catch(error) {
-            setMessageKind("error");
-            setMessage(error instanceof Error ? error.message : "Keputusan belum berhasil.");
-          } finally { setBusy(false); }
+            setMessageKind(saved?"success":"error");
+            setMessage(saved?"Keputusan tersimpan. Pembaruan daftar akan dicoba kembali.":error instanceof Error ? error.message : "Keputusan belum berhasil.");
+          } finally { busyRef.current=false; setBusy(false); }
         }}>
           <h2 className="font-semibold">{decisionTask.subject}</h2>
+          <p className="text-sm">Menunggu keputusan penerima surat.</p>
+          {decisionTask.letterId&&<Link className="text-sm text-brand-red underline" href={`/surat/${decisionTask.letterId}`}>
+            Lihat surat acuan {decisionTask.letterNumber}
+          </Link>}
           <Field label="Keputusan" htmlFor="disposition-decision">
             <Select id="disposition-decision" value={decision} onChange={event=>setDecision(event.target.value as typeof decision)}>
               <option value="APPROVED">Disetujui</option>
@@ -285,12 +294,12 @@ export function DisposisiClient({
             </Select>
           </Field>}
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy}>Simpan Keputusan</Button>
+            <Button type="submit" isLoading={busy} disabled={busy||(decision!=="APPROVED"&&!decisionNote.trim())||(decision==="FOLLOW_UP"&&!data.availableProfiles.some(person=>person.id===assignee))}>Simpan Keputusan</Button>
             <Button type="button" variant="secondary" disabled={busy} onClick={()=>setDecisionTask(null)}>Batal</Button>
           </div>
         </form>
       </Card>}
-      {[...list,...(data.monitoring||[]).filter(task=>!list.some(row=>row.id===task.id))].filter(d=>d.id===detailId).map((d) => (
+      {!decisionTask&&[...list,...(data.monitoring||[]).filter(task=>!list.some(row=>row.id===task.id))].filter(d=>d.id===detailId).map((d) => (
         <Card id={`disposisi-${d.id}`} key={d.id} className="p-5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <b>{d.subject}</b>
@@ -306,7 +315,7 @@ export function DisposisiClient({
           {d.canDecide && <Button size="sm" onClick={() => {
             setDecision("APPROVED"); setDecisionNote(""); setAssignee(""); setDecisionTask(d);
           }}>Berikan Keputusan</Button>}
-          {d.requestDecision && d.status === "DONE" && d.letterId && <a className="text-sm text-brand-red underline" href={`/api/dispositions/${d.id}/result`}>Unduh surat dan hasil disposisi</a>}
+          {d.requestDecision && !d.archivedReason && d.letterId && <a className="text-sm text-brand-red underline" href={`/api/dispositions/${d.id}/result`}>Unduh surat dan hasil disposisi</a>}
           <p className="text-sm whitespace-pre-wrap">{d.instruction}</p>
           {d.dueDate&&<p className="text-xs text-neutral-500">Batas waktu: {new Date(d.dueDate+'T00:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})}</p>}
           {d.letterId && (

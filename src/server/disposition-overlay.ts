@@ -4,8 +4,21 @@ import type { PDFPageProxy } from "pdfjs-dist";
 /** Galat yang pesannya aman ditampilkan ke pengguna (HTTP 422). */
 export class DispositionResultError extends Error {}
 
+export const DISPOSITION_RESULT_VERSION="SIADocs: keputusan disposisi awal v2";
+
+export function dispositionDecisionText(decision:"APPROVED"|"REJECTED"|"FOLLOW_UP",note?:string|null,officer?:string,assignee?:string) {
+  const labels={APPROVED:["Disetujui","Catatan"],REJECTED:["Ditolak","Alasan penolakan"],FOLLOW_UP:["Perlu Tindak Lanjut","Instruksi tindak lanjut"]};
+  const [result,detail]=labels[decision];
+  return [
+    `Keputusan: ${result}`,
+    note?.trim() ? `${detail}: ${note.trim()}` : "",
+    decision==="FOLLOW_UP"&&assignee ? `Penanggung jawab: ${assignee}` : "",
+    officer ? `Pejabat pemberi keputusan: ${officer}` : "",
+  ].filter(Boolean).join("\n");
+}
+
 type Box = { x: number; y: number; width: number; height: number }; // koordinat PDF (asal kiri-bawah)
-type Found = { pageIndex: number; labelX: number; labelBaseline: number; box: Box };
+type Found = { pageIndex: number; labelX: number; labelBaseline: number; box: Box; font: StandardFonts };
 
 const PADDING = 6;
 const FONT_SIZES = [10.5, 10, 9.5, 9, 8.5, 8];
@@ -67,6 +80,9 @@ async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
       const labelX = hit.transform[4];
       const labelBaseline = hit.transform[5];
 
+      const family="fontName" in hit ? content.styles[hit.fontName]?.fontFamily?.toLowerCase()||"" : "";
+      const font=family.includes("mono") ? StandardFonts.Courier
+        : family.includes("serif")&&!family.includes("sans") ? StandardFonts.TimesRoman : StandardFonts.Helvetica;
       const shapes = await pathBounds(page, pdfjs.OPS as unknown as Record<string, number>);
       // DOCX hasil render Chromium biasanya menyimpan border tabel sebagai satu path
       // persegi panjang yang di-stroke, bukan empat persegi panjang tipis yang di-fill.
@@ -83,7 +99,7 @@ async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
         })
         .sort((a, b) => (labelBaseline - (a.y + a.height)) - (labelBaseline - (b.y + b.height)))[0];
       if (wholeBox) {
-        return { pageIndex: n - 1, labelX, labelBaseline, box: wholeBox };
+        return { pageIndex: n - 1, labelX, labelBaseline, box: wholeBox, font };
       }
 
       // Kompatibilitas dengan PDF lama yang menggambar setiap sisi sebagai garis terpisah.
@@ -91,21 +107,21 @@ async function findDisposition(bytes: Uint8Array): Promise<Found | null> {
         .filter((line) => line.height <= 2 && line.width > 100
           && line.y < labelBaseline
           && labelBaseline - line.y > 0
-          && labelBaseline - line.y <= MAX_BOX_GAP
           && Math.abs(line.x - labelX) < 12)
         .sort((a, b) => b.y - a.y);
-      const top = below[0];
-      const bottom = top && below.find((line) => {
-        const height = top.y - line.y;
-        return height >= MIN_DETECTED_BOX_HEIGHT
-          && height <= MAX_DETECTED_BOX_HEIGHT
-          && Math.abs(line.x - top.x) < 4
-          && Math.abs(line.width - top.width) < 4;
-      });
-      if (!top || !bottom) return null;
-      const box = { x: top.x, y: bottom.y, width: top.width, height: top.y - bottom.y };
-      if (box.width < 120 || box.height < MIN_DETECTED_BOX_HEIGHT) return null;
-      return { pageIndex: n - 1, labelX, labelBaseline, box };
+      for(const top of below.filter(line=>labelBaseline-line.y<=MAX_BOX_GAP&&line.width>=120)){
+        const bottom=below.find(line=>{
+          const height=top.y-line.y;
+          return height>=MIN_DETECTED_BOX_HEIGHT&&height<=MAX_DETECTED_BOX_HEIGHT
+            &&Math.abs(line.x-top.x)<4&&Math.abs(line.width-top.width)<4;
+        });
+        if(!bottom)continue;
+        const edge=(x:number)=>shapes.some(shape=>shape.width<=2&&Math.abs(shape.x-x)<4
+          && Math.abs(shape.y-bottom.y)<4&&Math.abs(shape.y+shape.height-top.y)<4);
+        if(!edge(top.x)||!edge(top.x+top.width))continue;
+        const box={x:top.x,y:bottom.y,width:top.width,height:top.y-bottom.y};
+        return {pageIndex:n-1,labelX,labelBaseline,box,font};
+      }
     }
     return null;
   } finally {
@@ -135,7 +151,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
 /**
  * Menulis hasil disposisi di dalam kotak disposisi pada halaman surat asal. Tidak pernah menambah halaman.
  * - Kotak sudah ada di PDF (template baru): teks diisi di dalamnya.
- * - Kotak belum ada (PDF lama): kotak digambar tepat di bawah label.
+ * - Kotak belum ada: hentikan proses agar format PDF asli tetap utuh.
  * Bila label tidak ada atau isi tidak muat, melempar DispositionResultError. Berkas asal tidak diubah.
  */
 export async function placeDispositionResult(original: Uint8Array, text: string): Promise<Uint8Array> {
@@ -144,20 +160,21 @@ export async function placeDispositionResult(original: Uint8Array, text: string)
 
   const pdf = await PDFDocument.load(original, { updateMetadata: false });
   const page = pdf.getPage(found.pageIndex);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const font = await pdf.embedFont(found.font);
   const box = found.box;
   const left = box.x;
   const boxWidth = box.width;
   const top = box.y + box.height;
 
   for (const size of FONT_SIZES) {
-    const lineHeight = size * 1.35;
+    const lineHeight = size * 1.2;
     const lines = wrap(text, font, size, boxWidth - 2 * PADDING);
-    const needed = lines.length * lineHeight + 2 * PADDING;
+    const needed = size + (lines.length - 1) * lineHeight + 2 * PADDING;
     if (needed > box.height || lines.some((line) => font.widthOfTextAtSize(line, size) > boxWidth - 2 * PADDING)) continue;
     lines.forEach((line, i) =>
       page.drawText(line, { x: left + PADDING, y: top - PADDING - size - i * lineHeight + 2, size, font, color: rgb(0, 0, 0) }),
     );
+    pdf.setSubject(DISPOSITION_RESULT_VERSION);
     return pdf.save();
   }
   throw new DispositionResultError("Isi hasil disposisi terlalu panjang untuk kotak disposisi di surat. Persingkat catatan, lalu coba lagi.");
