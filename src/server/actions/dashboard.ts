@@ -49,6 +49,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
     const { count: activeDispositionsCount } = await supabase
       .from('dispositions')
       .select('*', { count: 'exact', head: true })
+      .is('archived_reason',null)
       .in('status', ['NEW', 'IN_PROGRESS', 'IN_REVIEW', 'REVISION_REQUESTED']);
 
     // 2. Ambil hal-hal yang Perlu Tindakan:
@@ -61,9 +62,12 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
         instruction,
         priority,
         status,
+        requester_id,
+        request_decision,
         giver:profiles!giver_id (full_name)
       `)
-      .or(`and(recipient_id.eq.${currentUserId},status.in.(NEW,IN_PROGRESS,REVISION_REQUESTED)),and(giver_id.eq.${currentUserId},status.eq.IN_REVIEW)`)
+       .is('archived_reason',null).eq('waiting_on_child',false)
+      .or(`and(recipient_id.eq.${currentUserId},status.in.(NEW,IN_PROGRESS,REVISION_REQUESTED),or(requester_id.is.null,request_decision.eq.FOLLOW_UP)),and(giver_id.eq.${currentUserId},status.eq.IN_REVIEW),and(giver_id.eq.${currentUserId},requester_id.not.is.null,request_decision.is.null)`)
       .order('created_at', { ascending: false })
       .limit(5);
 
@@ -107,10 +111,10 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
         kind: 'DISPOSISI',
         subject: d.subject,
         typeName: 'Disposisi',
-        status: d.status === 'IN_REVIEW' ? 'Periksa Hasil Pekerjaan' : d.status === 'REVISION_REQUESTED' ? 'Perlu Perbaikan' : d.status === 'NEW' ? 'Perlu Dikerjakan' : 'Sedang Dikerjakan',
+        status: d.requester_id && !d.request_decision ? 'Menunggu Keputusan' : d.status === 'IN_REVIEW' ? 'Periksa Hasil Pekerjaan' : d.status === 'REVISION_REQUESTED' ? 'Perlu Perbaikan' : d.status === 'NEW' ? 'Perlu Dikerjakan' : 'Sedang Dikerjakan',
         officialNumber: d.giver?.full_name ? `Dari: ${d.giver.full_name}` : 'Instruksi Pimpinan',
         recipientText: d.instruction,
-        link: '/disposisi',
+        link: `/disposisi?tugas=${d.id}`,
       });
     });
 

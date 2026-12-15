@@ -4,7 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 
 const db=new PGlite();
 const ids=Array.from({length:6},(_,i)=>'a0000000-0000-0000-0000-00000000000'+(i+1));
-const [admin,dir,sm,gm,accounting,staff]=ids;
+const [,dir,sm,gm,accounting,staff]=ids;
 beforeAll(async()=>{
  for(const name of ['00_stub_supabase.sql','00_stub_storage.sql'])await db.exec(readFileSync('supabase/tests/'+name,'utf8'));
  for(const name of readdirSync('supabase/migrations').sort().filter(f=>f.endsWith('.sql')))await db.exec(readFileSync('supabase/migrations/'+name,'utf8'));
@@ -20,28 +20,28 @@ async function action(actor:string|undefined,verb:string,id:string,target?:strin
  return (await db.query<{id:string}>('select disposition_workflow($1,$2,$3,$4,$5) id',
   [actor,verb,id,await revision(id),JSON.stringify({note,recipientId:target,operationKey:crypto.randomUUID()})])).rows[0]!.id;
 }
-async function root(){
+async function root(receiver=dir,sender=gm){
  const {rows:[row]}=await db.query<{id:string}>(`
   select save_internal_draft_with_disposition($1,
   jsonb_build_object('source','CREATE','letterTypeCode','IN','categoryCode','PEMBERITAHUAN',
     'subject','Rangkaian uji','letterDate',(now() at time zone 'Asia/Jakarta')::date,
     'recipientUserId',$2::uuid,'officialSenderId',$3::uuid,'signatureMode','IN_APP','signerIds','[]'::jsonb,
     'areas','[]'::jsonb,'content','Surat pemeriksaan','includeDisposition',true),
-  jsonb_build_object('path',$1::uuid::text||'/uji.docx','format','DOCX','hash','fixture')) id`,[staff,dir,gm]);
+  jsonb_build_object('path',$1::uuid::text||'/uji.docx','format','DOCX','hash','fixture')) id`,[staff,receiver,sender]);
  const letter=row!.id;
  await db.query('select test_support.submit($1,$2)',[staff,letter]);
- await db.query("select review_letter($1,$2,'APPROVE',(select revision from letters where id=$2),null)",[gm,letter]);
+ await db.query("select review_letter($1,$2,'APPROVE',(select revision from letters where id=$2),null)",[sender,letter]);
  await db.query('select test_support.number($1,$2,$3)',[staff,letter,crypto.randomUUID()]);
  const pdf=staff+'/'+letter+'.pdf';
  await db.query("insert into storage.objects(bucket_id,name) values('letter-documents',$1)",[pdf]);
  await db.query(`select finalize_letter_with_pdf($1,$2,(select revision from letters where id=$2),
   (select current_version_id from letters where id=$2),jsonb_build_object('path',$3::text,'hash',repeat('a',64),'format','PDF'))`,[staff,letter,pdf]);
  await db.query(`select dispatch_internal_letter($1,$2,v.id,v.file_hash,$3) from letter_versions v
-  join letters l on l.current_version_id=v.id where l.id=$2`,[gm,letter,crypto.randomUUID()]);
+  join letters l on l.current_version_id=v.id where l.id=$2`,[sender,letter,crypto.randomUUID()]);
  return (await db.query<{id:string}>('select id from dispositions where letter_id=$1',[letter])).rows[0]!.id;
 }
-async function decide(id:string,decision:string,recipient?:string,note='Arahan uji'){
- return db.query('select decide_disposition_request($1,$2,$3,$4,$5,$6)',[dir,id,await revision(id),decision,note,recipient||null]);
+async function decide(id:string,decision:string,recipient?:string,note='Arahan uji',actor=dir){
+ return db.query('select decide_disposition_request($1,$2,$3,$4,$5,$6)',[actor,id,await revision(id),decision,note,recipient||null]);
 }
 
 it('returns each result to the direct reviewer and completes only after the root review',async()=>{
@@ -96,4 +96,13 @@ it('allows decisions without tasks and direct completion at GM or SM',async()=>{
  await action(gm,'SUBMIT',second);
  await action(dir,'ACCEPT',second);
  expect((await db.query('select status from dispositions where id in($1,$2)',[first,second])).rows).toEqual([{status:'DONE'},{status:'DONE'}]);
+});
+
+it('starts at GM when the recipient of the source letter is GM',async()=>{
+ const task=await root(gm,sm);
+ await expect(decide(task,'FOLLOW_UP',staff,'Instruksi',gm)).rejects.toThrow(/langsung/);
+ await decide(task,'FOLLOW_UP',sm,'Instruksi',gm);
+ await action(sm,'SUBMIT',task);
+ await action(gm,'ACCEPT',task);
+ expect((await db.query('select status from dispositions where id=$1',[task])).rows).toEqual([{status:'DONE'}]);
 });
