@@ -1,5 +1,5 @@
 import { normalizeBankName, paymentAccountCatalog } from '@/domain/payment-account-catalog';
-import { displayPositionTitle, positionWithUnit } from '@/domain/person-identity';
+import { positionWithUnit } from '@/domain/person-identity';
 import { getLetterhead } from "@/server/letterhead";
 import { organizationMember, resolveInternalSender } from "@/domain/official-sender";
 import {storeAttachment,removeAttachments} from "@/server/attachments";
@@ -314,7 +314,7 @@ export async function saveDraft(
         city: input.originCity,
         senderName: officialSender.name,
         senderTitle: positionWithUnit(officialSender.title, officialSender.unitName, officialSender.position),
-        dispositionRecipientTitle: input.includeDisposition ? displayPositionTitle(rec?.title, rec?.position) : undefined,
+        dispositionRecipientTitle: input.includeDisposition && rec ? positionWithUnit(rec.title,rec.unitName,rec.position) : undefined,
       } : undefined,
       letterDate:
         (input.letterTypeCode === "Tag" || officialSender ? "" : "Aceh Besar, ") +

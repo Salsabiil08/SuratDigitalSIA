@@ -22,7 +22,23 @@ export function paginateGeneratedLetter(doc:Document=document) {
       body=next.querySelector<HTMLElement>(':scope > article')!;
     };
 
-    for(const block of blocks){
+    for(let index=0;index<blocks.length;index++){
+      const block=blocks[index]!;
+      const following=blocks[index+1] as HTMLTableElement|undefined;
+      if(block.tagName==='P'&&/^Disposisi(?:\s|:)/i.test(block.textContent?.trim()||'')
+        && following?.tagName==='TABLE'&&following.rows.length===1
+        && following.rows[0]!.cells.length===1&&!following.textContent?.trim()){
+        const occupied=body.childElementCount>0;
+        body.append(block,following);
+        if(occupied&&!fits()){
+          block.remove();
+          following.remove();
+          nextPage();
+          body.append(block,following);
+        }
+        index++;
+        continue;
+      }
       body.append(block);
       if(fits())continue;
       block.remove();
