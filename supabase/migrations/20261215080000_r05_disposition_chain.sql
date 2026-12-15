@@ -113,7 +113,8 @@ begin
  if p_action='SUBMIT' and exists(select 1 from dispositions where parent_disposition_id=d.id and status<>'DONE') then
   raise exception 'Periksa dan terima hasil bawahan sebelum mengirim hasil ke pemberi tugas.';
  end if;
- if p_action='EDIT' and not exists(select 1 from app.disposition_direct_reports(p_actor) r where r.profile_id=nullif(p_data->>'recipientId','')::uuid) then
+ if p_action='EDIT' and nullif(p_data->>'recipientId','')::uuid is distinct from d.recipient_id
+    and not exists(select 1 from app.disposition_direct_reports(p_actor) r where r.profile_id=nullif(p_data->>'recipientId','')::uuid) then
   raise exception 'Pilih bawahan langsung yang berwenang.';
  end if;
  if p_action='EDIT' and (d.parent_disposition_id is not null or exists(select 1 from dispositions where parent_disposition_id=d.id)) then
