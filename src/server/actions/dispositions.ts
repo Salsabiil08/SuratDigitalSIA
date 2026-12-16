@@ -209,9 +209,9 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
     return {
       success: true,
       data: {
-        pending:items.filter((_,i)=>routing[i].pending),
+        pending:items.filter((_,i)=>routing[i]?.pending),
         monitoring:items.filter((item,i)=>!!item.requestDecision && (disps![i].requester_id===user.id || disps![i].giver_id===user.id) && !item.canExecute),
-        inbox:items.filter((_,i)=>routing[i].inbox).map(item=>{
+        inbox:items.filter((_,i)=>routing[i]?.inbox).map(item=>{
           const d=disps!.find(row=>row.id===item.id)!;
           const hasSubmittedResult=(submissions||[]).some(s=>s.disposition_id===d.id)
             || (auditActions||[]).some(a=>a.entity_id===d.id && a.action==='DISPOSITION_SUBMIT');
@@ -219,7 +219,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
             ? {...item,giverName:d.recipient?.full_name||item.recipientName}
             : item;
         }),
-        outbox:items.filter((_,i)=>routing[i].outbox).map(item=>{
+        outbox:items.filter((_,i)=>routing[i]?.outbox).map(item=>{
           const d=disps!.find(row=>row.id===item.id)!;
           return d.recipient_id===user.id && d.giver_id!==user.id
             ? {...item,recipientName:d.giver?.full_name||item.giverName}
