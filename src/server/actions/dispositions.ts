@@ -88,7 +88,7 @@ function itemRecipientName(d: {
   letter?: {officialSender?: {full_name?:string|null}|null}|null;
 },fallback:string):string {
   return d.requester_id && d.request_decision && d.request_decision!=='FOLLOW_UP'
-    ? d.letter?.officialSender?.full_name || fallback
+    ? d.letter?.officialSender?.full_name || 'Pengirim resmi'
     : fallback;
 }
 export async function getDispositionsAction(sourceLetterId?:string): Promise<{
@@ -203,7 +203,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
       return dispositionVisibility({
         requested:item.requested,decision:item.requestDecision,
         giverId:d.giver_id,recipientId:d.recipient_id,decisionReceiverId:d.decision_receiver_id,canDecide:item.canDecide,
-        archived:!!item.archivedReason,hasSubmittedResult,resultSentByViewer,
+        archived:!!item.archivedReason,completed:d.status==='DONE',hasSubmittedResult,resultSentByViewer,
       },user.id);
     });
     return {
