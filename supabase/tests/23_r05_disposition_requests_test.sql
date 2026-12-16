@@ -73,7 +73,9 @@ begin
      perform disposition_workflow(sm,'ACCEPT',task,rev,jsonb_build_object('operationKey',gen_random_uuid()));
    end if;
    assert (select status='DONE' from dispositions where dispositions.id=task);
-   assert exists(select 1 from notifications where disposition_id=task and recipient_id=staff);
+   assert exists(select 1 from notifications where disposition_id=task and recipient_id=sender_sm),
+     'Keputusan diterima pengirim resmi bukan otomatis pembuat surat';
+   assert (select decision_receiver_id=sender_sm from dispositions where dispositions.id=task);
    assert (select count(*)=1 from dispositions where source_dispatch_id=dispatch);
  end loop;
 end $$;
