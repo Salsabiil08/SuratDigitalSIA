@@ -101,3 +101,22 @@ it('keeps the master alignment and removes only reserved blank lines for an unsi
   expect(xml.includes('{{SIGNATURE_1}}')).toBe(!!signatureCount);
  }
 });
+
+it('keeps authored tables inside the master body and exports merged cells', async () => {
+ const base=await fixture(p('{{body}}'));
+ const generated=await generateLetterDocx({
+  ...example,
+  contentHtml:'<p>Pengantar</p><table onclick="alert(1)"><tr><th colspan="2">Rincian</th></tr><tr><td style="width:40%;text-align:right">A</td><td>B</td></tr></table><p>Penutup</p>',
+ },base);
+ const output=await JSZip.loadAsync(generated);
+ const xml=await output.file('word/document.xml')!.async('string');
+ expect(xml).toMatch(/Pengantar[\s\S]*<w:tbl>[\s\S]*Rincian[\s\S]*<\/w:tbl>[\s\S]*Penutup/);
+ expect(xml).toContain('<w:gridSpan w:val="2"/>');
+ expect(xml).toContain('<w:tcW w:type="pct" w:w="2000"/>');
+ expect(xml).toContain('<w:jc w:val="right"/>');
+ expect(xml).not.toContain('onclick');
+ if(process.env.SIADOCS_VISUAL_DIR){
+  const {renderFinalPdf}=await import('@/server/render-final-pdf');
+  await writeFile(process.env.SIADOCS_VISUAL_DIR+'/Tabel.pdf',await renderFinalPdf(generated));
+ }
+},45000);

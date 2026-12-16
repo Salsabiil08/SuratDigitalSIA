@@ -37,6 +37,7 @@ const tags = new Set([
   "ol",
   "li",
   "blockquote",
+  "table", "thead", "tbody", "tfoot", "tr", "td", "th",
 ]);
 const blocked = new Set([
   "script",
@@ -98,6 +99,16 @@ export function safeStyles(el: Element): Record<string, string> {
   if (decoration.length) styles["text-decoration"] = decoration.join(" ");
   const indent = raw["margin-left"]?.match(/^(\d+)px$/);
   if (indent) styles["margin-left"] = Math.min(120, Number(indent[1])) + "px";
+  const marker = raw["list-style-type"] || "";
+  if ((el.name === "ol" && ["decimal", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman"].includes(marker))
+    || (el.name === "ul" && ["disc", "circle", "square"].includes(marker))) {
+    styles["list-style-type"] = marker;
+  }
+  if (["td","th"].includes(el.name) && /^([1-9][0-9]?|100)%$/.test(raw.width || "")) styles.width = raw.width!;
+  if (["p","div","li"].includes(el.name)) {
+    if (["1","1.15","1.5","2"].includes(raw["line-height"] || "")) styles["line-height"] = raw["line-height"]!;
+    if (["0pt","6pt","12pt"].includes(raw["margin-bottom"] || "")) styles["margin-bottom"] = raw["margin-bottom"]!;
+  }
   return styles;
 }
 export function sanitizeLetterHtml(html: string): string {
@@ -114,7 +125,13 @@ export function sanitizeLetterHtml(html: string): string {
     const styles = Object.entries(safeStyles(n))
       .map(([k, v]) => `${k}:${v}`)
       .join(";");
-    return `<${name}${styles ? ` style="${escapeText(styles)}"` : ""}>${inner}</${name}>`;
+    const start = n.name === "ol" && /^[1-9][0-9]{0,3}$/.test(n.attribs.start || "")
+      ? ` start="${n.attribs.start}"` : "";
+    const spans = ["td","th"].includes(n.name) ? ["colspan","rowspan"].map(attribute => {
+      const value = n.attribs[attribute];
+      return value && /^(?:[2-9]|1[0-9]|20)$/.test(value) ? ` ${attribute}="${value}"` : "";
+    }).join("") : "";
+    return `<${name}${start}${spans}${styles ? ` style="${escapeText(styles)}"` : ""}>${inner}</${name}>`;
   }
   return parseDocument(html, { decodeEntities: true })
     .children.map(clean)
