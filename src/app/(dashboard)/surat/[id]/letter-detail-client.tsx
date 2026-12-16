@@ -111,7 +111,7 @@ export function LetterDetailClient({
   );
   const [hasLayoutCopy,setHasLayoutCopy]=useState(false);
   useEffect(()=>setHasLayoutCopy(false),[id]);
-  const next=letterNextStep(l,{creator:data.isCreator,review:false,approval:!!activeApproval,signing:!!signing,sent:!!data.delivery?.dispatch,recipient:!!data.delivery?.recipientRole,received:!!data.delivery?.recipients.find((r:any)=>r.profile_id===data.userId)?.received_at});
+  const next=letterNextStep(l,{creator:data.isCreator,finalizer:data.canFinalizeOutput,review:false,approval:!!activeApproval,signing:!!signing,sent:!!data.delivery?.dispatch,recipient:!!data.delivery?.recipientRole,received:!!data.delivery?.recipients.find((r:any)=>r.profile_id===data.userId)?.received_at});
   const pendingSigner = data.signatures.find(s=>s.status==='PENDING')?.signer as unknown as {full_name?:string}|{full_name?:string}[]|undefined;
   const pendingSignerName = Array.isArray(pendingSigner)?pendingSigner[0]?.full_name:pendingSigner?.full_name;
   const waitingName = !data.delivery?.dispatch && !activeApproval && !signing ? (
@@ -264,7 +264,7 @@ export function LetterDetailClient({
         )}
         {combinedSigning&&(confirmOwnSignature||(editable&&l.required_signature_count===2&&l.signer_ids?.includes(data.userId)))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={applyStamp} onChange={event=>setApplyStamp(event.target.checked)}/>Sertakan stempel perusahaan</label>}
         {confirmOwnSignature&&<Button disabled={!previewed} isLoading={busy} onClick={()=>act(()=>confirmR05OwnSignatureAction(id,l.revision,applyStamp),"Surat ditandatangani dan PDF final siap.")}>Finalisasi &amp; Tanda Tangani</Button>}
-        {!numberOnlyImport && data.isCreator && !combinedSigning && l.status === "READY_TO_ISSUE" && !(l.official_sender_id&&l.required_signature_count===0) && (
+        {!numberOnlyImport && data.canFinalizeOutput && !combinedSigning && l.status === "READY_TO_ISSUE" && !(l.official_sender_id&&l.required_signature_count===0) && (
           <Button id="number"
             isLoading={busy}
             onClick={() =>
@@ -341,7 +341,7 @@ export function LetterDetailClient({
           />
         </Card>
       )}
-      {!numberOnlyImport && data.isCreator && !combinedSigning && (l.status === "NUMBERED" || (l.status==="READY_TO_ISSUE"&&l.official_sender_id&&l.required_signature_count===0)) && !l.finalized_at && (
+      {!numberOnlyImport && data.canFinalizeOutput && !combinedSigning && (l.status === "NUMBERED" || (l.status==="READY_TO_ISSUE"&&l.official_sender_id&&l.required_signature_count===0)) && !l.finalized_at && (
         <Card id="finalize" className="p-5 space-y-4 scroll-mt-24">
           <h2 className="font-bold">Finalisasi</h2>
           <p className="text-sm">

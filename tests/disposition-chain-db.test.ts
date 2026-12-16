@@ -31,11 +31,24 @@ async function root(receiver=dir,sender=gm){
  const letter=row!.id;
  await db.query('select test_support.submit($1,$2)',[staff,letter]);
  await db.query("select review_letter($1,$2,'APPROVE',(select revision from letters where id=$2),null)",[sender,letter]);
- await db.query('select test_support.number($1,$2,$3)',[staff,letter,crypto.randomUUID()]);
- const pdf=staff+'/'+letter+'.pdf';
+ const record = (actor: string | undefined) => db.query(`select record_numbered_document($1,$2,
+  (select current_version_id from letters where id=$2),
+  jsonb_build_object('path',$1::uuid::text||'/numbered.docx','hash','fixture','format','DOCX'))`,[actor,letter]);
+ await expect(record(staff)).rejects.toThrow(/berwenang/);
+ await expect(record(receiver)).rejects.toThrow(/berwenang/);
+ await record(sender);
+ const pdf=sender+'/'+letter+'.pdf';
  await db.query("insert into storage.objects(bucket_id,name) values('letter-documents',$1)",[pdf]);
- await db.query(`select finalize_letter_with_pdf($1,$2,(select revision from letters where id=$2),
-  (select current_version_id from letters where id=$2),jsonb_build_object('path',$3::text,'hash',repeat('a',64),'format','PDF'))`,[staff,letter,pdf]);
+ const finalize = (actor: string | undefined) => db.query(`select finalize_letter_with_pdf($1,$2,
+  (select revision from letters where id=$2),(select current_version_id from letters where id=$2),
+  jsonb_build_object('path',$3::text,'hash',repeat('a',64),'format','PDF'))`,[actor,letter,pdf]);
+ await expect(finalize(staff)).rejects.toThrow(/berwenang/);
+ await expect(finalize(receiver)).rejects.toThrow(/berwenang/);
+ await finalize(sender);
+ await finalize(sender);
+ expect((await db.query('select finalized_by from letters where id=$1',[letter])).rows).toEqual([{finalized_by:sender}]);
+ expect((await db.query("select id from number_issuances where letter_id=$1",[letter])).rows).toHaveLength(1);
+ expect((await db.query("select id from letter_versions where letter_id=$1 and file_format='PDF'",[letter])).rows).toHaveLength(1);
  await db.query(`select dispatch_internal_letter($1,$2,v.id,v.file_hash,$3) from letter_versions v
   join letters l on l.current_version_id=v.id where l.id=$2`,[sender,letter,crypto.randomUUID()]);
  return (await db.query<{id:string}>('select id from dispositions where letter_id=$1',[letter])).rows[0]!.id;
