@@ -2,7 +2,7 @@
 import {startLiveUpdates} from "@/domain/live-updates";
 import {ActionNotice} from "@/components/ui/action-notice";
 
-import {notificationHref} from "@/domain/notification-links";
+import {notificationEntryHref} from "@/domain/notification-links";
 import * as React from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
@@ -187,12 +187,12 @@ export function NotifikasiClient({
 
                 <div className="min-w-0 max-w-full flex flex-wrap items-center gap-2 sm:shrink-0">
                   {item.registration_id && (
-                    <Link prefetch={false} href={notificationHref(item)} onClick={()=>{if(!item.is_read)void handleMarkAsRead(item.id);}}>
+                    <Link prefetch={false} href={notificationEntryHref(item.id)} onClick={()=>{if(!item.is_read)void handleMarkAsRead(item.id);}}>
                       <Button variant="outline" size="sm">Periksa Pendaftaran</Button>
                     </Link>
                   )}
                   {item.letter_id && (
-                    <Link prefetch={false} href={notificationHref(item)}>
+                    <Link prefetch={false} href={notificationEntryHref(item.id)}>
                       <Button variant="outline" size="sm">
                         Buka Surat
                       </Button>

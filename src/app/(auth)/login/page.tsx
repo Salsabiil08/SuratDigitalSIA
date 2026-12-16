@@ -5,6 +5,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import { useFormState, useFormStatus } from 'react-dom';
+import { notificationId } from '@/domain/notification-links';
 import { loginAction } from '@/server/actions/auth';
 import { Button } from '@/components/ui/button';
 
@@ -25,6 +26,10 @@ function SubmitButton() {
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = React.useState(false);
+  const [destination, setDestination] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setDestination(notificationId(new URLSearchParams(window.location.search).get('notifikasi')));
+  }, []);
   const [state, formAction] = useFormState(loginAction, null);
 
   return (
@@ -78,6 +83,7 @@ export default function LoginPage() {
           {state?.error && <ActionNotice eventKey={state} kind={"error"}>{state.error}</ActionNotice>}
 
           <form action={formAction} className="flex flex-col gap-2.5 sm:gap-3">
+            {destination && <input type="hidden" name="notificationId" value={destination}/>}
             <div>
               <label htmlFor="login-email" className="text-xs font-semibold text-neutral-700 block mb-1">
                 Alamat email <span className="text-red-500">*</span>

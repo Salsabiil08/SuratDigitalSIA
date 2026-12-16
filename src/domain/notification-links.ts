@@ -6,3 +6,12 @@ export function notificationHref(item:{registration_id?:string|null;letter_id?:s
  if(item.letter_id){const origin=item.event_type==='INTERNAL_SENT'?'?asal=kotak-masuk':item.event_type==='INTERNAL_RECEIVED'?'?asal=kotak-keluar':'';return`/surat/${encodeURIComponent(item.letter_id)}${origin}`;}
  return'/notifikasi';
 }
+
+export function notificationId(value: unknown) {
+ return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null;
+}
+
+export function notificationEntryHref(id: string) {
+ const validId = notificationId(id);
+ return validId ? '/buka-notifikasi/' + validId : '/notifikasi';
+}

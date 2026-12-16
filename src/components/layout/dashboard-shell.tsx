@@ -2,7 +2,7 @@
 import {ActionNotice} from "@/components/ui/action-notice";
 
 import {startLiveUpdates} from "@/domain/live-updates";
-import {notificationHref} from "@/domain/notification-links";
+import {notificationEntryHref} from "@/domain/notification-links";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -66,7 +66,7 @@ export function DashboardShell({
     <div className="flex h-screen h-[100dvh] w-screen w-full overflow-hidden bg-page-gradient">
       {latest && !isNotifOpen && (
         <div className="fixed inset-x-3 top-16 z-50 flex items-center gap-2 rounded-xl border bg-white p-2 shadow-lg sm:left-auto sm:right-4 sm:w-80" role="status">
-          <Link className="flex min-h-11 flex-1 items-center px-2 text-sm font-semibold" href={notificationHref(latest)} onClick={() => {
+          <Link className="flex min-h-11 flex-1 items-center px-2 text-sm font-semibold" href={notificationEntryHref(latest.id)} onClick={() => {
             setLatest(null);
             void import("@/server/actions/notifications").then(async ({markNotificationAsReadAction})=>{
               if ((await markNotificationAsReadAction(latest.id)).success) window.dispatchEvent(new Event("siadocs:notifications-refresh"));
@@ -199,7 +199,7 @@ export function DashboardShell({
                       quickNotifs.slice(0, 4).map((item) => (
                         <Link
                           key={item.id}
-                          href={notificationHref(item)}
+                          href={notificationEntryHref(item.id)}
                           prefetch={false}
                           onClick={() => {
                             setIsNotifOpen(false);

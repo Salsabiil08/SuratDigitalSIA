@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { clearLocalSession, getCurrentUser, requireUser } from '@/server/auth';
 import {registrationInput,registrationError,type RegistrationState} from '@/domain/registration';
 import {registrationOptions,hasPendingRegistration} from '@/server/registration';
+import { notificationEntryHref, notificationId } from '@/domain/notification-links';
 import { redirect } from 'next/navigation';
 
 export async function loginAction(_prev: { error?: string } | null, form: FormData) {
@@ -27,7 +28,8 @@ export async function loginAction(_prev: { error?: string } | null, form: FormDa
       : status==='PENDING' ? 'Pendaftaran Anda menunggu pemeriksaan dan aktivasi oleh Super Admin.'
       : 'Profil belum aktif. Hubungi pengelola akun perusahaan.'};
   }
-  redirect('/');
+  const target = notificationId(form.get('notificationId'));
+  redirect(target ? notificationEntryHref(target) : '/');
 }
 
 export async function registerAction(_prev: RegistrationState | null, form: FormData):Promise<RegistrationState> {
