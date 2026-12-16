@@ -132,3 +132,14 @@ it('keeps user text outside the master token replacement pass', async () => {
  expect(xml).toContain('{{subject}}');
  expect(xml).toContain('{{recipient_name}}');
 });
+
+it('uses the master body indent as the origin of lists and tables', async () => {
+ const base=await fixture(p('{{body}}').replace('</w:pPr>','<w:ind w:left="1560"/></w:pPr>'));
+ const result=await generateLetterDocx({
+  ...example,contentHtml:'<ol><li>Butir uji</li></ol><table><tr><td>Sel uji</td></tr></table>',
+ },base);
+ const xml=await (await JSZip.loadAsync(result)).file('word/document.xml')!.async('string');
+ expect(xml).toMatch(/<w:ind w:left="1560"\/><\/w:pPr>[\s\S]*Butir uji/);
+ expect(xml).toContain('<w:tblInd w:type="dxa" w:w="1560"/>');
+ expect(xml).toMatch(/<w:tblW w:type="dxa" w:w="[0-9]+"\/>/);
+});
