@@ -15,7 +15,7 @@ export function MailboxClient({folder,data,query,approvals=[],showApprovals=fals
  const title=folder==='INBOX'?'Kotak Masuk':'Kotak Keluar';const base=mailboxPath(folder);const items=query.type&&query.type!=='INTERNAL'?[]:data.items;
  const q=query.q.toLocaleLowerCase('id-ID');
  const waiting=approvalsOnly||query.filter==='ALL'?[...new Map(approvals.map(item=>[item.letterId,item])).values()].filter(item=>
-   (!query.type||item.typeCategory===query.type)&&[item.subject,item.creatorName].some(value=>value.toLocaleLowerCase('id-ID').includes(q))&&!items.some(letter=>letter.letter_id===item.letterId)):[];
+   (!query.type||item.typeCategory===query.type)&&[item.subject,item.senderName].some(value=>value.toLocaleLowerCase('id-ID').includes(q))&&!items.some(letter=>letter.letter_id===item.letterId)):[];
  useEffect(()=>{try{if(sessionStorage.getItem('siadocs-mailbox-refresh')===base){sessionStorage.removeItem('siadocs-mailbox-refresh');router.refresh();}}catch{}const refresh=()=>{if(document.visibilityState==='visible')router.refresh();};const timer=window.setInterval(()=>{if(!busy&&navigator.onLine)refresh();},15000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};},[router,base,busy]);
  async function receive(id:string){setBusy(id);setError('');setMessage('');try{const r=await receiveInternalLetterAction(id);if(!r.success)throw new Error(r.error);setMessage('Penerimaan Anda telah dicatat.');router.refresh();}catch(e){setError(e instanceof Error?e.message:'Penerimaan belum dapat dicatat.');}finally{setBusy(null);}}
  return <div className="max-w-6xl w-full space-y-4">
@@ -33,7 +33,7 @@ export function MailboxClient({folder,data,query,approvals=[],showApprovals=fals
     </Select>
     <div className="col-span-2 justify-self-end lg:col-span-1"><Button type="submit" size="sm">Cari</Button></div>
   </form>
-  {waiting.map(item=><Card key={item.letterId} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><h2 className="font-semibold break-words">{item.subject}</h2><p className="text-sm text-neutral-600">Menunggu Persetujuan · {item.letterType} · {item.creatorName}</p></div><Link className="text-sm text-brand-red underline" href={'/surat/'+encodeURIComponent(item.letterId)}>Buka Surat</Link></Card>)}
+  {waiting.map(item=><Card key={item.letterId} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><h2 className="font-semibold break-words">{item.subject}</h2><p className="text-sm text-neutral-600">Menunggu Persetujuan · {item.letterType} · {item.senderName}</p></div><Link className="text-sm text-brand-red underline" href={'/surat/'+encodeURIComponent(item.letterId)}>Buka Surat</Link></Card>)}
   {items.length===0?(waiting.length===0&&<Card className="p-6 text-sm text-neutral-600">{query.q||query.filter!=='ALL'?'Tidak ada surat yang sesuai pencarian atau filter ini.':'Belum ada surat resmi di '+title.toLowerCase()+'.'}</Card>):<div className="space-y-3">{items.map(item=>{
    const summary=recipientSummary(item.recipients);
    return <Card key={item.dispatch_id} className="p-4 sm:p-5 space-y-3">

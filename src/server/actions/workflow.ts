@@ -12,8 +12,31 @@ import {
   peopleOptions,
   storeBytes,
 } from "@/server/letter-workflow";
+import { personOptionLabel } from '@/domain/person-identity';
+import { jakartaDate } from '@/domain/workflow';
 import { inspectDocument } from "@/lib/letter-document";
 import { revalidatePath } from "next/cache";
+
+interface Correspondent {
+  full_name?: string | null;
+  assignments?: {
+    is_active: boolean;
+    start_date?: string | null;
+    end_date?: string | null;
+    position?: { code: string; name: string; is_active: boolean } | null;
+    unit?: { name: string; is_active: boolean } | null;
+  }[];
+}
+
+function correspondentLabel(profile?: Correspondent | null) {
+  if (!profile?.full_name) return '';
+  const today = jakartaDate();
+  const assignment = profile.assignments?.filter(a=>a.is_active && a.position?.is_active && a.unit?.is_active
+    && (!a.start_date || a.start_date<=today) && (!a.end_date || a.end_date>=today))
+    .sort((a,b)=>(b.start_date||'').localeCompare(a.start_date||''))[0];
+  return personOptionLabel({name:profile.full_name,title:assignment?.position?.name,
+    position:assignment?.position?.code,unitName:assignment?.unit?.name});
+}
 
 export async function getWorkflowOptions() {
   return peopleOptions();
@@ -92,6 +115,8 @@ export async function getWorkflowLetter(id: string) {
     ccOptions,
     delivery,
     letter: l,
+    officialSenderLabel: correspondentLabel(l.sender) || (l.type?.category==='BILLING' ? (signatures?.find(s=>s.sign_order===1)?.signer as unknown as Correspondent|null)?.full_name : '') || '',
+    officialRecipientLabel: correspondentLabel(l.recipient) || (l.type?.category==='BILLING' ? (signatures?.find(s=>s.sign_order===2)?.signer as unknown as Correspondent|null)?.full_name : '') || '',
     versions: versions || [],
     approvals: approvals || [],
     signatures: signatures || [],

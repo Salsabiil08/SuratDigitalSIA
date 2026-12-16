@@ -226,13 +226,44 @@ export function DisposisiClient({
   const [detailId,setDetailId]=useState(selectedTaskId);
   const [status,setStatus]=useState('');
   const [search,setSearch]=useState('');
-  const changeTab=(next:typeof tab)=>{setTab(next);setStatus('');setDetailId(undefined);setDecisionTask(null);};
-  const statusLabel=(d:DispositionItem)=>d.archivedReason?'Diarsipkan':d.waitingOnChild?'Menunggu Hasil Bawahan':tab==='PENDING'?'Menunggu Persetujuan':d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
+  const listScroll = useRef<number | null>(null);
+  const dirtyDetail = Boolean(
+    (decisionTask && (decision !== 'APPROVED' || decisionNote.trim() || assignee))
+    || (forwarding && (forwardNote.trim() || forwardTo))
+    || selected || show
+  );
+  function closeDetail() {
+    if (busyRef.current || busy) return false;
+    if (dirtyDetail && !window.confirm('Buang perubahan disposisi yang belum disimpan?')) return false;
+    setDetailId(undefined);
+    setDecisionTask(null);
+    setForwarding(null);
+    setSelected(null);
+    setShow(false);
+    return true;
+  }
+  useEffect(() => {
+    if (detailId || listScroll.current === null) return;
+    const listPanel = document.getElementById('disposition-list');
+    listPanel?.closest('main')?.scrollTo({ top: listScroll.current });
+    listScroll.current = null;
+  }, [detailId]);
+  function openDetail(id: string) {
+    listScroll.current = document.getElementById('disposition-list')?.closest('main')?.scrollTop ?? null;
+    setDetailId(id);
+  }
+  const changeTab=(next:typeof tab)=>{
+    if(next===tab||!closeDetail())return;
+    listScroll.current=null;
+    setTab(next);
+    setStatus('');
+  };
+  const statusLabel=(d:DispositionItem)=>d.archivedReason?'Diarsipkan':d.waitingOnChild?'Menunggu Hasil Bawahan':d.requested&&!d.requestDecision?'Menunggu Persetujuan':d.requestDecision==='APPROVED'?'Disetujui':d.requestDecision==='REJECTED'?'Ditolak':({
     NEW:'Baru',IN_PROGRESS:'Dikerjakan',REVISION_REQUESTED:'Perlu Perbaikan',IN_REVIEW:'Menunggu Pemeriksaan',DONE:'Selesai',
   } as Record<string,string>)[d.status]||'Dalam Proses';
   const query=search.trim().toLocaleLowerCase('id-ID');
   const shown=list.filter(row=>(!status||statusLabel(row)===status)&&(!query||[row.subject,row.letterNumber,row.giverName,row.recipientName].some(value=>value?.toLocaleLowerCase('id-ID').includes(query))));
-  const statusVariant=(d:DispositionItem):import('@/components/ui/chip').ChipVariant=>tab==='PENDING'?'amber':d.requestDecision==='REJECTED'?'red':d.requestDecision==='APPROVED'?'green':d.status==='DONE'?'green':d.status==='IN_REVIEW'?'amber':d.status==='REVISION_REQUESTED'?'red':d.status==='IN_PROGRESS'?'blue':'gray';
+  const statusVariant=(d:DispositionItem):import('@/components/ui/chip').ChipVariant=>d.requested&&!d.requestDecision?'amber':d.requestDecision==='REJECTED'?'red':d.requestDecision==='APPROVED'?'green':d.status==='DONE'?'green':d.status==='IN_REVIEW'?'amber':d.status==='REVISION_REQUESTED'?'red':d.status==='IN_PROGRESS'?'blue':'gray';
   const units = Array.from(
     new Map(
       data.availableProfiles.map((p) => [p.unitCode, p.unitName]),
@@ -260,18 +291,18 @@ export function DisposisiClient({
           {[...new Set(list.map(statusLabel))].map(label=><option key={label}>{label}</option>)}
         </Select>
         </div>
-        <Card className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm">
+        <Card className="overflow-x-auto"><table id="disposition-list" className="w-full min-w-[620px] text-left text-sm">
           <thead className="bg-neutral-100"><tr>{['Perihal','Nomor Surat Acuan',tab==='INBOX'?'Pemberi':'Penerima','Status','Aksi'].map(label=><th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr></thead>
           <tbody>{shown.length===0&&<tr><td colSpan={5} className="p-8 text-center text-neutral-500">Tidak ada disposisi yang sesuai pencarian atau status.</td></tr>}{shown.map(row=><tr key={row.id} className="border-t">
             <td className="px-3 py-2 break-words">{row.subject}</td>
             <td className="px-3 py-2">{row.letterNumber||'Belum tersedia'}</td>
             <td className="px-3 py-2">{tab==='INBOX'?row.giverName:row.recipientName}</td>
             <td className="px-3 py-2"><Chip variant={statusVariant(row)}>{statusLabel(row)}</Chip></td>
-            <td className="px-3 py-2"><Button size="sm" variant="secondary" onClick={()=>setDetailId(row.id)}>Buka</Button></td>
+            <td className="px-3 py-2"><Button size="sm" variant="secondary" onClick={()=>openDetail(row.id)}>Buka</Button></td>
           </tr>)}</tbody>
         </table></Card>
       </>}
-      {detailId&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>{setDetailId(undefined);setDecisionTask(null);}}>Kembali ke daftar</Button>}
+      {detailId&&<Button size="sm" variant="secondary" disabled={busy} onClick={closeDetail}>Kembali ke daftar</Button>}
       {!list.length && !detailId && !decisionTask && !loadFailed && (
         <Card className="p-8 text-center text-sm text-neutral-500">
           Belum ada disposisi pada tab ini.

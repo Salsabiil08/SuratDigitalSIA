@@ -26,7 +26,7 @@ export async function readLetter(id: string) {
   const { data, error } = await db
     .from("letters")
     .select(
-      "*, document_category:document_categories!letters_category_id_fkey(code,name), type:letter_types!letters_letter_type_id_fkey(code,name,category), creator:profiles!letters_creator_id_fkey(full_name), recipient:profiles!letters_recipient_user_id_fkey(full_name), unit:organizational_units!letters_creator_unit_id_fkey(name,code)",
+      "*, document_category:document_categories!letters_category_id_fkey(code,name), type:letter_types!letters_letter_type_id_fkey(code,name,category), sender:profiles!letters_official_sender_id_fkey(full_name,assignments:user_assignments!user_assignments_profile_id_fkey(is_active,start_date,end_date,position:positions(code,name,is_active),unit:organizational_units!user_assignments_unit_id_fkey(name,is_active))), recipient:profiles!letters_recipient_user_id_fkey(full_name,assignments:user_assignments!user_assignments_profile_id_fkey(is_active,start_date,end_date,position:positions(code,name,is_active),unit:organizational_units!user_assignments_unit_id_fkey(name,is_active))), unit:organizational_units!letters_creator_unit_id_fkey(name,code)",
     )
     .eq("id", id)
     .single();
