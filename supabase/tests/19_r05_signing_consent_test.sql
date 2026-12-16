@@ -43,6 +43,9 @@ begin
  assert(select signature_status='UPLOADED' and finalized_at is null from letters where id=draft);
  bill:=test_support.draft(finance,'Tag',array[sm,director]);
  update letters set official_sender_id=sm where id=bill;
+ assert app.can_read_letter_for(finance,bill);
+ assert app.can_read_letter_for(sm,bill);
+ assert not app.can_read_letter_for(director,bill);
  perform test_support.submit(finance,bill);
  select * into current_letter from letters where id=bill;
  denied:=false;
@@ -59,6 +62,7 @@ begin
  assert denied;
  assert publish_company_stamp(admin_id,first_stamp,repeat('1',64))=1;
  assert confirm_r05_signing(sm,bill,current_letter.revision,'APPROVE',true,null)='IN_REVIEW';
+ assert app.can_read_letter_for(director,bill);
  assert publish_company_stamp(admin_id,second_stamp,repeat('2',64))=2;
  assert exists(select 1 from r05_signing_consents where letter_id=bill and signer_id=sm and stamp_path=first_stamp and stamp_hash=repeat('1',64));
  assert exists(select 1 from official_signing_assets where kind='COMPANY_STAMP' and version=1 and not is_active);
@@ -71,6 +75,9 @@ begin
  select * into current_letter from letters where id=bill;
  assert confirm_r05_signing(director,bill,current_letter.revision,'APPROVE',false,null)='NUMBERED';
  assert(select count(*)=2 from r05_signing_consents where letter_id=bill);
+ perform test_support.number(finance,bill,'issue-'||bill::text);
+ assert app.can_read_letter_for(director,bill);
+ assert(select count(*)=1 from number_issuances where letter_id=bill);
  assert(select array_agg(status order by sign_order)=array['PENDING','WAITING'] from signature_requests where letter_id=bill);
  assert not has_function_privilege('authenticated','public.confirm_r05_signing(uuid,uuid,integer,text,boolean,text)','EXECUTE');
 end $$;

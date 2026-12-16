@@ -43,7 +43,20 @@ begin
  assert(select official_sender_id=accounting_sm and creator_id=staff and required_signature_count=0 from letters where id=draft);
  assert not app.can_dispatch_letter(staff,draft);
  assert app.can_dispatch_letter(accounting_sm,draft);
+ assert app.can_read_letter_for(staff,draft);
+ assert app.can_read_letter_for(accounting_sm,draft);
  assert not app.can_read_letter_for(other_gm,draft);
+ assert not app.can_read_letter_for(gm,draft);
+ perform set_config('request.jwt.claim.sub',accounting_sm::text,true);
+ set local role authenticated;
+ assert exists(select 1 from letters where id=draft);
+ assert exists(select 1 from letter_versions where letter_id=draft and is_current);
+ reset role;
+ denied:=false;
+ begin
+   perform review_letter(accounting_sm,draft,'APPROVE',(select revision from letters where id=draft),null);
+ exception when others then denied:=true;end;
+ assert denied,'Draft access does not allow approval before submission';
  perform test_support.submit(staff,draft);
  assert(select status='IN_REVIEW' from letters where id=draft);
  assert(select count(*)=1 from approval_steps where letter_id=draft and approver_id=accounting_sm and status='PENDING');
