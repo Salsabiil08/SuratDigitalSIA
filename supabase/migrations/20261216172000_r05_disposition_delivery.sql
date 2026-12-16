@@ -28,15 +28,23 @@ begin
   end if;
 end $guard$;
 
--- Preserve the requester as the audit identity, not the decision recipient.
--- Approved/rejected decisions and pending requests are addressed to official
--- From. FOLLOW_UP retains its actual direct-report assignee as recipient.
+-- The integrated-document guard freezes recipient_id once an old official
+-- disposition is DONE. Do NOT rewrite historical assignment identities.
+-- Record decision delivery separately, preserving the immutable task row.
+alter table public.dispositions
+  add column decision_receiver_id uuid references public.profiles(id);
 update public.dispositions d
-set recipient_id=l.official_sender_id,revision=d.revision+1
+set decision_receiver_id=l.official_sender_id
 from public.letters l
 where l.id=d.letter_id and d.requester_id is not null
-  and (d.request_decision is null or d.request_decision in ('APPROVED','REJECTED'))
-  and d.recipient_id is distinct from l.official_sender_id;
+  and d.request_decision is not null;
+
+drop policy dispositions_select on public.dispositions;
+create policy dispositions_select on public.dispositions for select to authenticated
+using (app.active_disposition_session() and (
+  auth.uid() in (giver_id,recipient_id,requester_id)
+  or (request_decision is not null and auth.uid()=decision_receiver_id)
+));
 
 -- Re-route existing decision notifications rather than adding duplicate
 -- historical decisions or issuing a new notification for a past event.
@@ -59,10 +67,10 @@ where n.disposition_id=d.id
 
 insert into public.audit_logs(letter_id,action,entity_type,entity_id,reason,metadata)
 select d.letter_id,'DISPOSITION_DELIVERY_RECONCILED','dispositions',d.id::text,
-       'Rute keputusan dikoreksi dari pembuat ke pengirim resmi.',
+       'Alamat penerima keputusan dipulihkan tanpa mengubah penugasan historis.',
        jsonb_build_object('official_sender_id',l.official_sender_id,
                           'requester_id',d.requester_id,
-                          'previous_recipient_id',b.disposition_before->>'recipient_id')
+                          'original_recipient_id',b.disposition_before->>'recipient_id')
 from public.dispositions d
 join app.disposition_delivery_repair_backup b on b.disposition_id=d.id
 join public.letters l on l.id=d.letter_id
@@ -82,6 +90,9 @@ begin
   revised:=replace(original,
     'recipient_id=case when p_decision=''FOLLOW_UP'' then p_assignee else requester_id end',
     'recipient_id=case when p_decision=''FOLLOW_UP'' then p_assignee else (select official_sender_id from letters where id=d.letter_id) end');
+  revised:=replace(revised,
+    '    request_decided_at=now(),revision=revision+1,',
+    '    request_decided_at=now(),decision_receiver_id=(select official_sender_id from letters where id=d.letter_id),revision=revision+1,');
   revised:=replace(revised,
     'from (select d.requester_id recipient union select p_assignee where p_decision=''FOLLOW_UP'') recipients',
     'from (select (select official_sender_id from letters where id=d.letter_id) recipient union select p_assignee where p_decision=''FOLLOW_UP'') recipients where recipient is not null');
