@@ -46,23 +46,24 @@ using (app.active_disposition_session() and (
   or (request_decision is not null and auth.uid()=decision_receiver_id)
 ));
 
--- Re-route existing decision notifications rather than adding duplicate
--- historical decisions or issuing a new notification for a past event.
-update public.notifications n
-set recipient_id=l.official_sender_id,is_read=false,read_at=null
+-- Notification rows are append-only except read-state. Do not rewrite
+-- historical notification ownership. Create a single official-sender notice
+-- only when the old decision notice had been addressed elsewhere.
+insert into public.notifications(recipient_id,letter_id,disposition_id,event_type,title,is_read)
+select l.official_sender_id,d.letter_id,d.id,'DISPOSITION',
+       case d.request_decision when 'APPROVED' then 'Permintaan disposisi disetujui'
+       when 'REJECTED' then 'Permintaan disposisi ditolak'
+       else 'Disposisi memerlukan tindak lanjut' end,false
 from public.dispositions d join public.letters l on l.id=d.letter_id
-where n.disposition_id=d.id
-  and d.request_decision is not null
-  and n.title in ('Permintaan disposisi disetujui',
-                  'Permintaan disposisi ditolak',
-                  'Disposisi memerlukan tindak lanjut')
-  and n.recipient_id=d.requester_id
-  and n.recipient_id is distinct from l.official_sender_id
+where d.request_decision in ('APPROVED','REJECTED')
+  and l.official_sender_id is distinct from d.requester_id
   and not exists (
-    select 1 from public.notifications duplicate
-    where duplicate.disposition_id=d.id
-      and duplicate.title=n.title
-      and duplicate.recipient_id=l.official_sender_id
+    select 1 from public.notifications n
+    where n.disposition_id=d.id and n.recipient_id=l.official_sender_id
+      and n.title=case d.request_decision
+        when 'APPROVED' then 'Permintaan disposisi disetujui'
+        when 'REJECTED' then 'Permintaan disposisi ditolak'
+        else 'Disposisi memerlukan tindak lanjut' end
   );
 
 insert into public.audit_logs(letter_id,action,entity_type,entity_id,reason,metadata)
