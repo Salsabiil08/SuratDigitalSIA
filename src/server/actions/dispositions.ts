@@ -1,4 +1,5 @@
 "use server";
+import { dispositionIdentity } from "@/domain/disposition-identity";
 
 import { displayPositionTitle } from "@/domain/person-identity";
 import { createClient } from "@/lib/supabase/server";
@@ -108,7 +109,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         db
           .from("dispositions")
           .select(
-            "*,giver:profiles!giver_id(full_name),recipient:profiles!recipient_id(full_name),letter:letters!dispositions_letter_id_fkey(official_number),response:letters!dispositions_response_letter_id_fkey(id,status,signature_status,finalized_at)",
+            "*,giver:profiles!giver_id(full_name),recipient:profiles!recipient_id(full_name),letter:letters!dispositions_letter_id_fkey(official_number,recipient_user_id,officialRecipient:profiles!letters_recipient_user_id_fkey(full_name)),response:letters!dispositions_response_letter_id_fkey(id,status,signature_status,finalized_at)",
           )
           .or(`giver_id.eq.${user.id},recipient_id.eq.${user.id},requester_id.eq.${user.id}`)
           .order("created_at", { ascending: false }),
@@ -125,21 +126,23 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
     const {data:sentResults,error:sre}=resultIds.length?await db.from('internal_dispatches').select('letter_id,primary_recipient_id').in('letter_id',resultIds):{data:[],error:null};
     if(sre)throw new Error('Bukti pengiriman surat hasil belum dapat diambil.');
     const items = (disps || []).map(
-      (d: any): DispositionItem => ({
+      (d: any): DispositionItem => {
+       const identity = dispositionIdentity(d,user.id);
+       return {
         id: d.id,
         revision: d.revision,
         recipientId: d.recipient_id,
         requested: !!d.requester_id,
         requestDecision: d.request_decision,
         requestNote: d.request_note,
-        canExecute: d.recipient_id===user.id && !d.archived_reason && !d.waiting_on_child,
+        canExecute: identity.task && d.recipient_id===user.id && !d.archived_reason && !d.waiting_on_child,
         canForward: d.recipient_id===user.id && !d.archived_reason && !!d.source_dispatch_id && !d.response_letter_id
           && (!d.requester_id || d.request_decision==='FOLLOW_UP') && ['NEW','IN_PROGRESS','REVISION_REQUESTED'].includes(d.status)
           && directIds.size>0 && !(disps||[]).some(child=>child.parent_disposition_id===d.id),
         waitingOnChild:d.waiting_on_child,
         archivedReason:d.archived_reason,
         parentId:d.parent_disposition_id,
-        canDecide: !!d.requester_id && !d.request_decision && d.giver_id === user.id,
+        canDecide: identity.canDecide,
         editable: !d.archived_reason && !d.parent_disposition_id && !d.requester_id && d.giver_id === user.id && d.status === "NEW" && !d.response_letter_id && !d.submitted_at && !(submissions||[]).some(s=>s.disposition_id===d.id),
         subject: d.subject,
         instruction: d.instruction,
@@ -160,22 +163,23 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         responseFinal:
           !!d.response?.finalized_at && d.response?.status === "NUMBERED" && (!d.source_dispatch_id||!!sentResults?.some(s=>s.letter_id===d.response_letter_id&&s.primary_recipient_id===d.giver_id)),
         giverName: d.giver?.full_name || "Pemberi",
-        recipientName: d.recipient?.full_name || "Penerima",
+        recipientName: identity.recipientName,
         dueDate: d.due_date,
         followUpNote: d.follow_up_note,
         reviewNote: d.review_note,
         createdAt: d.created_at,
-      }),
+       };
+      },
     );
     const recipients=opts.people.filter(p=>directIds.has(p.id));
     return {
       success: true,
       data: {
-        pending: items.filter(item => item.requested && !item.requestDecision),
-        monitoring:items.filter((item,i)=>!!item.requestDecision && disps![i].requester_id===user.id && !item.canExecute),
-        inbox: items.filter((item, i) => (!item.requested || !!item.requestDecision) &&
+        pending: items.filter(item => item.requested && !item.requestDecision && !item.archivedReason),
+        monitoring:items.filter((item,i)=>!!item.requestDecision && (disps![i].requester_id===user.id || disps![i].giver_id===user.id) && !item.canExecute),
+        inbox: items.filter((item, i) => (!item.requested || item.requestDecision==='FOLLOW_UP') &&
           disps![i].recipient_id === user.id && !['APPROVED','REJECTED'].includes(item.requestDecision||'')),
-        outbox: items.filter((item, i) => (!item.requested || !!item.requestDecision) && disps![i].giver_id === user.id),
+        outbox: items.filter((item, i) => (!item.requested || item.requestDecision==='FOLLOW_UP') && disps![i].giver_id === user.id),
         availableLetters: (letters || []).map((l:any) => ({
           id: l.id,
           officialNumber: l.official_number || "Belum bernomor",

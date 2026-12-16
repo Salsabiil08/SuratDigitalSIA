@@ -36,7 +36,7 @@ else if(page==='master-accounts')content=<PaymentAccountManagement accounts={[
  {id:'acc-a',bank_id:'bank-a',bankName:'Bank Uji A',holder_name:'Pemilik Uji',account_number:'0012',is_active:true}
 ]} banks={[{id:'bank-a',name:'Bank Uji A',is_active:true}]} save={async()=>({})}/>;
 else if(page==='letters')content=<SuratSayaClient initialData={letters}/>;
-else if(page==='approval')content=<PersetujuanClient initialData={[{id:'a',letterId:'l',subject:long,letterType:'Surat Eksternal',creatorName:long,recipientName:long,stepOrder:1,totalSteps:2,revision:1}]}/>;
+else if(page==='approval')content=<PersetujuanClient initialData={[{id:'a',letterId:'l',subject:long,letterType:'Surat Eksternal',senderName:long,recipientName:long,stepOrder:1,totalSteps:2,revision:1}]}/>;
 else if(page==='organization')content=<OrganisasiClient tab="unit" initialUnits={[{id:'u',name:long,code:'FIN',isActive:true}]} initialPositions={[{id:'p',name:long,code:'SM',level:2,isActive:true}]}/>;
 else if(page==='profile')content=<><PageHeader title="Profil Akun"/><PasswordForm/></>;
 else if(page==='sign')content=<Card className="p-5"><SignPanel letter={{id:'l',source:'UPLOAD',signature_areas:[]}} request={{id:'s',sign_order:1}} onSaved={()=>{}}/></Card>;

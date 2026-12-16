@@ -162,22 +162,20 @@ export function LetterDetailClient({
             <dd>{l.letter_date || "Belum tercatat pada data lama"}</dd>
           </div>
           <div>
+            <dt className="text-neutral-500">Pengirim</dt>
+            <dd>{data.officialSenderLabel || "Belum tercatat"}</dd>
+          </div>
+          <div>
             <dt className="text-neutral-500">Penerima</dt>
             <dd>
-              {l.recipient?.full_name ||
+              {data.officialRecipientLabel ||
                 [
                   l.recipient_external_name,
                   l.recipient_external_org,
                   l.recipient_external_address,
                 ]
                   .filter(Boolean)
-                  .join(", ")}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-neutral-500">Pembuat</dt>
-            <dd>
-              {l.creator?.full_name}{l.unit?.name ? ` (${l.unit.name})` : ""}
+                  .join(", ") || "Belum tercatat"}
             </dd>
           </div>
         </dl>

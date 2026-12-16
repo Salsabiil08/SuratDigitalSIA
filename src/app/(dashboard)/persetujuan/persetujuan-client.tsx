@@ -173,7 +173,7 @@ export function PersetujuanClient({
                   {item.subject}
                 </div>
                 <div className="break-all text-xs text-neutral-500 mt-1">
-                  Pengaju: {item.creatorName}
+                  Pengirim: {item.senderName}
                 </div>
               </div>
             ))}
@@ -196,9 +196,9 @@ export function PersetujuanClient({
                     <span className="font-semibold">
                       {selectedItem.recipientName}
                     </span>{" "}
-                    &bull; Pengaju:{" "}
+                    &bull; Pengirim:{" "}
                     <span className="font-semibold">
-                      {selectedItem.creatorName}
+                      {selectedItem.senderName}
                     </span>
                   </div>
                 </div>
