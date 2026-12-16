@@ -1,6 +1,6 @@
 import { displayPositionTitle, nameWithPosition } from '@/domain/person-identity';
 import {terbilangRupiah} from '../domain/terbilang';
-import {richTextDocx} from './rich-docx';
+import {richTextDocxBlocks} from './rich-docx';
 import JSZip from 'jszip';
 
 export interface SignerInfo {
@@ -142,7 +142,7 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
  if(data.contentHtml&&data.contentText===undefined&&!data.billing){
   // A standalone body token is an editable paragraph prototype. Keep the
   // master's paragraph and default run styling while retaining authored emphasis.
-  const rich=Array.from(richTextDocx(data.contentHtml).matchAll(paragraphs),match=>match[0]);
+  const rich=richTextDocxBlocks(data.contentHtml,null);
   if(rich.length)xml=xml.replace(paragraphs,p=>{
    const key=bodyKeys.find(token=>plain(p).trim()===token);
    if(!key||/<w:(?:drawing|pict|object)\b/.test(p))return p;
@@ -150,12 +150,18 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
    const start=p.match(/^<w:p(?=[\s>])[^>]*>/)?.[0]||'<w:p>';
    const paragraphStyle=p.match(/<w:pPr(?=[\s>])[^>]*>[\s\S]*?<\/w:pPr>/)?.[0]||'';
    const runStyle=(p.match(/<w:rPr(?=[\s>])[^>]*>([\s\S]*?)<\/w:rPr>/)?.[1]||'');
-   return rich.map(rendered=>start+paragraphStyle+rendered.replace(/^<w:p>.*?<\/w:pPr>/s,'').replace(/<\/w:p>$/,'')
+   return rich.map(rendered=>{
+    if(rendered.startsWith('<w:tbl>'))return rendered;
+    const authored=rendered.match(/<w:pPr>(.*?)<\/w:pPr>/s)?.[1]||'';
+    const inherited=paragraphStyle.replace(/<w:(spacing|ind|jc)\b[^>]*\/>/g,(markup,tag:string)=>authored.includes('<w:'+tag+' ')?'':markup);
+    const style=authored ? (inherited ? inherited.replace(/<\/w:pPr>$/,authored+'</w:pPr>') : '<w:pPr>'+authored+'</w:pPr>') : inherited;
+    return start+style+rendered.replace(/^<w:p>.*?<\/w:pPr>/s,'').replace(/<\/w:p>$/,'')
     .replace(/<w:rPr>([\s\S]*?)<\/w:rPr>/g,(_,props:string)=>{
-      const emphasis=props.replace(/<w:(?:rFonts|sz|szCs)\b[^>]*\/>/g,'');
-      const inherited=runStyle.replace(/<w:(b|i|u|strike)\b[^>]*\/>/g,(markup,tag:string)=>emphasis.includes('<w:'+tag)?'':markup);
+      const emphasis=props;
+      const inherited=runStyle.replace(/<w:(rFonts|szCs|sz|b|i|u|strike)\b[^>]*\/>/g,(markup,tag:string)=>emphasis.includes('<w:'+tag)?'':markup);
       return '<w:rPr>'+inherited+emphasis+'</w:rPr>';
-    })+'</w:p>').join('');
+    })+'</w:p>';
+   }).join('');
   });
  }
  const sourceTokens=new Set<string>();
