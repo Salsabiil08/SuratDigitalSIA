@@ -58,6 +58,7 @@ export async function getWorkflowLetter(id: string) {
     replyContext,
     dispositionContext,
     commentContext,
+    finalizeAccess,
   ] = await Promise.all([
     db.from("letter_attachments").select("id,file_name,size_bytes").eq("letter_id",id).order("created_at"),
     db
@@ -98,7 +99,11 @@ export async function getWorkflowLetter(id: string) {
     readReplyContext(id),
     readDispositionLetterContext(id),
     readCommentContext(id),
+    !l.finalized_at && ["NUMBERED", "READY_TO_ISSUE"].includes(l.status) && !l.number_only_import
+      ? createAdminClient().rpc("can_finalize_letter_output", { p_actor: user.id, p_letter: id })
+      : null,
   ]);
+  if (finalizeAccess?.error) throw new Error("Kewenangan finalisasi belum dapat dimuat.");
   if(attError)throw new Error("Lampiran belum dapat dimuat.");
   if (ve || ae || se || ce || re || be || ie) throw new Error((ve || ae || se || ce || re || be || ie)!.message);
   if(de)throw new Error('Informasi pengiriman belum dapat diambil.');
@@ -125,6 +130,7 @@ export async function getWorkflowLetter(id: string) {
     cancellations: cancellations || [],
     reviews: reviews || [],
     isCreator: l.creator_id === user.id,
+    canFinalizeOutput: finalizeAccess?.data === true,
     userId: user.id,
     userPosition: user.position?.code,
   };
@@ -173,10 +179,6 @@ export async function reviewLetterAction(
       ? await db.rpc('submit_letter_for_approval',{p_actor:user.id,p_letter:id,p_revision:revision,p_confirm_self:confirmCreatorApproval})
       : await db.rpc('review_letter',{p_actor:user.id,p_letter:id,p_action:action,p_revision:revision,p_note:note||null});
     if(error)throw new Error(error.message);
-    if(signing&&data==='NUMBERED'){
-      const result=await retryR05OutputAction(id);
-      if(!result.success)throw new Error("Persetujuan dan nomor tersimpan. "+result.error);
-    }
     for (const p of [
       "/surat",
       "/kotak-masuk",
@@ -186,6 +188,17 @@ export async function reviewLetterAction(
       `/surat/${id}`,
     ])
       revalidatePath(p);
+    if(signing&&data==='NUMBERED'){
+      const result=await retryR05OutputAction(id);
+      if(!result.success)throw new Error("Persetujuan dan nomor tersimpan. "+result.error);
+    }
+    if (action === "APPROVE" && data === "NUMBERED" && !signing &&
+        l.official_sender_id && !l.number_only_import && !l.manual_number_reservation_id) {
+      const numbered = await readLetter(id);
+      const result = await finalizeLetterAction(id, numbered.revision, false);
+      if (!result.success)
+        throw new Error("Persetujuan dan nomor tersimpan. " + result.error);
+    }
     return { success: true, status: data };
   } catch (e) {
     return {
@@ -226,13 +239,15 @@ export async function finalizeLetterAction(
   try {
     const user = await requireUser();
     let letter=await readLetter(id);
-    if(letter.creator_id!==user.id) throw new Error("Hanya pembuat yang dapat memfinalisasi surat.");
+    const db = createAdminClient();
+    const access = await db.rpc("can_finalize_letter_output", { p_actor: user.id, p_letter: id });
+    if (access.error) throw new Error("Kewenangan finalisasi belum dapat diperiksa.");
+    if (access.data !== true) throw new Error("Anda tidak berwenang memfinalisasi surat ini.");
     if(letter.number_only_import) throw new Error("Masukkan nomor resmi pada dokumen asli di luar SIADocs.");
     if(letter.finalized_at) return {success:true};
-    const db=createAdminClient();
     let error;
     if(letter.official_sender_id&&letter.required_signature_count===0&&
-        (letter.status==='READY_TO_ISSUE'||letter.status==='NUMBERED')) {
+        letter.status==='READY_TO_ISSUE') {
       if(letter.revision!==revision) throw new Error("Versi surat berubah. Pratinjau ulang sebelum finalisasi.");
       const {issueLetterNumberAction}=await import('./approvals');
       const numbered=await issueLetterNumberAction(id);
@@ -243,7 +258,17 @@ export async function finalizeLetterAction(
     if(letter.official_sender_id) {
       if(letter.status!=="NUMBERED" || letter.revision!==revision) throw new Error("Nomor belum terbit atau versi surat berubah.");
       if(letter.required_signature_count>0&&letter.signature_status!=="UPLOADED") throw new Error("Seluruh TTD wajib harus selesai.");
-      const source=await downloadVersion(letter);
+      let source = await downloadVersion(letter);
+      if (source.version.version_kind === "DRAFT" && letter.required_signature_count === 0) {
+        const document = await storeBytes(user.id, source.bytes, source.format);
+        const stored = await db.rpc("record_numbered_document", {
+          p_actor: user.id, p_letter: id, p_previous_version: source.version.id, p_document: document,
+        });
+        if (stored.error) throw new Error(stored.error.message);
+        letter = await readLetter(id);
+        revision = letter.revision;
+        source = await downloadVersion(letter, false);
+      }
       let pdf=null;
       if(source.format==="DOCX") {
         const {renderFinalPdf}=await import("@/server/render-final-pdf");

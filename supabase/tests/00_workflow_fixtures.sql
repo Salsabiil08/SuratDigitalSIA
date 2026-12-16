@@ -23,12 +23,15 @@ begin
  return submit_letter_for_approval(p_actor,p_letter,rev,p_confirm);
 end $$;
 create function test_support.number(p_actor uuid,p_letter uuid,p_key text) returns number_issuances language plpgsql as $$
-declare iss number_issuances; v uuid;
+declare iss number_issuances; v uuid; finalizer uuid;
 begin
  iss:=issue_letter_number(p_letter,p_actor,p_key);
  select current_version_id into v from letters where id=p_letter;
  if exists(select 1 from letter_versions where id=v and version_kind='DRAFT') then
- perform record_numbered_document(p_actor,p_letter,v,jsonb_build_object('path',p_actor::text||'/numbered.docx','format','DOCX','hash','numbered-fixture-hash'));end if;
+ select coalesce((select a.actor_id from audit_logs a join letters l on l.id=a.letter_id
+  where l.id=p_letter and a.action='AUTO_NUMBER_AFTER_APPROVAL' and a.version_id=l.approval_plan_version
+  order by a.occurred_at desc limit 1),p_actor) into finalizer;
+ perform record_numbered_document(finalizer,p_letter,v,jsonb_build_object('path',finalizer::text||'/numbered.docx','format','DOCX','hash','numbered-fixture-hash'));end if;
  return iss;
 end $$;
 

@@ -31,9 +31,9 @@ begin
    end if;
    perform test_support.number(staff,letter_key,'issue-'||letter_key::text);
    select revision into rev from letters where letters.id=letter_key;
-   asset_path:=staff::text||'/'||letter_key::text||'.pdf';
+   asset_path:=sender_sm::text||'/'||letter_key::text||'.pdf';
    insert into storage.objects(bucket_id,name) values('letter-documents',asset_path);
-   perform finalize_letter_with_pdf(staff,letter_key,rev,(select current_version_id from letters where letters.id=letter_key),
+   perform finalize_letter_with_pdf(sender_sm,letter_key,rev,(select current_version_id from letters where letters.id=letter_key),
      jsonb_build_object('path',asset_path,'hash',repeat('b',64),'format','PDF'));
    select * into version from letter_versions where letter_versions.id=(select current_version_id from letters where letters.id=letter_key);
    dispatch:=dispatch_internal_letter(sender_sm,letter_key,version.id,version.file_hash,'send-'||letter_key::text);
