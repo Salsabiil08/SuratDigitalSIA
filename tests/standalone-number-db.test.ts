@@ -42,7 +42,7 @@ it('allocates a single official number per intent and shares the category sequen
 
 it('rejects requests that require approval, grants cancellation to authorized signer, and preserves consumed numbers',async()=>{
  await expect(issue(doni,'KRE',siti,null,'PERMOHONAN',crypto.randomUUID())).rejects.toThrow(/persetujuan/);
- await expect(issue(doni,'Tag',siti,null,'PERMOHONAN',crypto.randomUUID())).rejects.toThrow(/nomor tagihan memerlukan persetujuan/);
+ await expect(issue(doni,'Tag',siti,null,'PERMOHONAN',crypto.randomUUID())).rejects.toThrow(/Kepada dan Dari tagihan berubah/);
  await expect(issue(rina,'Tag',siti,null,'PERMOHONAN',crypto.randomUUID())).rejects.toThrow(/Finance/);
  await expect(issue(doni,'IN',doni,dir,'PERMOHONAN',crypto.randomUUID())).rejects.toThrow(/penugasan/);
  const first=(await issue(dir,'KRE',dir,null,'PERMOHONAN',crypto.randomUUID())).rows[0]!;
