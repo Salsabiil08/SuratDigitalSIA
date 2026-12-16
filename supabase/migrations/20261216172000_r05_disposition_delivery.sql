@@ -83,7 +83,7 @@ where d.request_decision in ('APPROVED','REJECTED')
 -- account requirement and exact disposition participant condition.
 create or replace function app.disposition_participant(p_id uuid)
 returns boolean language sql stable security definer
-set search_path=public,pg_temp as $
+set search_path=public,pg_temp as $participant$
   select exists(select 1 from public.profiles where id=auth.uid() and is_active)
     and exists(
       select 1 from public.dispositions d
@@ -91,7 +91,7 @@ set search_path=public,pg_temp as $
         and (auth.uid() in (d.giver_id,d.recipient_id)
           or (d.request_decision is not null and d.decision_receiver_id=auth.uid()))
     )
-$;
+$participant$;
 
 -- Replace only the affected fragments of the existing vetted RPC bodies.
 -- This retains the direct-supervisor checks, revision lock, audit and workflow.
