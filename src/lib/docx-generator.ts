@@ -139,10 +139,13 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
   });
   if(rows!==1)throw new Error('Master tagihan harus memiliki satu baris placeholder billing_items.');
  }
+ // Keep authored markup out of the master placeholder and signing passes.
+ const bodyBlocks = new Map<string, string>();
  if(data.contentHtml&&data.contentText===undefined&&!data.billing){
   // A standalone body token is an editable paragraph prototype. Keep the
   // master's paragraph and default run styling while retaining authored emphasis.
   const rich=richTextDocxBlocks(data.contentHtml,null);
+  const templateXml=xml;
   if(rich.length)xml=xml.replace(paragraphs,p=>{
    const key=bodyKeys.find(token=>plain(p).trim()===token);
    if(!key||/<w:(?:drawing|pict|object)\b/.test(p))return p;
@@ -150,7 +153,9 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
    const start=p.match(/^<w:p(?=[\s>])[^>]*>/)?.[0]||'<w:p>';
    const paragraphStyle=p.match(/<w:pPr(?=[\s>])[^>]*>[\s\S]*?<\/w:pPr>/)?.[0]||'';
    const runStyle=(p.match(/<w:rPr(?=[\s>])[^>]*>([\s\S]*?)<\/w:rPr>/)?.[1]||'');
-   return rich.map(rendered=>{
+   let slot = `<!-- SIADocs body slot ${bodyBlocks.size} -->`;
+   while (templateXml.includes(slot) || bodyBlocks.has(slot)) slot = slot.replace(' -->', ' x -->');
+   bodyBlocks.set(slot, rich.map(rendered=>{
     if(rendered.startsWith('<w:tbl>'))return rendered;
     const authored=rendered.match(/<w:pPr>(.*?)<\/w:pPr>/s)?.[1]||'';
     const inherited=paragraphStyle.replace(/<w:(spacing|ind|jc)\b[^>]*\/>/g,(markup,tag:string)=>authored.includes('<w:'+tag+' ')?'':markup);
@@ -161,7 +166,8 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
       const inherited=runStyle.replace(/<w:(rFonts|szCs|sz|b|i|u|strike)\b[^>]*\/>/g,(markup,tag:string)=>emphasis.includes('<w:'+tag)?'':markup);
       return '<w:rPr>'+inherited+emphasis+'</w:rPr>';
     })+'</w:p>';
-   }).join('');
+   }).join(''));
+   return slot;
   });
  }
  const sourceTokens=new Set<string>();
@@ -234,6 +240,7 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
   xml=xml.replace(texts,(element,text:string)=>text.includes(sign)
    ?element.replace(sign,marker+'</w:t><w:t xml:space="preserve">'+sign):element);
  }
+ for (const [slot, blocks] of bodyBlocks) xml = xml.replace(slot, () => blocks);
  const provenance=data.templateVersion;
  const revision=provenance&&/^[a-f0-9-]{36}$/i.test(provenance.id)&&Number.isSafeInteger(provenance.version)&&/^[a-f0-9]{64}$/i.test(provenance.hash)
   ? '<!-- SIADocs master '+provenance.id+' '+provenance.version+' '+provenance.hash+' -->' : '';

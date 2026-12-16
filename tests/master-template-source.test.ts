@@ -120,3 +120,15 @@ it('keeps authored tables inside the master body and exports merged cells', asyn
   await writeFile(process.env.SIADOCS_VISUAL_DIR+'/Tabel.pdf',await renderFinalPdf(generated));
  }
 },45000);
+
+it('keeps user text outside the master token replacement pass', async () => {
+ const base=await fixture(p('{{body}}'));
+ const generated=await generateLetterDocx({
+  ...example,
+  contentHtml:'<p>{{subject}}</p><table><tr><td>{{recipient_name}}</td></tr></table>',
+ },base);
+ const xml=await (await JSZip.loadAsync(generated)).file('word/document.xml')!.async('string');
+ expect(xml).toContain('Perihal &amp; Uji');
+ expect(xml).toContain('{{subject}}');
+ expect(xml).toContain('{{recipient_name}}');
+});
