@@ -36,7 +36,7 @@ begin
  j:=list_internal_mailbox('INBOX','RECEIVED');assert(j->>'total')::integer=1;
  j:=list_internal_mailbox('INBOX','ALL',official);assert(j->>'total')::integer=1;
  j:=list_internal_mailbox('INBOX','ALL','oPERASIONAL');assert(j->>'total')::integer=23;
- j:=list_internal_mailbox('INBOX','ALL','Rina');assert(j->>'total')::integer=23;
+ j:=list_internal_mailbox('INBOX','ALL','Rina');assert(j->>'total')::integer=0,'Identitas pembuat tidak boleh menjadi pengirim surat lama tanpa Dari resmi';
  j:=list_internal_mailbox('INBOX','ALL','%_');assert(j->>'total')::integer=0,'Wildcard harus literal';
  j:=list_internal_mailbox('OUTBOX');assert(j->>'total')::integer=0,'Recipient bukan otomatis pengirim';
  failed:=false;begin perform list_internal_mailbox('INBOX','INVALID');exception when others then failed:=true;end;assert failed;
