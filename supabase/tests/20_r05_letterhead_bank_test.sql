@@ -7,15 +7,18 @@ declare
  staff uuid := 'a0000000-0000-0000-0000-000000000005';
  old_template uuid;
  new_template uuid;
+ disposition_template uuid;
  bank uuid;
  account uuid;
  another_account uuid;
  denied boolean := false;
 begin
- insert into storage.objects(bucket_id,name) values('letter-documents',admin::text||'/one.docx'),('letter-documents',admin::text||'/two.docx');
+ insert into storage.objects(bucket_id,name) values('letter-documents',admin::text||'/one.docx'),('letter-documents',admin::text||'/two.docx'),('letter-documents',admin::text||'/disposition.docx');
+ disposition_template:=publish_letterhead_variant_named(admin,'IN','WITH_DISPOSITION',admin::text||'/disposition.docx',repeat('c',64),'Kop Disposisi.docx');
  old_template:=publish_letterhead(admin,'IN',admin::text||'/one.docx',repeat('a',64));
  new_template:=publish_letterhead_named(admin,'IN',admin::text||'/two.docx',repeat('b',64),'Kop Internal.docx');
  assert old_template<>new_template;
+ assert(select is_active from letter_templates where id=disposition_template);
  assert(select not is_active from letter_templates where id=old_template);
  assert(select is_active and original_file_name='Kop Internal.docx' from letter_templates where id=new_template);
  assert(select count(*)=1 from audit_logs where action='LETTERHEAD_PUBLISHED' and entity_id=new_template::text and actor_id=admin);
