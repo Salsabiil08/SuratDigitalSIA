@@ -106,3 +106,11 @@ it('starts at GM when the recipient of the source letter is GM',async()=>{
  await action(gm,'ACCEPT',task);
  expect((await db.query('select status from dispositions where id=$1',[task])).rows).toEqual([{status:'DONE'}]);
 });
+
+it('rejects a decision by the drafter or official sender', async () => {
+ const task=await root();
+ await expect(decide(task,'APPROVED',undefined,'',staff)).rejects.toThrow(/penerima surat/);
+ await expect(decide(task,'APPROVED',undefined,'',gm)).rejects.toThrow(/penerima surat/);
+ expect((await db.query('select request_decision from dispositions where id=$1',[task])).rows)
+  .toEqual([{request_decision:null}]);
+});

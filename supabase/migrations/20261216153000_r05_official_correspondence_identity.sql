@@ -22,6 +22,13 @@ begin
     execute updated;
   end loop;
 
+  signature := 'public.list_internal_mailbox(text,text,text,integer,integer)'::regprocedure;
+  definition := pg_get_functiondef(signature);
+  updated := replace(definition,'join profiles sender on sender.id=d.sender_id',
+    'left join profiles sender on sender.id=l.official_sender_id');
+  if updated=definition then raise exception 'Unexpected mailbox sender mapping'; end if;
+  execute updated;
+
   signature := 'public.decide_disposition_request(uuid,uuid,integer,text,text,uuid)'::regprocedure;
   definition := pg_get_functiondef(signature);
   updated := replace(definition,
