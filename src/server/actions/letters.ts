@@ -24,9 +24,11 @@ export async function getLettersAction(dashboardStatus?: string): Promise<Letter
       "*,letter_types(name,category),recipient:profiles!letters_recipient_user_id_fkey(full_name)",
     )
     .order("created_at", { ascending: false });
-  if (dashboardStatus === "DRAFT" || dashboardStatus === "NUMBERED") query = query.eq("status", dashboardStatus);
+  if (dashboardStatus === "DRAFT") {
+    query = query.eq("status", "DRAFT").or(`creator_id.eq.${user.id},official_sender_id.eq.${user.id}`);
+  } else if (dashboardStatus === "NUMBERED") query = query.eq("status", "NUMBERED");
   else if (dashboardStatus === "WAITING_SIGNATURE") query = query.eq("signature_status", "WAITING");
-  else query = query.eq("creator_id", user.id);
+  else query = query.or(`creator_id.eq.${user.id},official_sender_id.eq.${user.id}`);
   const {data,error} = await query;
   if (error) throw new Error(error.message);
   const letters:LetterItemData[]=(data || []).map((l: any) => ({
