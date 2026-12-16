@@ -27,6 +27,11 @@ describe('disposition delivery to actual actors',()=>{
     expect(dispositionVisibility(d,'senior-manager').inbox).toBe(true);
     expect(dispositionVisibility(d,'staff').outbox).toBe(true);
   });
+  it('delivers an accepted follow-up result to the official sender without making them a task assignee',()=>{
+    const d={...base,decision:'FOLLOW_UP',recipientId:'general-manager',completed:true};
+    expect(dispositionVisibility(d,'general-manager').inbox).toBe(true);
+    expect(dispositionVisibility(d,'drafter').inbox).toBe(false);
+  });
   it('excludes unrelated roles',()=>{
     expect(dispositionVisibility({...base,decision:'REJECTED'},'accounting-staff')).toMatchObject({pending:false,inbox:false,outbox:false});
   });
