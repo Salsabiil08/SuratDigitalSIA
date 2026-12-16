@@ -1,0 +1,122 @@
+begin;
+
+-- Keep immutable evidence of each existing request and its notification routing
+-- before correcting delivery. Never synthesize decisions or change source letters.
+create table app.disposition_delivery_repair_backup (
+  disposition_id uuid primary key,
+  disposition_before jsonb not null,
+  notifications_before jsonb not null,
+  captured_at timestamptz not null default now()
+);
+alter table app.disposition_delivery_repair_backup enable row level security;
+revoke all on app.disposition_delivery_repair_backup from public, anon, authenticated;
+insert into app.disposition_delivery_repair_backup(disposition_id,disposition_before,notifications_before)
+select d.id,to_jsonb(d),
+  coalesce((select jsonb_agg(to_jsonb(n) order by n.created_at)
+            from public.notifications n where n.disposition_id=d.id),'[]'::jsonb)
+from public.dispositions d
+where d.requester_id is not null;
+
+do $guard$
+begin
+  if exists(
+    select 1 from public.dispositions d
+    left join public.letters l on l.id=d.letter_id
+    where d.requester_id is not null and l.official_sender_id is null
+  ) then
+    raise exception 'Surat asal tidak memiliki pengirim resmi. Koreksi manual diperlukan.';
+  end if;
+end $guard$;
+
+-- Preserve the requester as the audit identity, not the decision recipient.
+-- Approved/rejected decisions and pending requests are addressed to official
+-- From. FOLLOW_UP retains its actual direct-report assignee as recipient.
+update public.dispositions d
+set recipient_id=l.official_sender_id,revision=d.revision+1
+from public.letters l
+where l.id=d.letter_id and d.requester_id is not null
+  and (d.request_decision is null or d.request_decision in ('APPROVED','REJECTED'))
+  and d.recipient_id is distinct from l.official_sender_id;
+
+-- Re-route existing decision notifications rather than adding duplicate
+-- historical decisions or issuing a new notification for a past event.
+update public.notifications n
+set recipient_id=l.official_sender_id,is_read=false,read_at=null
+from public.dispositions d join public.letters l on l.id=d.letter_id
+where n.disposition_id=d.id
+  and d.request_decision is not null
+  and n.title in ('Permintaan disposisi disetujui',
+                  'Permintaan disposisi ditolak',
+                  'Disposisi memerlukan tindak lanjut')
+  and n.recipient_id=d.requester_id
+  and n.recipient_id is distinct from l.official_sender_id
+  and not exists (
+    select 1 from public.notifications duplicate
+    where duplicate.disposition_id=d.id
+      and duplicate.title=n.title
+      and duplicate.recipient_id=l.official_sender_id
+  );
+
+insert into public.audit_logs(letter_id,action,entity_type,entity_id,reason,metadata)
+select d.letter_id,'DISPOSITION_DELIVERY_RECONCILED','dispositions',d.id::text,
+       'Rute keputusan dikoreksi dari pembuat ke pengirim resmi.',
+       jsonb_build_object('official_sender_id',l.official_sender_id,
+                          'requester_id',d.requester_id,
+                          'previous_recipient_id',b.disposition_before->>'recipient_id')
+from public.dispositions d
+join app.disposition_delivery_repair_backup b on b.disposition_id=d.id
+join public.letters l on l.id=d.letter_id
+where d.request_decision in ('APPROVED','REJECTED')
+  and b.disposition_before->>'recipient_id' is distinct from l.official_sender_id::text;
+
+-- Replace only the affected fragments of the existing vetted RPC bodies.
+-- This retains the direct-supervisor checks, revision lock, audit and workflow.
+do $patch$
+declare original text; revised text;
+begin
+  original:=pg_get_functiondef('public.decide_disposition_request(uuid,uuid,integer,text,text,uuid)'::regprocedure);
+  if position('recipient_id=case when p_decision=''FOLLOW_UP'' then p_assignee else requester_id end' in original)=0
+     or position('from (select d.requester_id recipient union select p_assignee where p_decision=''FOLLOW_UP'') recipients' in original)=0 then
+    raise exception 'Definisi RPC keputusan berubah. Migrasi dibatalkan.';
+  end if;
+  revised:=replace(original,
+    'recipient_id=case when p_decision=''FOLLOW_UP'' then p_assignee else requester_id end',
+    'recipient_id=case when p_decision=''FOLLOW_UP'' then p_assignee else (select official_sender_id from letters where id=d.letter_id) end');
+  revised:=replace(revised,
+    'from (select d.requester_id recipient union select p_assignee where p_decision=''FOLLOW_UP'') recipients',
+    'from (select (select official_sender_id from letters where id=d.letter_id) recipient union select p_assignee where p_decision=''FOLLOW_UP'') recipients where recipient is not null');
+  revised:=replace(revised,
+    '  if p_decision=''FOLLOW_UP'' then',
+    '  if not exists(select 1 from letters where id=d.letter_id and official_sender_id is not null) then raise exception ''Pengirim resmi surat belum tercatat.''; end if;'||chr(10)||'  if p_decision=''FOLLOW_UP'' then');
+  if revised=original then raise exception 'RPC keputusan tidak berhasil diperbarui.';end if;
+  execute revised;
+
+  original:=pg_get_functiondef('app.open_disposition_on_dispatch()'::regprocedure);
+  if position('values(new.primary_recipient_id,origin.creator_id,origin.creator_id,origin.id,' in original)=0 then
+    raise exception 'Definisi pembukaan permintaan disposisi berubah. Migrasi dibatalkan.';
+  end if;
+  revised:=replace(original,
+    'values(new.primary_recipient_id,origin.creator_id,origin.creator_id,origin.id,',
+    'values(new.primary_recipient_id,origin.official_sender_id,origin.creator_id,origin.id,');
+  revised:=replace(revised,
+    '  if not origin.include_disposition then return new; end if;',
+    '  if not origin.include_disposition then return new; end if;'||chr(10)||
+    '  if origin.official_sender_id is null then raise exception ''Pengirim resmi surat belum tercatat.''; end if;');
+  execute revised;
+
+  original:=pg_get_functiondef('public.disposition_workflow(uuid,text,uuid,integer,jsonb)'::regprocedure);
+  if position('and d.requester_id<>d.recipient_id then' in original)=0
+     or position('values(d.requester_id,d.letter_id,d.id,''DISPOSITION'',''Tindak lanjut disposisi telah selesai'',false)' in original)=0 then
+    raise exception 'Definisi notifikasi hasil disposisi berubah. Migrasi dibatalkan.';
+  end if;
+  revised:=replace(original,
+    'and d.requester_id<>d.recipient_id then',
+    'and exists(select 1 from letters l where l.id=d.letter_id and l.official_sender_id is not null) then');
+  revised:=replace(revised,
+    'values(d.requester_id,d.letter_id,d.id,''DISPOSITION'',''Tindak lanjut disposisi telah selesai'',false)',
+    'select l.official_sender_id,d.letter_id,d.id,''DISPOSITION'',''Tindak lanjut disposisi telah selesai'',false from letters l where l.id=d.letter_id');
+  execute revised;
+end $patch$;
+
+notify pgrst,'reload schema';
+commit;
