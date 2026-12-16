@@ -10,6 +10,7 @@ export interface DispositionDelivery {
   decision?: string | null;
   giverId: string;
   recipientId: string;
+  decisionReceiverId?: string | null;
   canDecide: boolean;
   archived?: boolean;
   resultSentByViewer?: boolean;
@@ -22,7 +23,7 @@ export function dispositionVisibility(d: DispositionDelivery, viewerId: string) 
   return {
     pending,
     inbox: (task && d.recipientId === viewerId)
-      || (decided && d.decision !== 'FOLLOW_UP' && d.recipientId === viewerId)
+      || (decided && d.decision !== 'FOLLOW_UP' && (d.decisionReceiverId || d.recipientId) === viewerId)
       || (task && !!d.hasSubmittedResult && d.giverId === viewerId),
     outbox: (d.giverId === viewerId && (decided || !d.requested))
       || (task && !!d.resultSentByViewer),
