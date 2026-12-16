@@ -15,6 +15,7 @@ export interface DispositionDelivery {
   archived?: boolean;
   resultSentByViewer?: boolean;
   hasSubmittedResult?: boolean;
+  completed?: boolean;
 }
 export function dispositionVisibility(d: DispositionDelivery, viewerId: string) {
   const decided = d.requested && !!d.decision;
@@ -24,7 +25,8 @@ export function dispositionVisibility(d: DispositionDelivery, viewerId: string) 
     pending,
     inbox: (task && d.recipientId === viewerId)
       || (decided && d.decision !== 'FOLLOW_UP' && (d.decisionReceiverId || d.recipientId) === viewerId)
-      || (task && !!d.hasSubmittedResult && d.giverId === viewerId),
+      || (task && !!d.hasSubmittedResult && d.giverId === viewerId)
+      || (d.requested && d.decision === 'FOLLOW_UP' && !!d.completed && d.decisionReceiverId === viewerId),
     outbox: (d.giverId === viewerId && (decided || !d.requested))
       || (task && !!d.resultSentByViewer),
   };
