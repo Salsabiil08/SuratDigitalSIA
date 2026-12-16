@@ -78,6 +78,21 @@ join public.letters l on l.id=d.letter_id
 where d.request_decision in ('APPROVED','REJECTED')
   and b.disposition_before->>'recipient_id' is distinct from l.official_sender_id::text;
 
+-- The official sender of a decided request can read its actual result evidence,
+-- but never another unit's unrelated dispositions. Keep the existing active
+-- account requirement and exact disposition participant condition.
+create or replace function app.disposition_participant(p_id uuid)
+returns boolean language sql stable security definer
+set search_path=public,pg_temp as $
+  select exists(select 1 from public.profiles where id=auth.uid() and is_active)
+    and exists(
+      select 1 from public.dispositions d
+      where d.id=p_id
+        and (auth.uid() in (d.giver_id,d.recipient_id)
+          or (d.request_decision is not null and d.decision_receiver_id=auth.uid()))
+    )
+$;
+
 -- Replace only the affected fragments of the existing vetted RPC bodies.
 -- This retains the direct-supervisor checks, revision lock, audit and workflow.
 do $patch$
