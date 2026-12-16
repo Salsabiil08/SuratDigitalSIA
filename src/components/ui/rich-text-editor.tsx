@@ -475,7 +475,7 @@ export function RichTextEditor({
           minHeight,
           fontFamily: "'SIG Text', var(--font-inter), sans-serif",
         }}
-        className="p-4 sm:p-5 outline-none text-neutral-900 text-sm sm:text-base leading-relaxed overflow-y-auto max-h-[550px] [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-1 [&_th]:border [&_th]:p-1 font-sans focus:outline-none"
+        className="p-4 sm:p-5 outline-none text-neutral-900 text-sm sm:text-base leading-relaxed overflow-y-auto max-h-[550px] [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:ps-6 [&_ul]:ps-6 [&_li]:list-item [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-1 [&_th]:border [&_th]:p-1 font-sans focus:outline-none"
         data-placeholder={placeholder}
       />
     </div>
