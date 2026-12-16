@@ -84,6 +84,24 @@ export function RichTextEditor({
       publish();
     }
   };
+  function currentList() {
+    const anchor = window.getSelection()?.anchorNode || selection.current?.startContainer;
+    const element = anchor instanceof Element ? anchor : anchor?.parentElement;
+    const list = element?.closest<HTMLOListElement | HTMLUListElement>("ol,ul");
+    return list && editorRef.current?.contains(list) ? list : null;
+  }
+
+  function formatList(format: string, ordered: boolean) {
+    if (!format) return;
+    const tag = ordered ? "OL" : "UL";
+    if (currentList()?.tagName !== tag) exec(ordered ? "insertOrderedList" : "insertUnorderedList");
+    const list = currentList();
+    if (list?.tagName === tag) {
+      list.style.listStyleType = format;
+      publish();
+    }
+  }
+
   const handleInput = () => {
     if (editorRef.current) {
       publish();
@@ -260,6 +278,20 @@ export function RichTextEditor({
           >
             <List className="w-4 h-4" />
           </button>
+          <select aria-label="Format penomoran" value="" onChange={(event)=>formatList(event.target.value,true)}>
+            <option value="">Format angka</option>
+            <option value="decimal">1, 2, 3</option>
+            <option value="lower-alpha">a, b, c</option>
+            <option value="upper-alpha">A, B, C</option>
+            <option value="lower-roman">i, ii, iii</option>
+            <option value="upper-roman">I, II, III</option>
+          </select>
+          <select aria-label="Simbol bullet" value="" onChange={(event)=>formatList(event.target.value,false)}>
+            <option value="">Simbol</option>
+            <option value="disc">•</option>
+            <option value="circle">◦</option>
+            <option value="square">▪</option>
+          </select>
           <button
             type="button"
             onClick={() => exec("outdent")}
@@ -320,6 +352,11 @@ export function RichTextEditor({
             "insertHTML",
             plainTextHtml(e.dataTransfer.getData("text/plain")),
           );
+        }}
+        onKeyDown={(event)=>{
+          if(event.key!=="Tab" || !currentList())return;
+          event.preventDefault();
+          exec(event.shiftKey?"outdent":"indent");
         }}
         onInput={handleInput}
         style={{

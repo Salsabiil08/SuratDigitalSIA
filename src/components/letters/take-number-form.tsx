@@ -1,6 +1,7 @@
 'use client';
 
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import {ArrowLeft} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {takeOfficialNumber} from '@/server/actions/manual-numbers';
 import type {getWorkflowOptions} from '@/server/actions/workflow';
@@ -22,6 +23,18 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
  const [pending,setPending]=useState(false);
  const request=useRef<{serialized:string;key:string}>();
  const active=useRef(false);
+ const [dirty,setDirty]=useState(false);
+ useEffect(()=>{
+  if(!dirty)return;
+  const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
+  window.addEventListener('beforeunload',warn);
+  return ()=>window.removeEventListener('beforeunload',warn);
+ },[dirty]);
+ function cancel(){
+  if(active.current || (dirty && !window.confirm('Batalkan pengisian? Perubahan yang belum disimpan akan hilang.')))return;
+  setDirty(false);
+  router.push('/surat');
+ }
  const members=options.people.flatMap(p=>{const member=organizationMember(p.id,p.position,p.unitId,p.assignmentId,p.supervisorAssignmentId);return member?[member]:[];});
  const actor=members.find(m=>m.id===options.user.id);
  const to=members.find(m=>m.id===recipient);
@@ -36,9 +49,13 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
  const today=jakartaDate();
 
  return <div className="max-w-6xl space-y-4">
-  <PageHeader title="Ambil Nomor"/>
+  <PageHeader title="Ambil Nomor" actions={
+   <Button type="button" variant="secondary" className="md:hidden" aria-label="Kembali ke Surat Saya" disabled={pending} onClick={cancel}>
+    <ArrowLeft aria-hidden="true" size={18}/>
+   </Button>
+  }/>
   {error&&<ActionNotice popupOnly>{error}</ActionNotice>}
-  <form className="space-y-4" onSubmit={async event=>{
+  <form className="space-y-4" onChange={()=>setDirty(true)} onSubmit={async event=>{
    event.preventDefault();
    if(active.current)return;
    setError('');
@@ -62,6 +79,7 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
    try {
     const result=await takeOfficialNumber({...fields,key:request.current.key}, archive);
     if(!result.id)throw new Error(result.error||'Nomor belum dapat diterbitkan.');
+    setDirty(false);
     router.replace('/surat/ambil-nomor?nomor='+encodeURIComponent(result.id));
     issued=true;
    } catch (e) {
@@ -103,7 +121,10 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
      </Field>
     </fieldset>
    </Card>
-   <Button type="submit" isLoading={pending}>Ambil Nomor</Button>
+   <div className="flex flex-wrap gap-2">
+    <Button type="submit" isLoading={pending}>Ambil Nomor</Button>
+    <Button type="button" variant="secondary" disabled={pending} onClick={cancel}>Batal</Button>
+   </div>
   </form>
  </div>;
 }

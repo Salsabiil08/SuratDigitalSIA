@@ -98,6 +98,11 @@ export function safeStyles(el: Element): Record<string, string> {
   if (decoration.length) styles["text-decoration"] = decoration.join(" ");
   const indent = raw["margin-left"]?.match(/^(\d+)px$/);
   if (indent) styles["margin-left"] = Math.min(120, Number(indent[1])) + "px";
+  const marker = raw["list-style-type"] || "";
+  if ((el.name === "ol" && ["decimal", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman"].includes(marker))
+    || (el.name === "ul" && ["disc", "circle", "square"].includes(marker))) {
+    styles["list-style-type"] = marker;
+  }
   return styles;
 }
 export function sanitizeLetterHtml(html: string): string {
@@ -114,7 +119,9 @@ export function sanitizeLetterHtml(html: string): string {
     const styles = Object.entries(safeStyles(n))
       .map(([k, v]) => `${k}:${v}`)
       .join(";");
-    return `<${name}${styles ? ` style="${escapeText(styles)}"` : ""}>${inner}</${name}>`;
+    const start = n.name === "ol" && /^[1-9][0-9]{0,3}$/.test(n.attribs.start || "")
+      ? ` start="${n.attribs.start}"` : "";
+    return `<${name}${start}${styles ? ` style="${escapeText(styles)}"` : ""}>${inner}</${name}>`;
   }
   return parseDocument(html, { decodeEntities: true })
     .children.map(clean)

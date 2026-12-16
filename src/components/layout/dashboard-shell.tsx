@@ -36,6 +36,13 @@ export function DashboardShell({
   );
   const [unread, setUnread] = React.useState(unreadNotificationsCount);
   const pathname = usePathname();
+  const seenNotifications = React.useRef(new Set(initialNotifications.map(item => item.id)));
+  const [latest, setLatest] = React.useState<NotificationItem | null>(null);
+  React.useEffect(() => {
+    if (!latest) return;
+    const timer = window.setTimeout(() => setLatest(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [latest]);
 
   // Tutup menu drawer dan popup otomatis saat rute berubah
   React.useEffect(() => {
@@ -45,7 +52,10 @@ export function DashboardShell({
 
   React.useEffect(()=>{
     let active=true,inFlight=false;
-    const refresh=async()=>{if(inFlight)return;inFlight=true;try{const {getNotificationsAction}=await import("@/server/actions/notifications");const res=await getNotificationsAction();if(active){if(res.success){setQuickNotifs(res.data);setUnread(res.unreadCount);setNotificationError("");}else setNotificationError(res.error||"Pemberitahuan belum dapat diperbarui.");}}catch{if(active)setNotificationError("Pemberitahuan belum dapat diperbarui.");}finally{inFlight=false;}};
+    const refresh=async()=>{if(inFlight)return;inFlight=true;try{const {getNotificationsAction}=await import("@/server/actions/notifications");const res=await getNotificationsAction();if(active){if(res.success){const incoming = res.data.find(item => !item.is_read && !seenNotifications.current.has(item.id));
+    for (const item of res.data) seenNotifications.current.add(item.id);
+    if (incoming && document.visibilityState === "visible") setLatest(incoming);
+    setQuickNotifs(res.data);setUnread(res.unreadCount);setNotificationError("");}else setNotificationError(res.error||"Pemberitahuan belum dapat diperbarui.");}}catch{if(active)setNotificationError("Pemberitahuan belum dapat diperbarui.");}finally{inFlight=false;}};
     const stop=startLiveUpdates({poll:true,blocked:()=>inFlight,onError:()=>{},refresh},{window,document,navigator});
     const requested=()=>{void refresh();};window.addEventListener("siadocs:notifications-refresh",requested);
     if(isNotifOpen)void refresh();
@@ -54,6 +64,17 @@ export function DashboardShell({
 
   return (
     <div className="flex h-screen h-[100dvh] w-screen w-full overflow-hidden bg-page-gradient">
+      {latest && !isNotifOpen && (
+        <div className="fixed inset-x-3 top-16 z-50 flex items-center gap-2 rounded-xl border bg-white p-2 shadow-lg sm:left-auto sm:right-4 sm:w-80" role="status">
+          <Link className="flex min-h-11 flex-1 items-center px-2 text-sm font-semibold" href={notificationHref(latest)} onClick={() => {
+            setLatest(null);
+            void import("@/server/actions/notifications").then(async ({markNotificationAsReadAction})=>{
+              if ((await markNotificationAsReadAction(latest.id)).success) window.dispatchEvent(new Event("siadocs:notifications-refresh"));
+            }).catch(()=>{});
+          }}>Notifikasi baru · Buka detail</Link>
+          <button type="button" className="grid size-11 place-items-center rounded-lg" aria-label="Tutup notifikasi baru" onClick={() => setLatest(null)}><X size={18}/></button>
+        </div>
+      )}
       {/* Sidebar Desktop (Layar md ke atas) */}
       <aside className="hidden md:flex shrink-0 h-full overflow-hidden">
         <Sidebar
