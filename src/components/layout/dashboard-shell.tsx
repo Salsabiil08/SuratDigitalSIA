@@ -1,4 +1,5 @@
 "use client";
+import {PushNotificationControl} from "@/components/layout/push-notification-control";
 import {ActionNotice} from "@/components/ui/action-notice";
 
 import {startLiveUpdates} from "@/domain/live-updates";
@@ -245,6 +246,7 @@ export function DashboardShell({
                     )}
                   </div>
                   <div className="p-2.5 bg-neutral-50 border-t border-neutral-200 text-center">
+                    <PushNotificationControl/>
                     <Link
                       href="/notifikasi"
                       onClick={() => setIsNotifOpen(false)}

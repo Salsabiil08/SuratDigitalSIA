@@ -1,3 +1,4 @@
+import { OpenNotificationClient } from './open-notification-client';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/server/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -16,5 +17,6 @@ export default async function OpenNotification({ params }: { params: Promise<{ i
     .eq('id', id)
     .eq('recipient_id', user.id)
     .maybeSingle();
-  redirect(data ? notificationHref(data) : '/notifikasi');
+  if (!data) redirect('/notifikasi');
+  return <OpenNotificationClient id={id} destination={notificationHref(data)}/>;
 }
