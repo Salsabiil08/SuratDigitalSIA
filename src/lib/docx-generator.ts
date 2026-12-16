@@ -146,18 +146,39 @@ export async function generateLetterDocx(data:LetterDocxData,masterTemplate?:Uin
   // master's paragraph and default run styling while retaining authored emphasis.
   const rich=richTextDocxBlocks(data.contentHtml,null);
   const templateXml=xml;
-  if(rich.length)xml=xml.replace(paragraphs,p=>{
+  if(rich.length)xml=xml.replace(paragraphs,(p,offset:number)=>{
    const key=bodyKeys.find(token=>plain(p).trim()===token);
    if(!key||/<w:(?:drawing|pict|object)\b/.test(p))return p;
    seen.add(key);
    const start=p.match(/^<w:p(?=[\s>])[^>]*>/)?.[0]||'<w:p>';
    const paragraphStyle=p.match(/<w:pPr(?=[\s>])[^>]*>[\s\S]*?<\/w:pPr>/)?.[0]||'';
    const runStyle=(p.match(/<w:rPr(?=[\s>])[^>]*>([\s\S]*?)<\/w:rPr>/)?.[1]||'');
+   const masterIndent=paragraphStyle.match(/<w:ind\b[^>]*\/>/)?.[0]||'';
+   const startIndent=Number(masterIndent.match(/w:(?:left|start)="(\d+)"/)?.[1]||0);
+   const endIndent=Number(masterIndent.match(/w:(?:right|end)="(\d+)"/)?.[1]||0);
+   const section=templateXml.slice(offset).match(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/)?.[0]||'';
+   const pageWidth=Number(section.match(/<w:pgSz\b[^>]*\bw:w="(\d+)"/)?.[1]||0);
+   const margins=section.match(/<w:pgMar\b[^>]*>/)?.[0]||'';
+   const contentWidth=pageWidth-['left','right','gutter'].reduce((sum,side)=>sum+Number(margins.match(new RegExp(`w:${side}="(\\d+)"`))?.[1]||0),0);
    let slot = `<!-- SIADocs body slot ${bodyBlocks.size} -->`;
    while (templateXml.includes(slot) || bodyBlocks.has(slot)) slot = slot.replace(' -->', ' x -->');
-   bodyBlocks.set(slot, rich.map(rendered=>{
-    if(rendered.startsWith('<w:tbl>'))return rendered;
-    const authored=rendered.match(/<w:pPr>(.*?)<\/w:pPr>/s)?.[1]||'';
+   const blocks=startIndent ? richTextDocxBlocks(data.contentHtml!,null,true) : rich;
+   bodyBlocks.set(slot, blocks.map(rendered=>{
+    if(rendered.startsWith('<w:tbl>')){
+     if(!startIndent&&!endIndent)return rendered;
+     const width=contentWidth-startIndent-endIndent;
+     return rendered.replace(/<w:tblW\b[^>]*\/>/, current=>
+      (width>0?`<w:tblW w:type="dxa" w:w="${width}"/>`:current)
+      +`<!-- SIADocs body table indent --><w:tblInd w:type="dxa" w:w="${startIndent}"/>`);
+    }
+    const authored=(rendered.match(/<w:pPr>(.*?)<\/w:pPr>/s)?.[1]||'').replace(
+     /<w:ind w:left="(\d+)"\/>/g,(_,amount:string)=>{
+      const offset=startIndent+Number(amount);
+      if(!masterIndent)return `<w:ind w:left="${offset}"/>`;
+      const start=masterIndent.replace(/w:(left|start)="\d+"/,(_attribute,name:string)=>`w:${name}="${offset}"`);
+      return start===masterIndent&&!/w:(?:left|start)=/.test(start)?start.replace('/>',` w:left="${offset}"/>`):start;
+     }
+    );
     const inherited=paragraphStyle.replace(/<w:(spacing|ind|jc)\b[^>]*\/>/g,(markup,tag:string)=>authored.includes('<w:'+tag+' ')?'':markup);
     const style=authored ? (inherited ? inherited.replace(/<\/w:pPr>$/,authored+'</w:pPr>') : '<w:pPr>'+authored+'</w:pPr>') : inherited;
     return start+style+rendered.replace(/^<w:p>.*?<\/w:pPr>/s,'').replace(/<\/w:p>$/,'')

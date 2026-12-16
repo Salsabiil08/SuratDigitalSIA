@@ -1,3 +1,4 @@
+import {docxRenderBytes} from '@/lib/docx-render-bytes';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import JSZip from 'jszip';
@@ -12,6 +13,7 @@ export async function renderFinalPdf(bytes: Uint8Array) {
   const archive = await JSZip.loadAsync(bytes);
   const header = await archive.file('word/header1.xml')?.async('uint8array');
   const body = await archive.file('word/document.xml')?.async('string') || '';
+  const renderBytes=await docxRenderBytes(archive,body,bytes);
   const rels = await archive.file('word/_rels/document.xml.rels')?.async('string') || '';
   const refs = Array.from(body.matchAll(/<w:headerReference\b[^>]*r:id="([^"]+)"/g), match => match[1]);
   const canonical = refs.length>0
@@ -69,7 +71,7 @@ export async function renderFinalPdf(bytes: Uint8Array) {
       await document.fonts.ready;
       await Promise.all(Array.from(document.images).map(image=>image.decode()));
 
-    },Buffer.from(bytes).toString('base64'),canonical && header && hashBytes(header)===CANONICAL_HEADER_SHA256 ? LETTERHEAD_SVG : '');
+    },Buffer.from(new Uint8Array(renderBytes)).toString('base64'),canonical && header && hashBytes(header)===CANONICAL_HEADER_SHA256 ? LETTERHEAD_SVG : '');
     if(body.includes('<!-- SIADocs generated layout -->'))await page.evaluate(paginateGeneratedLetter);
     const count=await page.evaluate(()=>{
       const sections=Array.from(document.querySelectorAll<HTMLElement>('.docx-wrapper>section'));

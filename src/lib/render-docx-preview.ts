@@ -1,3 +1,4 @@
+import {docxRenderBytes} from './docx-render-bytes';
 import {paginateGeneratedLetter} from './paginate-generated-letter';
 import {CANONICAL_HEADER_SHA256, LETTERHEAD_SVG} from "./letterhead-preview";
 
@@ -11,7 +12,11 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement,exactM
         doc.close();
         const { renderAsync } = await import("docx-preview");
         // The iframe cannot run scripts or navigate the parent. Do not resolve external relationships.
-        await renderAsync(blob, doc.querySelector("main")!, undefined, {
+        const {default:JSZip}=await import('jszip');
+        const originalBytes=await blob.arrayBuffer();
+        const zip=await JSZip.loadAsync(originalBytes);
+        const body=await zip.file('word/document.xml')?.async('string')||'';
+        await renderAsync(await docxRenderBytes(zip, body, originalBytes), doc.querySelector("main")!, undefined, {
           renderComments: false,
           renderAltChunks: false,
           useBase64URL: true,
@@ -24,9 +29,6 @@ export async function renderDocxInFrame(blob:Blob,frame:HTMLIFrameElement,exactM
           textNode.textContent=textNode.textContent?.replace(/\{\{(?:SIGNATURE_\d+|STAMP(?:_\d+)?)\}\}/g,'') || '';
         }
         // Word grouped vector logos are unsupported by docx-preview. Only the exact existing SIA header gets this visual fallback.
-        const {default:JSZip}=await import('jszip');
-        const zip=await JSZip.loadAsync(await blob.arrayBuffer());
-        const body=await zip.file('word/document.xml')?.async('string')||'';
         // Recognize only the seven-column billing detail grid; metadata/signature tables stay borderless.
         const billingHeaders=['No','No Dokumen','Keterangan','Penerima','Bank','No Rekening','Nominal (Rp)'];
         for(const table of exactMaster||body.includes('<!-- SIADocs master ')?[]:Array.from(doc.querySelectorAll<HTMLTableElement>('table'))){

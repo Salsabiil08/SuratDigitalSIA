@@ -39,7 +39,7 @@ export function richTextDocx(html: string, font = "SIG Text") {
   return richTextDocxBlocks(html, font).join("");
 }
 
-export function richTextDocxBlocks(html: string, font: string | null = "SIG Text") {
+export function richTextDocxBlocks(html: string, font: string | null = "SIG Text", alignFirstList = false) {
   const paragraphs: string[] = [];
   let runs: string[] = [];
   const defaults: Style = font ? { font, size: 22, align: "left", indent: 0, after: 140, line: 276 } : {};
@@ -114,7 +114,7 @@ export function richTextDocxBlocks(html: string, font: string | null = "SIG Text
       flush();
       const l = { ordered: n.name === "ol", index: Number(n.attribs.start || 1) - 1, format: css["list-style-type"] || "" };
       for (const c of n.children)
-        walk(c, { ...s, indent: (s.indent || 0) + 360 }, l);
+        walk(c, { ...s, indent: (s.indent || 0) + (alignFirstList && !list ? 0 : 360) }, l);
       flush();
       return;
     }
