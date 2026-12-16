@@ -4,12 +4,16 @@ import { createClient } from '@/lib/supabase/server';
 import { clearLocalSession, getCurrentUser, requireUser } from '@/server/auth';
 import {registrationInput,registrationError,type RegistrationState} from '@/domain/registration';
 import {registrationOptions,hasPendingRegistration} from '@/server/registration';
+import { notificationEntryHref, notificationId } from '@/domain/notification-links';
+import { revokePushDevice } from '@/server/notification-push';
 import { redirect } from 'next/navigation';
 
 export async function loginAction(_prev: { error?: string } | null, form: FormData) {
   const email = String(form.get('email') || '').trim();
   const password = String(form.get('password') || '');
   if (!email || !password) return { error: 'Email dan kata sandi wajib diisi.' };
+  try { await revokePushDevice(); }
+  catch { return { error: 'Perangkat belum dapat dilepas dari akun sebelumnya. Coba kembali.' }; }
   let authenticatedId: string | undefined;
   try {
     const { data, error } = await (await createClient()).auth.signInWithPassword({ email, password });
@@ -27,7 +31,8 @@ export async function loginAction(_prev: { error?: string } | null, form: FormDa
       : status==='PENDING' ? 'Pendaftaran Anda menunggu pemeriksaan dan aktivasi oleh Super Admin.'
       : 'Profil belum aktif. Hubungi pengelola akun perusahaan.'};
   }
-  redirect('/');
+  const target = notificationId(form.get('notificationId'));
+  redirect(target ? notificationEntryHref(target) : '/');
 }
 
 export async function registerAction(_prev: RegistrationState | null, form: FormData):Promise<RegistrationState> {
@@ -58,6 +63,7 @@ export async function registerAction(_prev: RegistrationState | null, form: Form
 }
 
 export async function logoutAction() {
+  await revokePushDevice();
   await (await createClient()).auth.signOut();
   await clearLocalSession();
   redirect('/login');

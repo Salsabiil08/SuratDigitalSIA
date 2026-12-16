@@ -1,6 +1,7 @@
 import {beforeEach,expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({signIn:vi.fn(),signOut:vi.fn(),current:vi.fn(),clear:vi.fn(),redirect:vi.fn()}));
 vi.mock('@/lib/supabase/server',()=>({createClient:async()=>({auth:{signInWithPassword:m.signIn,signOut:m.signOut}})}));vi.mock('@/server/auth',()=>({clearLocalSession:m.clear,getCurrentUser:m.current,requireUser:vi.fn()}));vi.mock('next/navigation',()=>({redirect:m.redirect}));
+vi.mock("next/headers",()=>({cookies:async()=>({get:()=>undefined})}));
 import {loginAction} from '../src/server/actions/auth';
 const form=()=>{const f=new FormData();f.set('email','uat@example.invalid');f.set('password','temporary');return f;};
 beforeEach(()=>vi.resetAllMocks());
