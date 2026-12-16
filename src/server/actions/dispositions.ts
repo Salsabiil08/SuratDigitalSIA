@@ -82,6 +82,15 @@ export interface DispositionsData {
   canCreateDisposition: boolean;
   canReceiveDisposition: boolean;
 }
+function itemRecipientName(d: {
+  request_decision?: string|null;
+  requester_id?: string|null;
+  letter?: {officialSender?: {full_name?:string|null}|null}|null;
+},fallback:string):string {
+  return d.requester_id && d.request_decision && d.request_decision!=='FOLLOW_UP'
+    ? d.letter?.officialSender?.full_name || fallback
+    : fallback;
+}
 export async function getDispositionsAction(sourceLetterId?:string): Promise<{
   success: boolean;
   data: DispositionsData;
@@ -110,9 +119,9 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         db
           .from("dispositions")
           .select(
-            "*,giver:profiles!giver_id(full_name),recipient:profiles!recipient_id(full_name),letter:letters!dispositions_letter_id_fkey(official_number,recipient_user_id,officialRecipient:profiles!letters_recipient_user_id_fkey(full_name)),response:letters!dispositions_response_letter_id_fkey(id,status,signature_status,finalized_at)",
+            "*,giver:profiles!giver_id(full_name),recipient:profiles!recipient_id(full_name),letter:letters!dispositions_letter_id_fkey(official_number,recipient_user_id,officialRecipient:profiles!letters_recipient_user_id_fkey(full_name),officialSender:profiles!letters_official_sender_id_fkey(full_name)),response:letters!dispositions_response_letter_id_fkey(id,status,signature_status,finalized_at)",
           )
-          .or(`giver_id.eq.${user.id},recipient_id.eq.${user.id},requester_id.eq.${user.id}`)
+          .or(`giver_id.eq.${user.id},recipient_id.eq.${user.id},requester_id.eq.${user.id},decision_receiver_id.eq.${user.id}`)
           .order("created_at", { ascending: false }),
         db.rpc('list_disposition_sources',{p_letter:sourceLetterId||null}),
       ]);
@@ -176,7 +185,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         responseFinal:
           !!d.response?.finalized_at && d.response?.status === "NUMBERED" && (!d.source_dispatch_id||!!sentResults?.some(s=>s.letter_id===d.response_letter_id&&s.primary_recipient_id===d.giver_id)),
         giverName: d.giver?.full_name || "Pemberi",
-        recipientName: identity.recipientName,
+        recipientName: itemRecipientName(d, identity.recipientName),
         dueDate: d.due_date,
         followUpNote: d.follow_up_note,
         reviewNote: d.review_note,
@@ -193,7 +202,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         || (auditActions||[]).some(a=>a.entity_id===d.id && a.action==='DISPOSITION_SUBMIT' && a.actor_id===user.id);
       return dispositionVisibility({
         requested:item.requested,decision:item.requestDecision,
-        giverId:d.giver_id,recipientId:d.recipient_id,canDecide:item.canDecide,
+        giverId:d.giver_id,recipientId:d.recipient_id,decisionReceiverId:d.decision_receiver_id,canDecide:item.canDecide,
         archived:!!item.archivedReason,hasSubmittedResult,resultSentByViewer,
       },user.id);
     });
