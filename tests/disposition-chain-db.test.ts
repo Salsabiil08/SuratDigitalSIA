@@ -127,3 +127,28 @@ it('rejects a decision by the drafter or official sender', async () => {
  expect((await db.query('select request_decision from dispositions where id=$1',[task])).rows)
   .toEqual([{request_decision:null}]);
 });
+
+
+it('delivers approved and rejected decisions to official sender, not the drafter',async()=>{
+  for(const decision of ['APPROVED','REJECTED']){
+    const task=await root();
+    await decide(task,decision);
+    const {rows:[record]}=await db.query<{requester_id:string;recipient_id:string;decision_receiver_id:string;request_decision:string}>(
+      'select requester_id,recipient_id,decision_receiver_id,request_decision from dispositions where id=$1',[task]);
+    expect(record).toMatchObject({requester_id:staff,recipient_id:gm,decision_receiver_id:gm,request_decision:decision});
+    const {rows:notices}=await db.query<{recipient_id:string}>(
+      `select recipient_id from notifications where disposition_id=$1 and title=$2`,
+      [task,decision==='APPROVED'?'Permintaan disposisi disetujui':'Permintaan disposisi ditolak']);
+    expect(notices).toEqual([{recipient_id:gm}]);
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[gm]);
+    await db.exec('set role authenticated');
+    try{
+      expect((await db.query('select id from dispositions where id=$1',[task])).rows).toHaveLength(1);
+    }finally{await db.exec('reset role');}
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[accounting]);
+    await db.exec('set role authenticated');
+    try{
+      expect((await db.query('select id from dispositions where id=$1',[task])).rows).toEqual([]);
+    }finally{await db.exec('reset role');}
+  }
+});
