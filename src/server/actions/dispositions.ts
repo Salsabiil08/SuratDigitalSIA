@@ -1,5 +1,6 @@
 "use server";
 import { dispositionIdentity } from "@/domain/disposition-identity";
+import { dispositionVisibility } from "@/domain/disposition-visibility";
 
 import { displayPositionTitle } from "@/domain/person-identity";
 import { createClient } from "@/lib/supabase/server";
@@ -81,6 +82,15 @@ export interface DispositionsData {
   canCreateDisposition: boolean;
   canReceiveDisposition: boolean;
 }
+function itemRecipientName(d: {
+  request_decision?: string|null;
+  requester_id?: string|null;
+  letter?: {officialSender?: {full_name?:string|null}|null}|null;
+},fallback:string):string {
+  return d.requester_id && d.request_decision && d.request_decision!=='FOLLOW_UP'
+    ? d.letter?.officialSender?.full_name || 'Pengirim resmi'
+    : fallback;
+}
 export async function getDispositionsAction(sourceLetterId?:string): Promise<{
   success: boolean;
   data: DispositionsData;
@@ -109,9 +119,9 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         db
           .from("dispositions")
           .select(
-            "*,giver:profiles!giver_id(full_name),recipient:profiles!recipient_id(full_name),letter:letters!dispositions_letter_id_fkey(official_number,recipient_user_id,officialRecipient:profiles!letters_recipient_user_id_fkey(full_name)),response:letters!dispositions_response_letter_id_fkey(id,status,signature_status,finalized_at)",
+            "*,giver:profiles!giver_id(full_name),recipient:profiles!recipient_id(full_name),letter:letters!dispositions_letter_id_fkey(official_number,recipient_user_id,officialRecipient:profiles!letters_recipient_user_id_fkey(full_name),officialSender:profiles!letters_official_sender_id_fkey(full_name)),response:letters!dispositions_response_letter_id_fkey(id,status,signature_status,finalized_at)",
           )
-          .or(`giver_id.eq.${user.id},recipient_id.eq.${user.id},requester_id.eq.${user.id}`)
+          .or(`giver_id.eq.${user.id},recipient_id.eq.${user.id},requester_id.eq.${user.id},decision_receiver_id.eq.${user.id}`)
           .order("created_at", { ascending: false }),
         db.rpc('list_disposition_sources',{p_letter:sourceLetterId||null}),
       ]);
@@ -119,9 +129,21 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
       throw new Error("Gagal memuat disposisi. Silakan coba lagi.");
     const [{data:files,error:fe},{data:submissions,error:se}]=await Promise.all([
       db.from('disposition_result_files').select('id,disposition_id,file_name,created_at').order('created_at'),
-      db.from('disposition_submissions').select('id,disposition_id,note,created_at,result_letter_id,decisions:disposition_decisions(decision,note,created_at)').order('created_at'),
+      db.from('disposition_submissions').select('id,disposition_id,submitted_by,note,created_at,result_letter_id,decisions:disposition_decisions(decision,note,created_at)').order('created_at'),
     ]);
     if(fe||se)throw new Error('Riwayat hasil disposisi belum dapat diambil.');
+    // Audit is read only for disposition IDs already scoped by the caller's RLS.
+    // Historical submissions sometimes predate disposition_submissions; the
+    // append-only audit action is evidence of who sent the actual result.
+    const ids=(disps||[]).map(d=>d.id);
+    const {data:auditActions,error:ae}=ids.length
+      ? await createAdminClient().from('audit_logs')
+          .select('entity_id,actor_id,action')
+          .eq('entity_type','dispositions')
+          .in('entity_id',ids)
+          .in('action',['DISPOSITION_SUBMIT','DISPOSITION_RETURN','DISPOSITION_ACCEPT','DISPOSITION_FORWARD'])
+      : {data:[],error:null};
+    if(ae)throw new Error('Riwayat tindakan disposisi belum dapat diambil.');
     const resultIds=(disps||[]).map((d:any)=>d.response_letter_id).filter(Boolean);
     const {data:sentResults,error:sre}=resultIds.length?await db.from('internal_dispatches').select('letter_id,primary_recipient_id').in('letter_id',resultIds):{data:[],error:null};
     if(sre)throw new Error('Bukti pengiriman surat hasil belum dapat diambil.');
@@ -163,7 +185,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         responseFinal:
           !!d.response?.finalized_at && d.response?.status === "NUMBERED" && (!d.source_dispatch_id||!!sentResults?.some(s=>s.letter_id===d.response_letter_id&&s.primary_recipient_id===d.giver_id)),
         giverName: d.giver?.full_name || "Pemberi",
-        recipientName: identity.recipientName,
+        recipientName: itemRecipientName(d, identity.recipientName),
         dueDate: d.due_date,
         followUpNote: d.follow_up_note,
         reviewNote: d.review_note,
@@ -172,14 +194,37 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
       },
     );
     const recipients=opts.people.filter(p=>directIds.has(p.id));
+    const routing = items.map((item,i) => {
+      const d=disps![i];
+      const hasSubmittedResult=(submissions||[]).some(s=>s.disposition_id===d.id)
+        || (auditActions||[]).some(a=>a.entity_id===d.id && a.action==='DISPOSITION_SUBMIT');
+      const resultSentByViewer=(submissions||[]).some(s=>s.disposition_id===d.id && s.submitted_by===user.id)
+        || (auditActions||[]).some(a=>a.entity_id===d.id && a.action==='DISPOSITION_SUBMIT' && a.actor_id===user.id);
+      return dispositionVisibility({
+        requested:item.requested,decision:item.requestDecision,
+        giverId:d.giver_id,recipientId:d.recipient_id,decisionReceiverId:d.decision_receiver_id,canDecide:item.canDecide,
+        archived:!!item.archivedReason,completed:d.status==='DONE',hasSubmittedResult,resultSentByViewer,
+      },user.id);
+    });
     return {
       success: true,
       data: {
-        pending: items.filter(item => item.requested && !item.requestDecision && !item.archivedReason),
+        pending:items.filter((_,i)=>routing[i]?.pending),
         monitoring:items.filter((item,i)=>!!item.requestDecision && (disps![i].requester_id===user.id || disps![i].giver_id===user.id) && !item.canExecute),
-        inbox: items.filter((item, i) => (!item.requested || item.requestDecision==='FOLLOW_UP') &&
-          disps![i].recipient_id === user.id && !['APPROVED','REJECTED'].includes(item.requestDecision||'')),
-        outbox: items.filter((item, i) => (!item.requested || item.requestDecision==='FOLLOW_UP') && disps![i].giver_id === user.id),
+        inbox:items.filter((_,i)=>routing[i]?.inbox).map(item=>{
+          const d=disps!.find(row=>row.id===item.id)!;
+          const hasSubmittedResult=(submissions||[]).some(s=>s.disposition_id===d.id)
+            || (auditActions||[]).some(a=>a.entity_id===d.id && a.action==='DISPOSITION_SUBMIT');
+          return d.giver_id===user.id && hasSubmittedResult
+            ? {...item,giverName:d.recipient?.full_name||item.recipientName}
+            : item;
+        }),
+        outbox:items.filter((_,i)=>routing[i]?.outbox).map(item=>{
+          const d=disps!.find(row=>row.id===item.id)!;
+          return d.recipient_id===user.id && d.giver_id!==user.id
+            ? {...item,recipientName:d.giver?.full_name||item.giverName}
+            : item;
+        }),
         availableLetters: (letters || []).map((l:any) => ({
           id: l.id,
           officialNumber: l.official_number || "Belum bernomor",

@@ -15,7 +15,7 @@ export function dispositionIdentity(row: DispositionIdentity, viewerId: string) 
   return {
     pending,
     task,
-    recipientName: (!task ? row.letter?.officialRecipient?.full_name : row.recipient?.full_name) || 'Belum tercatat',
+    recipientName: (pending ? row.letter?.officialRecipient?.full_name : row.recipient?.full_name) || 'Belum tercatat',
     canDecide: pending && !row.archived_reason && officialRecipient === viewerId && row.giver_id === viewerId,
   };
 }
