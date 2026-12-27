@@ -203,8 +203,8 @@ export default function PersetujuanPage() {
                 </Link>
               </div>
 
-              {/* Tinjauan Isi Dokumen */}
-              <div className="p-4 bg-neutral-50 rounded-xl border border-[#EEEEEA] text-xs font-mono text-neutral-700 whitespace-pre-wrap leading-relaxed max-h-56 overflow-y-auto">
+              {/* Tinjauan Isi Dokumen (Responsif Mobile Tanpa Ke-zoom / Terpotong) */}
+              <div className="doc-preview-content p-3.5 sm:p-4 bg-neutral-50 rounded-xl border border-[#EEEEEA] text-xs sm:text-sm font-sans text-neutral-800 whitespace-pre-wrap leading-relaxed max-h-64 sm:max-h-72 overflow-y-auto max-w-full break-words">
                 {selectedItem.previewContent}
               </div>
 

@@ -394,31 +394,72 @@ export interface PendingApprovalData {
 
 export async function getPendingApprovalsAction(): Promise<PendingApprovalData[]> {
   try {
+    const user = await getCurrentUser();
+    const currentUserId = user?.id;
+    const isSuperAdmin = !!user?.isSuperAdmin;
     const supabase = createAdminClient();
-    const { data: steps, error } = await supabase
+
+    let query = supabase
       .from('approval_steps')
       .select(`
         id,
         letter_id,
-        step_number,
+        step_order,
+        approver_id,
         status,
         letters (
           id,
           subject,
           recipient_external_name,
+          recipient_external_org,
           letter_types (name),
-          creator:profiles (full_name)
+          creator:profiles!creator_id (full_name)
         )
       `)
-      .eq('status', 'WAITING')
-      .order('step_number', { ascending: true });
+      .in('status', ['PENDING', 'WAITING'])
+      .order('created_at', { ascending: false });
+
+    // Jika bukan Super Admin, tampilkan persetujuan yang ditugaskan kepada pengguna ini
+    if (!isSuperAdmin && currentUserId) {
+      query = query.eq('approver_id', currentUserId);
+    }
+
+    const { data: steps, error } = await query;
 
     if (error || !steps) {
       return [];
     }
 
+    // Ambil letter_versions untuk naskah surat preview
+    const letterIds = steps.map((s: any) => s.letter_id).filter(Boolean);
+    let versionsMap: Record<string, string> = {};
+    if (letterIds.length > 0) {
+      const { data: versions } = await supabase
+        .from('letter_versions')
+        .select('letter_id, content_html')
+        .in('letter_id', letterIds)
+        .order('version_no', { ascending: false });
+
+      if (versions) {
+        for (const v of versions) {
+          if (!versionsMap[v.letter_id] && v.content_html) {
+            versionsMap[v.letter_id] = v.content_html;
+          }
+        }
+      }
+    }
+
     return steps.map((s: any) => {
       const letData = s.letters;
+      const htmlContent = versionsMap[s.letter_id];
+      const plainTextContent = htmlContent
+        ? htmlContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+        : '';
+
+      const preview = plainTextContent
+        ? `Perihal: ${letData?.subject || ''}\nKepada: ${letData?.recipient_external_name || 'Internal SIA'}\n\nIsi Naskah:\n${plainTextContent}`
+        : `Perihal: ${letData?.subject || ''}\nDitujukan kepada: ${letData?.recipient_external_name || 'Internal SIA'}\nDokumen surat sedang dalam alur pemeriksaan dan persetujuan resmi.`;
+
       return {
         id: s.id,
         letterId: s.letter_id,
@@ -426,9 +467,9 @@ export async function getPendingApprovalsAction(): Promise<PendingApprovalData[]
         letterType: letData?.letter_types?.name || 'Surat Dinas',
         creatorName: letData?.creator?.full_name || 'Staff Pembuat',
         recipientName: letData?.recipient_external_name || 'Internal SIA',
-        stepOrder: s.step_number || 1,
-        totalSteps: 2,
-        previewContent: `Perihal: ${letData?.subject || ''}\nDitujukan kepada: ${letData?.recipient_external_name || 'Internal SIA'}\nDokumen surat sedang dalam alur persetujuan resmi.`,
+        stepOrder: s.step_order || 1,
+        totalSteps: 1,
+        previewContent: preview,
       };
     });
   } catch (err) {

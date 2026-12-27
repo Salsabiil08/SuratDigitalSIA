@@ -17,6 +17,17 @@ export interface CreateDispositionInput {
   requiresLetter: boolean;
 }
 
+export interface UpdateDispositionInput {
+  dispositionId: string;
+  recipientId: string;
+  letterId?: string;
+  subject: string;
+  instruction: string;
+  priority: 'NORMAL' | 'IMPORTANT' | 'URGENT';
+  dueDate?: string;
+  requiresLetter: boolean;
+}
+
 export interface UpdateDispositionStatusInput {
   dispositionId: string;
   status: 'IN_PROGRESS' | 'DONE';
@@ -32,6 +43,8 @@ export interface DispositionItem {
   requiresLetter: boolean;
   letterId?: string;
   letterNumber?: string;
+  giverId?: string;
+  recipientId?: string;
   giverName: string;
   recipientName: string;
   dueDate?: string;
@@ -126,6 +139,8 @@ export async function getDispositionsAction(): Promise<{
       requiresLetter: !!d.requires_letter,
       letterId: d.letter_id || undefined,
       letterNumber: d.letter?.official_number || undefined,
+      giverId: d.giver_id || undefined,
+      recipientId: d.recipient_id || undefined,
       giverName: d.giver?.full_name || 'Pemberi Disposisi',
       recipientName: d.recipient?.full_name || 'Penerima Disposisi',
       dueDate: d.due_date || undefined,
@@ -304,6 +319,73 @@ export async function createDispositionAction(input: CreateDispositionInput) {
 
   revalidatePath('/disposisi');
   return { success: true, dispositionId: data.id };
+}
+
+/**
+ * Mengedit/memperbarui disposisi keluar oleh pemberi disposisi (atau Super Admin).
+ * Hanya diizinkan selama disposisi belum selesai (DONE).
+ */
+export async function updateDispositionAction(input: UpdateDispositionInput) {
+  const user = await getCurrentUser();
+  const actorId = user?.id || 'a0000000-0000-0000-0000-000000000004';
+  const supabase = createAdminClient();
+
+  if (!input.subject.trim() || !input.instruction.trim()) {
+    return { success: false, error: 'Perihal dan instruksi disposisi wajib diisi.' };
+  }
+
+  if (input.requiresLetter && !input.letterId) {
+    return { success: false, error: 'Disposisi yang menuntut surat tindak lanjut wajib dikaitkan dengan surat.' };
+  }
+
+  const { data: existing, error: fetchError } = await supabase
+    .from('dispositions')
+    .select('id, giver_id, recipient_id, status, subject')
+    .eq('id', input.dispositionId)
+    .single();
+
+  if (fetchError || !existing) {
+    return { success: false, error: 'Disposisi tidak ditemukan.' };
+  }
+
+  if (existing.giver_id !== actorId && !user?.isSuperAdmin) {
+    return { success: false, error: 'Hanya pembuat disposisi yang dapat mengubah data ini.' };
+  }
+
+  if (existing.status === 'DONE') {
+    return { success: false, error: 'Disposisi yang sudah selesai tidak dapat diubah.' };
+  }
+
+  const { error: updateError } = await supabase
+    .from('dispositions')
+    .update({
+      recipient_id: input.recipientId,
+      letter_id: input.requiresLetter ? (input.letterId || null) : (input.letterId || null),
+      subject: input.subject.trim(),
+      instruction: input.instruction.trim(),
+      priority: input.priority,
+      due_date: input.dueDate || null,
+      requires_letter: input.requiresLetter,
+    })
+    .eq('id', input.dispositionId);
+
+  if (updateError) {
+    return { success: false, error: `Gagal memperbarui disposisi: ${updateError.message}` };
+  }
+
+  await createNotification({
+    recipientId: input.recipientId,
+    eventType: 'DISPOSITION',
+    title:
+      existing.recipient_id !== input.recipientId
+        ? `Disposisi baru diterima: "${input.subject.trim()}" (Prioritas: ${input.priority})`
+        : `Disposisi diperbarui: "${input.subject.trim()}"`,
+    dispositionId: input.dispositionId,
+    letterId: input.letterId || undefined,
+  });
+
+  revalidatePath('/disposisi');
+  return { success: true };
 }
 
 /**

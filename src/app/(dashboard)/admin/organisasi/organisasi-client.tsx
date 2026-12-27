@@ -322,7 +322,7 @@ export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiC
               variant="secondary"
               size="sm"
               onClick={handleOpenAddPosition}
-              className="flex-1 sm:flex-initial text-xs h-9 justify-center"
+              className="flex-1 sm:flex-initial justify-center"
             >
               + Tambah Jabatan
             </Button>
@@ -330,7 +330,7 @@ export function OrganisasiClient({ initialUnits, initialPositions }: OrganisasiC
               variant="primary"
               size="sm"
               onClick={handleOpenAddUnit}
-              className="flex-1 sm:flex-initial bg-brand-red hover:bg-[#8F0808] text-xs h-9 justify-center shadow-xs"
+              className="flex-1 sm:flex-initial justify-center"
             >
               + Tambah Unit Kerja
             </Button>

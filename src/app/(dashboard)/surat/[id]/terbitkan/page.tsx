@@ -45,7 +45,7 @@ export default function KonfirmasiPenerbitanPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 max-w-3xl">
+    <div className="flex flex-col gap-5 max-w-3xl mx-auto w-full">
       <div>
         <Link href={`/surat/${letterId}`} className="text-xs font-semibold text-brand-red hover:underline">
           &larr; Kembali ke Detail Surat

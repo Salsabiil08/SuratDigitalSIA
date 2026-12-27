@@ -10,7 +10,7 @@ export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableEle
 }
 
 export function TableHeader({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn('border-b border-[#E4E4E0] bg-neutral-50/50', className)} {...props} />;
+  return <thead className={cn('sticky top-0 z-10 border-b border-[#E4E4E0] bg-neutral-50', className)} {...props} />;
 }
 
 export function TableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {

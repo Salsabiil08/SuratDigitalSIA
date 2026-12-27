@@ -1,13 +1,16 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {}
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  interactive?: boolean;
+}
 
-export function Card({ className, ...props }: CardProps) {
+export function Card({ className, interactive = false, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        'card-hover-effect bg-white border border-[#E4E4E0] rounded-xl shadow-card',
+        'bg-white border border-[#E4E4E0] rounded-xl shadow-card',
+        interactive && 'card-hover-effect',
         className
       )}
       {...props}

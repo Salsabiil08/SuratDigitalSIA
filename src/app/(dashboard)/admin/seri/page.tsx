@@ -33,13 +33,12 @@ export default async function AdminSeriPage() {
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
       <PageHeader
         title="Master Jenis & Seri Penomoran"
-        className="pb-0"
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" className="h-8 px-3 text-xs">
+            <Button variant="secondary" size="sm">
               + Tambah Jenis Surat
             </Button>
-            <Button variant="primary" size="sm" className="h-8 px-3 text-xs bg-brand-red hover:bg-[#8F0808]">
+            <Button variant="primary" size="sm">
               + Tambah Pola Seri
             </Button>
           </div>

@@ -6,6 +6,9 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
+import { PageHeader } from '@/components/ui/page-header';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { CheckCircle2, Clock, FileText, Inbox, Search, X } from 'lucide-react';
 import {
   getPendingSignatures,
   uploadSignedDocumentAction,
@@ -255,27 +258,21 @@ export default function PengesahanPage() {
   const completedSignatures = trackingList.filter((t) => t.overallStatus === 'SELESAI').length;
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6 max-w-7xl mx-auto w-full">
-      {/* Page Header: Judul Bersih Tanpa Sub-teks & Tombol Ajukan Pengesahan Responsif Mobile */}
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#EEEEEA]">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 m-0">
-            Pengesahan
-          </h1>
-        </div>
-
-        {/* 1. Ajukan Pengesahan: seluruh staff, seluruh GM, dan SM (Dirut level paling atas tidak mengajukan) */}
-        {userRole?.canApplySignature !== false && (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={handleOpenModal}
-            className="bg-brand-red hover:bg-[#d01515] text-white shadow-sm flex items-center gap-1.5 shrink-0 text-xs sm:text-sm px-3 sm:px-4 py-2"
-          >
-            <span>+ Ajukan Pengesahan</span>
-          </Button>
-        )}
-      </div>
+    <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
+      <PageHeader
+        title="Pengesahan"
+        actions={
+          userRole?.canApplySignature !== false ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleOpenModal}
+            >
+              + Ajukan Pengesahan
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Global Result Alert */}
       {resultMsg && (
@@ -298,18 +295,19 @@ export default function PengesahanPage() {
         </div>
       )}
 
-      {/* Tabs Selector Responsif (Scrollable di Mobile) */}
-      <div className="flex items-center gap-1 sm:gap-2 border-b border-[#EEEEEA] overflow-x-auto no-scrollbar">
+      {/* Tabs Selector Responsif (Seragam Pill) */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
         <button
+          type="button"
           onClick={() => setActiveTab('tracking')}
-          className={`px-3.5 sm:px-4 py-2.5 text-xs font-bold transition-all border-b-2 whitespace-nowrap flex items-center gap-2 shrink-0 ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 whitespace-nowrap flex items-center gap-2 shrink-0 cursor-pointer ${
             activeTab === 'tracking'
-              ? 'border-brand-red text-brand-red bg-red-50/20'
-              : 'border-transparent text-neutral-500 hover:text-neutral-900'
+              ? 'bg-btn-primary text-white shadow-xs'
+              : 'bg-white text-neutral-700 border border-[#E4E4E0] hover:bg-neutral-50'
           }`}
         >
-          <span>📊 Status Pengesahan</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px] bg-neutral-100 text-neutral-700 font-semibold">
+          <span>Status Pengesahan</span>
+          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'tracking' ? 'bg-white/25 text-white' : 'bg-neutral-100 text-neutral-700'}`}>
             {trackingList.length}
           </span>
         </button>
@@ -317,17 +315,17 @@ export default function PengesahanPage() {
         {/* 3. Antrean Pengesahan: hanya Dirut dan SM yang menandatangani */}
         {userRole?.canSignQueue && (
           <button
+            type="button"
             onClick={() => setActiveTab('queue')}
-            className={`px-3.5 sm:px-4 py-2.5 text-xs font-bold transition-all border-b-2 whitespace-nowrap flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 whitespace-nowrap flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === 'queue'
-                ? 'border-brand-red text-brand-red bg-red-50/20'
-                : 'border-transparent text-neutral-500 hover:text-neutral-900'
+                ? 'bg-btn-primary text-white shadow-xs'
+                : 'bg-white text-neutral-700 border border-[#E4E4E0] hover:bg-neutral-50'
             }`}
           >
-            <span>🖋️ Antrean Pengesahan</span>
-            <span className="hidden sm:inline text-neutral-400 font-normal">(Menunggu Tindakan)</span>
+            <span>Antrean Pengesahan</span>
             {tasks.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500 text-white font-bold">
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'queue' ? 'bg-white text-brand-red' : 'bg-amber-500 text-white'}`}>
                 {tasks.length}
               </span>
             )}
@@ -341,113 +339,112 @@ export default function PengesahanPage() {
       {activeTab === 'tracking' && (
         <div className="space-y-4 sm:space-y-6">
           {/* KPI Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-            <Card className="p-3.5 sm:p-4 bg-white border border-[#EEEEEA] flex items-center justify-between">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+            <Card interactive className="group p-3.5 sm:p-4 relative overflow-hidden flex items-center justify-between hover:border-blue-300/80 cursor-default">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-transparent group-hover:bg-gradient-to-r group-hover:from-blue-500 group-hover:to-indigo-500 transition-all duration-300" />
               <div>
-                <div className="text-[10px] sm:text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+                <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
                   Total Surat Diajukan
                 </div>
-                <div className="text-xl sm:text-2xl font-bold text-neutral-900 mt-1">{totalSubmitted}</div>
+                <div className="text-2xl font-extrabold text-neutral-900 mt-1">{totalSubmitted}</div>
               </div>
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold text-base sm:text-lg">
-                📄
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" />
               </div>
             </Card>
 
-            <Card className="p-3.5 sm:p-4 bg-white border border-[#EEEEEA] flex items-center justify-between">
+            <Card interactive className="group p-3.5 sm:p-4 relative overflow-hidden flex items-center justify-between hover:border-amber-300/80 cursor-default">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-transparent group-hover:bg-gradient-to-r group-hover:from-amber-400 group-hover:to-orange-500 transition-all duration-300" />
               <div>
-                <div className="text-[10px] sm:text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+                <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
                   Menunggu Tanda Tangan
                 </div>
-                <div className="text-xl sm:text-2xl font-bold text-amber-600 mt-1">{waitingSignatures}</div>
+                <div className="text-2xl font-extrabold text-amber-600 mt-1">{waitingSignatures}</div>
               </div>
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-base sm:text-lg">
-                ⏳
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5" />
               </div>
             </Card>
 
-            <Card className="p-3.5 sm:p-4 bg-white border border-[#EEEEEA] flex items-center justify-between">
+            <Card interactive className="group p-3.5 sm:p-4 relative overflow-hidden flex items-center justify-between hover:border-emerald-300/80 cursor-default">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-transparent group-hover:bg-gradient-to-r group-hover:from-emerald-500 group-hover:to-teal-500 transition-all duration-300" />
               <div>
-                <div className="text-[10px] sm:text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+                <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
                   Selesai Disahkan
                 </div>
-                <div className="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">{completedSignatures}</div>
+                <div className="text-2xl font-extrabold text-emerald-600 mt-1">{completedSignatures}</div>
               </div>
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-base sm:text-lg">
-                ✓
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
               </div>
             </Card>
           </div>
 
-          {/* Search Box */}
-          <div className="flex items-center gap-2.5 bg-white p-2.5 sm:p-3 rounded-xl border border-[#EEEEEA]">
-            <span className="text-neutral-400 pl-1.5 sm:pl-2">🔍</span>
+          {/* Search Box (Seragam) */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              type="search"
               placeholder="Cari nomor surat, perihal, atau pejabat penandatangan..."
               value={trackingSearch}
               onChange={(e) => setTrackingSearch(e.target.value)}
-              className="w-full text-xs bg-transparent border-0 outline-none text-neutral-800 placeholder-neutral-400"
+              className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red"
             />
-            {trackingSearch && (
-              <button
-                onClick={() => setTrackingSearch('')}
-                className="text-xs text-neutral-400 hover:text-neutral-700 px-2 shrink-0"
-              >
-                Reset
-              </button>
-            )}
           </div>
 
           {/* Konten Pelacakan Status Pengesahan */}
-          <Card className="p-0 overflow-hidden border border-[#EEEEEA]">
+          <Card className="p-0 overflow-hidden">
             {isTrackingLoading ? (
               <div className="p-12 text-center text-neutral-500 text-xs">
                 Memuat data pelacakan pengesahan...
               </div>
             ) : filteredTracking.length === 0 ? (
               <div className="p-8 sm:p-12 text-center text-neutral-500 space-y-2">
-                <div className="text-3xl text-neutral-400">📭</div>
+                <div className="flex justify-center text-neutral-400">
+                  <Inbox className="w-8 h-8" />
+                </div>
                 <div className="text-sm font-semibold text-neutral-800">
                   Belum ada data status pengesahan
                 </div>
                 <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                   Surat Eksternal (KRE) atau Surat Tagihan (Tag) yang bernomor dapat diajukan tanda tangannya melalui tombol &ldquo;+ Ajukan Pengesahan&rdquo;.
                 </p>
-                <div className="pt-2">
-                  <Button variant="secondary" size="sm" onClick={handleOpenModal}>
-                    Ajukan Surat Pertama &rarr;
-                  </Button>
-                </div>
+                {userRole?.canApplySignature !== false && (
+                  <div className="pt-2">
+                    <Button variant="secondary" size="sm" onClick={handleOpenModal}>
+                      Ajukan Surat Pertama &rarr;
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <>
-                {/* 1. Tampilan Desktop (Table View) */}
+                {/* 1. Tampilan Desktop (Komponen Table Seragam) */}
                 <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-neutral-50 border-b border-[#EEEEEA] text-neutral-600 font-bold uppercase tracking-wider text-[11px]">
-                        <th className="py-3 px-4">Nomor Surat Resmi</th>
-                        <th className="py-3 px-4">Perihal & Jenis</th>
-                        <th className="py-3 px-4">Jumlah TTD</th>
-                        <th className="py-3 px-4">Progres & Pejabat</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">Aksi Dokumen</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EEEEEA]">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nomor Surat Resmi</TableHead>
+                        <TableHead>Perihal &amp; Jenis</TableHead>
+                        <TableHead>Jumlah TTD</TableHead>
+                        <TableHead>Progres &amp; Pejabat</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Aksi Dokumen</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {filteredTracking.map((item) => (
-                        <tr key={item.letterId} className="hover:bg-neutral-50/70 transition-colors">
+                        <TableRow key={item.letterId}>
                           {/* Nomor Surat */}
-                          <td className="py-3.5 px-4 font-mono font-bold text-neutral-900 whitespace-nowrap align-top">
+                          <TableCell className="font-mono font-bold text-xs text-neutral-900 whitespace-nowrap align-top">
                             <div>{item.officialNumber}</div>
                             <div className="text-[10px] font-sans font-normal text-neutral-400 mt-0.5">
                               Unit {item.unitName}
                             </div>
-                          </td>
+                          </TableCell>
 
                           {/* Perihal & Jenis */}
-                          <td className="py-3.5 px-4 align-top max-w-xs">
+                          <TableCell className="align-top max-w-xs text-xs">
                             <div className="font-semibold text-neutral-900 line-clamp-2">
                               {item.subject}
                             </div>
@@ -456,17 +453,17 @@ export default function PengesahanPage() {
                               <span>&bull;</span>
                               <span>Kepada: {item.recipient}</span>
                             </div>
-                          </td>
+                          </TableCell>
 
                           {/* Jumlah Tanda Tangan */}
-                          <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                          <TableCell className="align-top whitespace-nowrap">
                             <Chip variant={item.totalSigners === 2 ? 'amber' : 'blue'}>
                               {item.totalSigners === 2 ? '2 TTD Berjenjang' : '1 TTD Pejabat'}
                             </Chip>
-                          </td>
+                          </TableCell>
 
                           {/* Progres & Pejabat */}
-                          <td className="py-3.5 px-4 align-top min-w-[200px]">
+                          <TableCell className="align-top min-w-[200px]">
                             <div className="space-y-1.5">
                               <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-700">
                                 <span>
@@ -510,39 +507,39 @@ export default function PengesahanPage() {
                                 ))}
                               </div>
                             </div>
-                          </td>
+                          </TableCell>
 
                           {/* Status */}
-                          <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                          <TableCell className="align-top whitespace-nowrap">
                             {item.overallStatus === 'SELESAI' ? (
-                              <Chip variant="green">✓ Selesai Disahkan</Chip>
+                              <Chip variant="green">Selesai Disahkan</Chip>
                             ) : item.overallStatus === 'EKSTERNAL' ? (
                               <Chip variant="gray">Di Luar SIADocs</Chip>
                             ) : (
-                              <Chip variant="amber">⏳ Menunggu TTD</Chip>
+                              <Chip variant="amber">Menunggu TTD</Chip>
                             )}
-                          </td>
+                          </TableCell>
 
                           {/* Aksi */}
-                          <td className="py-3.5 px-4 align-top text-right whitespace-nowrap space-x-2">
+                          <TableCell className="align-top text-right whitespace-nowrap space-x-2">
                             <a
                               href={`/api/kop/${item.letterId}/unduh`}
                               download={`KOP_RESMI_${item.officialNumber.replace(/[\/\.\s]/g, '_')}.docx`}
                             >
-                              <Button variant="secondary" size="sm" className="text-[11px] py-1 px-2.5">
-                                📥 Unduh DOCX
+                              <Button variant="secondary" size="sm">
+                                Unduh DOCX
                               </Button>
                             </a>
                             <Link href={`/surat/${item.letterId}`}>
-                              <Button variant="ghost" size="sm" className="text-[11px] py-1 px-2">
+                              <Button variant="ghost" size="sm">
                                 Lihat &rarr;
                               </Button>
                             </Link>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
 
                 {/* 2. Tampilan Mobile (Card View Responsif) */}
@@ -797,9 +794,9 @@ export default function PengesahanPage() {
                         variant="primary"
                         size="md"
                         isLoading={isSubmitting}
-                        className="w-full sm:w-auto bg-brand-red hover:bg-[#d01515] text-white"
+                        className="w-full sm:w-auto"
                       >
-                        Simpan & Sahkan Dokumen
+                        Simpan &amp; Sahkan Dokumen
                       </Button>
                     </div>
                   </form>
@@ -827,10 +824,10 @@ export default function PengesahanPage() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-neutral-400 hover:text-neutral-700 font-bold text-lg w-8 h-8 rounded-full flex items-center justify-center hover:bg-neutral-100 transition-colors"
+                className="text-neutral-400 hover:text-neutral-700 w-7 h-7 rounded-full flex items-center justify-center hover:bg-neutral-100 transition-colors"
                 aria-label="Tutup modal"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 

@@ -103,7 +103,7 @@ export default function BuatSuratTagihanPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 max-w-4xl">
+    <div className="flex flex-col gap-5 max-w-4xl mx-auto w-full">
       <PageHeader
         title="Surat Penagihan"
         actions={

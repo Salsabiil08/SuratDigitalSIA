@@ -298,5 +298,29 @@ body {
   box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.5), 0 0 1px 1px rgba(255, 255, 255, 0.15);
 }
 
+/* ========================================================================= */
+/* PENYESUAIAN MOBILE: CEGAH AUTO-ZOOM PADA DOKUMEN & FORM                   */
+/* ========================================================================= */
+/* Cegah auto-zoom browser mobile (iOS Safari) tanpa membesarkan input secara berlebihan di Android */
+@media screen and (max-width: 768px) {
+  @supports (-webkit-touch-callout: none) {
+    input,
+    select,
+    textarea,
+    [contenteditable="true"] {
+      font-size: 16px !important;
+    }
+  }
+
+  /* Pratinjau dokumen proporsional tanpa zoom / terpotong di layar ponsel */
+  .doc-preview-content {
+    max-width: 100% !important;
+    word-break: break-word !important;
+    overflow-x: auto !important;
+    -webkit-text-size-adjust: 100% !important;
+  }
+}
+
+
 
 

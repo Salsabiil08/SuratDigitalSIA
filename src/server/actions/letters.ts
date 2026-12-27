@@ -226,6 +226,88 @@ export interface CreateInternalLetterQuickInput {
   signatureMode?: 'IN_APP' | 'EXTERNAL';
 }
 
+export interface ReviewerOption {
+  id: string;
+  name: string;
+  role: string;
+  level: number;
+}
+
+export interface AvailableReviewersResult {
+  canRequestReview: boolean;
+  userPositionName: string;
+  userLevel: number;
+  reviewers: ReviewerOption[];
+  message?: string;
+}
+
+/**
+ * Mendapatkan daftar atasan pemeriksa isi surat berjenjang berdasarkan level pengguna.
+ * Aturan:
+ * - Staff (Level 1): atasan adalah GM (Level 2), SM (Level 3), Dirut (Level 4)
+ * - GM (Level 2): atasan adalah SM (Level 3), Dirut (Level 4)
+ * - SM (Level 3): atasan adalah Dirut (Level 4)
+ * - Dirut (Level 4): level paling atas, tidak memerlukan pemeriksaan atasan
+ */
+export async function getAvailableReviewersAction(): Promise<AvailableReviewersResult> {
+  const user = await getCurrentUser();
+  const userLevel = user?.position?.level ?? 1;
+  const userPosCode = user?.position?.code || 'STF';
+  const isSuperAdmin = !!user?.isSuperAdmin;
+
+  // Daftar atasan berjenjang resmi
+  const allSuperiors: ReviewerOption[] = [
+    {
+      id: 'a0000000-0000-0000-0000-000000000004',
+      name: 'Ahmad Fauzi',
+      role: 'GM Accounting (Level 2)',
+      level: 2,
+    },
+    {
+      id: 'a0000000-0000-0000-0000-000000000003',
+      name: 'Siti Rahma',
+      role: 'Senior Manager Finance (Level 3)',
+      level: 3,
+    },
+    {
+      id: 'a0000000-0000-0000-0000-000000000002',
+      name: 'Budi Hartono',
+      role: 'Direktur Utama (Level 4)',
+      level: 4,
+    },
+  ];
+
+  if (isSuperAdmin) {
+    return {
+      canRequestReview: true,
+      userPositionName: 'Super Administrator',
+      userLevel: 99,
+      reviewers: allSuperiors,
+    };
+  }
+
+  // Jika Direktur Utama (Level 4): tidak ada atasan di atasnya
+  if (userPosCode === 'DIR' || userLevel >= 4) {
+    return {
+      canRequestReview: false,
+      userPositionName: user?.position?.name || 'Direktur Utama',
+      userLevel: 4,
+      reviewers: [],
+      message: 'Sebagai Direktur Utama (Level 4), naskah surat tidak memerlukan pemeriksaan atasan.',
+    };
+  }
+
+  // Filter atasan yang levelnya strictly lebih tinggi dari level pengguna
+  const filtered = allSuperiors.filter((sup) => sup.level > userLevel);
+
+  return {
+    canRequestReview: true,
+    userPositionName: user?.position?.name || 'Pegawai',
+    userLevel,
+    reviewers: filtered,
+  };
+}
+
 export interface CreateQuickLetterInput {
   source: 'CREATE' | 'UPLOAD';
   letterTypeCode: 'IN' | 'KRE';
@@ -238,6 +320,8 @@ export interface CreateQuickLetterInput {
   signatureMode?: 'IN_APP' | 'EXTERNAL';
   signerId?: string;
   fileName?: string;
+  needsReview?: boolean;
+  reviewerId?: string;
 }
 
 /**
@@ -335,8 +419,10 @@ export async function createQuickLetterAction(input: CreateQuickLetterInput) {
     let newLetter: any = null;
     let insertError: any = null;
 
-    // Retry loop bila terjadi tabrakan nomor unik pada saat bersamaan (auto-retry anti collision)
-    for (let retry = 0; retry < 5; retry++) {
+    const isRequestingReview = !!input.needsReview && !!input.reviewerId;
+
+    if (isRequestingReview) {
+      // Alur Pemeriksaan Isi oleh Atasan: Status IN_REVIEW, tanpa nomor resmi sebelum disetujui
       const res = await supabase
         .from('letters')
         .insert({
@@ -349,34 +435,61 @@ export async function createQuickLetterAction(input: CreateQuickLetterInput) {
           recipient_type: input.letterTypeCode === 'IN' ? 'INTERNAL_USER' : 'EXTERNAL',
           recipient_external_name: input.recipientName,
           recipient_external_org: input.recipientOrg || null,
-          status: 'NUMBERED',
-          signature_status: signatureStatus,
+          status: 'IN_REVIEW',
+          signature_status: 'NOT_REQUIRED',
           signature_mode: signatureMode,
-          official_number: officialNumber,
-          issued_at: new Date().toISOString(),
+          official_number: null,
+          issued_at: null,
         })
         .select()
         .single();
 
-      if (!res.error && res.data) {
-        newLetter = res.data;
-        insertError = null;
-        break;
-      }
-
+      newLetter = res.data;
       insertError = res.error;
-      if (
-        res.error?.message?.includes('letters_official_number_key') ||
-        res.error?.code === '23505'
-      ) {
-        seq++;
-        const nextSeqPadded = String(seq).padStart(3, '0');
-        officialNumber =
-          input.letterTypeCode === 'IN'
-            ? `${nextSeqPadded}${day}-IN/${unit}/SIA/${month}.${year}`
-            : `${nextSeqPadded}${day}/KRE.DIR/${month}.${year}`;
-      } else {
-        break;
+    } else {
+      // Alur Terbit Langsung: Auto-retry loop bila terjadi tabrakan nomor unik pada detik yang sama
+      for (let retry = 0; retry < 5; retry++) {
+        const res = await supabase
+          .from('letters')
+          .insert({
+            source: input.source,
+            letter_type_id: letterTypeId,
+            subject: input.subject,
+            creator_id: creatorId,
+            creator_unit_id: unitData?.id || null,
+            signer_id: signerId,
+            recipient_type: input.letterTypeCode === 'IN' ? 'INTERNAL_USER' : 'EXTERNAL',
+            recipient_external_name: input.recipientName,
+            recipient_external_org: input.recipientOrg || null,
+            status: 'NUMBERED',
+            signature_status: signatureStatus,
+            signature_mode: signatureMode,
+            official_number: officialNumber,
+            issued_at: new Date().toISOString(),
+          })
+          .select()
+          .single();
+
+        if (!res.error && res.data) {
+          newLetter = res.data;
+          insertError = null;
+          break;
+        }
+
+        insertError = res.error;
+        if (
+          res.error?.message?.includes('letters_official_number_key') ||
+          res.error?.code === '23505'
+        ) {
+          seq++;
+          const nextSeqPadded = String(seq).padStart(3, '0');
+          officialNumber =
+            input.letterTypeCode === 'IN'
+              ? `${nextSeqPadded}${day}-IN/${unit}/SIA/${month}.${year}`
+              : `${nextSeqPadded}${day}/KRE.DIR/${month}.${year}`;
+        } else {
+          break;
+        }
       }
     }
 
@@ -391,7 +504,7 @@ export async function createQuickLetterAction(input: CreateQuickLetterInput) {
         await supabase.from('letter_versions').insert({
           letter_id: newLetter.id,
           version_no: 1,
-          version_kind: 'NUMBERED',
+          version_kind: isRequestingReview ? 'DRAFT' : 'NUMBERED',
           content_html: input.summary,
           file_format: 'DOCX',
           created_by: creatorId,
@@ -400,6 +513,62 @@ export async function createQuickLetterAction(input: CreateQuickLetterInput) {
       } catch (verErr) {
         console.warn('letter_versions insert error:', verErr);
       }
+    }
+
+    // Jika memerlukan pemeriksaan isi oleh atasan:
+    if (isRequestingReview && input.reviewerId) {
+      try {
+        await supabase.from('approval_steps').insert({
+          letter_id: newLetter.id,
+          cycle: 1,
+          step_order: 1,
+          approver_id: input.reviewerId,
+          step_source: 'CONTENT_REVIEW',
+          status: 'PENDING',
+        });
+
+        await supabase.from('notifications').insert([
+          {
+            recipient_id: input.reviewerId,
+            letter_id: newLetter.id,
+            event_type: 'APPROVAL_REQUEST',
+            title: `Naskah surat "${input.subject}" menunggu pemeriksaan isi dari Anda.`,
+            is_read: false,
+          },
+          {
+            recipient_id: creatorId,
+            letter_id: newLetter.id,
+            event_type: 'APPROVAL_REQUEST',
+            title: `Draf naskah surat "${input.subject}" berhasil diajukan untuk pemeriksaan isi atasan.`,
+            is_read: false,
+          },
+        ]);
+
+        await supabase.from('audit_logs').insert({
+          actor_id: creatorId,
+          letter_id: newLetter.id,
+          action: 'SUBMIT_FOR_REVIEW',
+          entity_type: 'letters',
+          entity_id: newLetter.id,
+          status_before: 'DRAFT',
+          status_after: 'IN_REVIEW',
+          reason: 'Pengajuan pemeriksaan isi naskah surat ke atasan berwenang',
+        });
+      } catch (revErr) {
+        console.warn('approval_steps insert error:', revErr);
+      }
+
+      revalidatePath('/surat');
+      revalidatePath('/persetujuan');
+      revalidatePath('/notifikasi');
+      revalidatePath('/');
+
+      return {
+        success: true,
+        needsReview: true,
+        letterId: newLetter.id,
+        reviewerId: input.reviewerId,
+      };
     }
 
     // Jika signatureMode IN_APP dan BUKAN jenis surat IN, buat antrean tanda tangan

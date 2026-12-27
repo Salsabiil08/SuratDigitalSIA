@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Card } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Chip, ChipVariant } from '@/components/ui/chip';
+import { ScrollText, Search } from 'lucide-react';
 
 function getActionChip(action: string): { variant: ChipVariant; label: string } {
   switch (action) {
@@ -41,16 +42,18 @@ export default async function AdminLogPage() {
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
       <PageHeader
         title="Log History"
-        className="pb-0"
       />
 
       {/* Filter Bar */}
       <div className="flex flex-wrap gap-2.5 items-center">
-        <input
-          type="search"
-          placeholder="Cari aktivitas, pengguna, atau nomor surat..."
-          className="flex-1 min-w-[240px] min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red"
-        />
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            placeholder="Cari aktivitas, pengguna, atau nomor surat..."
+            className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red"
+          />
+        </div>
         <select className="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#C9C9C3] rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red/20">
           <option>Semua aksi</option>
           <option>Nomor Diterbitkan</option>
@@ -67,8 +70,10 @@ export default async function AdminLogPage() {
 
       {/* Tabel Log History / Empty State (Scroll Internal Bila Data Panjang) */}
       {logs.length === 0 ? (
-        <Card className="p-8 text-center text-neutral-500 space-y-2 border border-[#EEEEEA]">
-          <div className="text-2xl text-neutral-400">📜</div>
+        <Card className="p-8 text-center text-neutral-500 space-y-2">
+          <div className="flex justify-center text-neutral-400">
+            <ScrollText className="w-8 h-8" />
+          </div>
           <div className="text-sm font-semibold text-neutral-800">
             Belum ada riwayat aktivitas sistem
           </div>

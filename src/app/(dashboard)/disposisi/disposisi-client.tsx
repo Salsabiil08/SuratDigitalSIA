@@ -6,9 +6,11 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Field, Input, Textarea, Select } from '@/components/ui/field';
+import { Inbox, Pencil, X } from 'lucide-react';
 import {
   getDispositionsAction,
   createDispositionAction,
+  updateDispositionAction,
   updateDispositionStatusAction,
   DispositionItem,
   DispositionsData,
@@ -43,7 +45,8 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
     initialData.availableProfiles
   );
 
-  // State Form Disposisi Baru
+  // State Form Disposisi Baru / Edit Disposisi Keluar
+  const [editingDispId, setEditingDispId] = React.useState<string | null>(null);
   const [unitFilter, setUnitFilter] = React.useState('ALL');
   const [newSubject, setNewSubject] = React.useState('');
   const [newInstruction, setNewInstruction] = React.useState('');
@@ -77,6 +80,33 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
     }
   }, []);
 
+  const handleOpenCreateModal = () => {
+    setEditingDispId(null);
+    setUnitFilter('ALL');
+    setNewSubject('');
+    setNewInstruction('');
+    setNewRecipientId(availableProfiles[0]?.id || '');
+    setNewPriority('NORMAL');
+    setNewDueDate('');
+    setNewRequiresLetter(false);
+    setNewLetterId('');
+    setShowCreateModal(true);
+  };
+
+  const handleOpenEditModal = (disp: DispositionItem) => {
+    setEditingDispId(disp.id);
+    setUnitFilter('ALL');
+    setNewSubject(disp.subject);
+    setNewInstruction(disp.instruction);
+    setNewRecipientId(disp.recipientId || availableProfiles[0]?.id || '');
+    setNewPriority(disp.priority);
+    setNewDueDate(disp.dueDate ? disp.dueDate.slice(0, 10) : '');
+    setNewRequiresLetter(disp.requiresLetter);
+    setNewLetterId(disp.letterId || '');
+    setAlertMsg(null);
+    setShowCreateModal(true);
+  };
+
   const handleCreateDisposition = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubject.trim() || !newInstruction.trim()) {
@@ -92,26 +122,47 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
     setIsSubmitting(true);
     setAlertMsg(null);
     try {
-      const res = await createDispositionAction({
-        recipientId: newRecipientId,
-        subject: newSubject,
-        instruction: newInstruction,
-        priority: newPriority,
-        dueDate: newDueDate || undefined,
-        requiresLetter: newRequiresLetter,
-        letterId: newLetterId || undefined,
-      });
+      const res = editingDispId
+        ? await updateDispositionAction({
+            dispositionId: editingDispId,
+            recipientId: newRecipientId,
+            subject: newSubject,
+            instruction: newInstruction,
+            priority: newPriority,
+            dueDate: newDueDate || undefined,
+            requiresLetter: newRequiresLetter,
+            letterId: newLetterId || undefined,
+          })
+        : await createDispositionAction({
+            recipientId: newRecipientId,
+            subject: newSubject,
+            instruction: newInstruction,
+            priority: newPriority,
+            dueDate: newDueDate || undefined,
+            requiresLetter: newRequiresLetter,
+            letterId: newLetterId || undefined,
+          });
 
       if (res.success) {
-        setAlertMsg({ text: 'Disposisi baru berhasil dibuat dan dikirim ke penerima.', type: 'success' });
+        setAlertMsg({
+          text: editingDispId
+            ? 'Disposisi keluar berhasil diperbarui.'
+            : 'Disposisi baru berhasil dibuat dan dikirim ke penerima.',
+          type: 'success',
+        });
         setShowCreateModal(false);
+        setEditingDispId(null);
         setNewSubject('');
         setNewInstruction('');
+        setNewDueDate('');
         setNewRequiresLetter(false);
         setNewLetterId('');
         await reloadData();
       } else {
-        setAlertMsg({ text: res.error || 'Gagal membuat disposisi.', type: 'error' });
+        setAlertMsg({
+          text: res.error || (editingDispId ? 'Gagal memperbarui disposisi.' : 'Gagal membuat disposisi.'),
+          type: 'error',
+        });
       }
     } catch (err: any) {
       setAlertMsg({ text: err.message || 'Terjadi kesalahan sistem.', type: 'error' });
@@ -157,14 +208,12 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
     <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
       <PageHeader
         title="Disposisi"
-        className="pb-0"
         actions={
           canCreateDisposition ? (
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setShowCreateModal(true)}
-              className="h-8 sm:h-9 px-3.5 text-xs font-semibold bg-brand-red hover:bg-[#8F0808]"
+              onClick={handleOpenCreateModal}
             >
               + Buat Disposisi
             </Button>
@@ -193,7 +242,7 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
               onClick={() => setActiveTab('INBOX')}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
                 activeTab === 'INBOX'
-                  ? 'bg-neutral-900 text-white shadow-xs'
+                  ? 'bg-btn-primary text-white shadow-xs'
                   : 'bg-white hover:bg-neutral-50 hover:border-neutral-300 text-neutral-700 border border-[#E4E4E0] shadow-2xs'
               }`}
             >
@@ -204,7 +253,7 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
               onClick={() => setActiveTab('OUTBOX')}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
                 activeTab === 'OUTBOX'
-                  ? 'bg-neutral-900 text-white shadow-xs'
+                  ? 'bg-btn-primary text-white shadow-xs'
                   : 'bg-white hover:bg-neutral-50 hover:border-neutral-300 text-neutral-700 border border-[#E4E4E0] shadow-2xs'
               }`}
             >
@@ -212,11 +261,11 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
             </button>
           </>
         ) : canReceiveDisposition ? (
-          <div className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-neutral-900 text-white">
+          <div className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-btn-primary text-white shadow-xs">
             Disposisi Masuk ({inbox.length})
           </div>
         ) : canCreateDisposition ? (
-          <div className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-neutral-900 text-white">
+          <div className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-btn-primary text-white shadow-xs">
             Disposisi Keluar ({outbox.length})
           </div>
         ) : null}
@@ -228,8 +277,10 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
           <div>Memperbarui data disposisi...</div>
         </Card>
       ) : currentList.length === 0 ? (
-        <Card className="p-8 text-center text-neutral-500 space-y-2 border border-[#EEEEEA]">
-          <div className="text-2xl">📥</div>
+        <Card className="p-8 text-center text-neutral-500 space-y-2">
+          <div className="flex justify-center text-neutral-400">
+            <Inbox className="w-8 h-8" />
+          </div>
           <div className="text-sm font-semibold text-neutral-800">
             Belum ada disposisi {activeTab === 'INBOX' ? 'masuk' : 'keluar'}
           </div>
@@ -279,7 +330,20 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
                     size="sm"
                     onClick={() => setSelectedDisp(disp)}
                   >
-                    Tindak Lanjut & Selesaikan
+                    Tindak Lanjut &amp; Selesaikan
+                  </Button>
+                </div>
+              )}
+
+              {disp.status !== 'DONE' && activeTab === 'OUTBOX' && canCreateDisposition && (
+                <div className="shrink-0">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleOpenEditModal(disp)}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit
                   </Button>
                 </div>
               )}
@@ -290,9 +354,22 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
 
       {/* Modal Tindak Lanjut / Penyelesaian */}
       {selectedDisp && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
-            <h2 className="text-base font-bold text-neutral-900">Selesaikan Disposisi</h2>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2 border-b border-[#EEEEEA]">
+              <h2 className="text-base font-bold text-neutral-900 m-0">Selesaikan Disposisi</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedDisp(null);
+                  setFollowUpNote('');
+                }}
+                className="text-neutral-400 hover:text-neutral-700 w-7 h-7 rounded-full flex items-center justify-center hover:bg-neutral-100"
+                aria-label="Tutup modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
             <div className="text-xs text-neutral-600 space-y-1">
               <div><b>Perihal:</b> {selectedDisp.subject}</div>
               <div><b>Instruksi:</b> {selectedDisp.instruction}</div>
@@ -345,13 +422,19 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
             className="bg-white rounded-2xl p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-2 border-b border-[#EEEEEA]">
-              <h2 className="text-base font-bold text-neutral-900 m-0">Buat Disposisi Baru</h2>
+              <h2 className="text-base font-bold text-neutral-900 m-0">
+                {editingDispId ? 'Edit Disposisi Keluar' : 'Buat Disposisi Baru'}
+              </h2>
               <button
                 type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="text-neutral-400 hover:text-neutral-700 font-bold text-lg w-7 h-7 rounded-full flex items-center justify-center hover:bg-neutral-100"
+                onClick={() => {
+                  setShowCreateModal(false);
+                  setEditingDispId(null);
+                }}
+                className="text-neutral-400 hover:text-neutral-700 w-7 h-7 rounded-full flex items-center justify-center hover:bg-neutral-100"
+                aria-label="Tutup modal"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -504,7 +587,10 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
                 type="button"
                 variant="secondary"
                 size="md"
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => {
+                  setShowCreateModal(false);
+                  setEditingDispId(null);
+                }}
               >
                 Batal
               </Button>
@@ -514,7 +600,7 @@ export function DisposisiClient({ initialData }: DisposisiClientProps) {
                 size="md"
                 isLoading={isSubmitting}
               >
-                Kirim Disposisi
+                {editingDispId ? 'Simpan Perubahan' : 'Kirim Disposisi'}
               </Button>
             </div>
           </form>

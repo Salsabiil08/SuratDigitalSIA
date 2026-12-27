@@ -81,13 +81,12 @@ export default function NotifikasiPage() {
   };
 
   return (
-    <div className="flex flex-col gap-3 sm:gap-3.5 max-w-5xl w-full">
+    <div className="flex flex-col gap-3.5 sm:gap-4 w-full">
       <PageHeader
         title="Pusat Notifikasi"
-        className="pb-0"
         actions={
           unreadCount > 0 ? (
-            <Button variant="secondary" size="sm" onClick={handleMarkAllRead} className="h-8 text-xs font-semibold px-3">
+            <Button variant="secondary" size="sm" onClick={handleMarkAllRead}>
               Tandai Semua Sudah Dibaca
             </Button>
           ) : undefined
@@ -95,34 +94,34 @@ export default function NotifikasiPage() {
       />
 
       {/* Info Privacy Box */}
-      <div className="p-3 bg-neutral-50/90 border border-[#EEEEEA] rounded-xl text-xs text-neutral-600 flex items-center gap-2">
-        <span className="font-semibold text-neutral-800 shrink-0">Privasi & Keamanan:</span>
+      <div className="p-3 bg-neutral-50/90 border border-[#E4E4E0] rounded-xl text-xs text-neutral-600 flex items-center gap-2">
+        <span className="font-semibold text-neutral-800 shrink-0">Privasi &amp; Keamanan:</span>
         <span className="truncate">Notifikasi tidak memuat ringkasan atau isi dokumen surat. Informasi sensitif hanya diakses melalui dokumen resmi.</span>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#EEEEEA] pb-2">
+      <div className="flex items-center gap-2">
         <button
           onClick={() => setFilter('ALL')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 cursor-pointer ${
             filter === 'ALL'
-              ? 'bg-[#121A22] text-white shadow-xs'
-              : 'text-neutral-600 hover:bg-neutral-100'
+              ? 'bg-btn-primary text-white shadow-xs'
+              : 'bg-white text-neutral-700 border border-[#E4E4E0] hover:bg-neutral-50'
           }`}
         >
           Semua ({notifications.length})
         </button>
         <button
           onClick={() => setFilter('UNREAD')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
             filter === 'UNREAD'
-              ? 'bg-[#121A22] text-white shadow-xs'
-              : 'text-neutral-600 hover:bg-neutral-100'
+              ? 'bg-btn-primary text-white shadow-xs'
+              : 'bg-white text-neutral-700 border border-[#E4E4E0] hover:bg-neutral-50'
           }`}
         >
           Belum Dibaca
           {unreadCount > 0 && (
-            <span className="bg-brand-red text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${filter === 'UNREAD' ? 'bg-white text-brand-red' : 'bg-brand-red text-white'}`}>
               {unreadCount}
             </span>
           )}
