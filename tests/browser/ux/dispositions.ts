@@ -4,4 +4,4 @@ export async function createDispositionAction(){return {success:false,error:'Pem
 
 export async function updateDispositionAction(data:unknown){return (await fetch('/ux-edit'+location.search,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})).json();}
 
-export async function decideDispositionRequestAction(){return {success:false};}
+export async function decideDispositionRequestAction(data:unknown){return (await fetch('/ux-decision'+location.search,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})).json();}
