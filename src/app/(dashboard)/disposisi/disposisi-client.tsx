@@ -414,7 +414,7 @@ export function DisposisiClient({
           {d.submissions.map(s=><div key={s.id} className="border rounded-xl p-3"><p>Hasil diajukan: {new Date(s.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB: {s.note}</p>{s.decision&&<p>{s.decision.decision==='RETURN'?'Perbaikan diminta':'Diterima / Selesai'}: {s.decision.note||'Hasil diterima'} ({new Date(s.decision.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB)</p>}</div>)}</details>}
           </div>}
           {d.archivedReason&&<p className="text-sm">{d.archivedReason}</p>}
-          {d.waitingOnChild&&<p className="text-sm font-semibold">Menunggu Hasil Bawahan</p>}
+          {d.waitingOnChild&&<div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-semibold">Menunggu Hasil Bawahan</p><p className="mt-1">Tindak lanjut telah diteruskan. Pemeriksaan hasil dilanjutkan sesuai urutan disposisi setelah bawahan mengajukan hasil.</p></div>}
           {d.parentId&&[...data.inbox,...data.outbox].some(task=>task.id===d.parentId)&&
             <Link className="text-sm text-brand-red underline" href={'/disposisi?tugas='+d.parentId}>Buka instruksi sebelumnya</Link>}
           {tab==="INBOX"&&d.canForward&&forwarding!==d.id&&<Button size="sm" variant="secondary" disabled={busy}

@@ -20,6 +20,7 @@ export interface DashboardMetrics {
   waitingSignatureCount: number;
   activeDispositionsCount: number;
   pendingActions: ActionItem[];
+  error?: string;
 }
 
 export async function getDashboardDataAction(): Promise<DashboardMetrics> {
@@ -54,7 +55,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
 
     // 2. Ambil hal-hal yang Perlu Tindakan:
     // Bagi Staf & Pegawai: Disposisi Masuk yang belum diselesaikan
-    const { data: userDispositions } = await supabase
+    const { data: userDispositions,error: dispositionError } = await supabase
       .from('dispositions')
       .select(`
         id,
@@ -72,7 +73,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
       .limit(5);
 
     // Draf surat pribadi yang belum terbit
-    const { data: userDrafts } = await supabase
+    const { data: userDrafts,error: draftError } = await supabase
       .from('letters')
       .select(`
         id,
@@ -83,24 +84,16 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
         letter_types (name)
       `)
       .eq('creator_id', currentUserId)
-      .eq('status', 'DRAFT')
+      .in('status', ['DRAFT','REVISION_REQUESTED'])
       .order('created_at', { ascending: false })
       .limit(3);
 
-    // Surat yang menunggu pengesahan tanda tangan
-    const { data: waitingSigs } = await supabase
-      .from('letters')
-      .select(`
-        id,
-        subject,
-        status,
-        official_number,
-        recipient_external_name,
-        letter_types (name)
-      `)
-      .eq('signature_status', 'WAITING')
-      .order('created_at', { ascending: false })
-      .limit(3);
+    // Hanya penugasan tanda tangan akun ini, bukan semua surat yang dapat dibaca.
+    const {data: waitingSigs,error: signatureError}=await supabase
+      .from('signature_requests')
+      .select('letter_id,letter:letters!signature_requests_letter_id_fkey(id,subject,official_number,recipient_external_name,letter_types(name))')
+      .eq('signer_id',currentUserId).eq('status','PENDING').limit(3);
+
 
     const pendingActions: ActionItem[] = [];
 
@@ -125,7 +118,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
         kind: 'SURAT',
         subject: l.subject,
         typeName: l.letter_types?.name || 'Surat Dinas',
-        status: 'Draft (Belum Bernomor)',
+        status: l.status==='REVISION_REQUESTED'?'Perbaiki surat':'Lanjutkan draft',
         officialNumber: 'Draft',
         recipientText: l.recipient_external_name || 'Internal SIA',
         link: `/surat/${l.id}`,
@@ -133,7 +126,9 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
     });
 
     // Pengesahan
-    (waitingSigs || []).forEach((l: any) => {
+    (waitingSigs || []).forEach((request: any) => {
+      const l=request.letter;
+      if(!l)return;
       pendingActions.push({
         id: l.id,
         kind: 'PENGESAHAN',
@@ -142,7 +137,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
         status: 'Menunggu Pengesahan TTD',
         officialNumber: l.official_number,
         recipientText: l.recipient_external_name || 'Internal SIA',
-        link: '/pengesahan',
+        link: `/surat/${l.id}`,
       });
     });
 
@@ -152,6 +147,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
       waitingSignatureCount: waitingSignatureCount || 0,
       activeDispositionsCount: activeDispositionsCount || 0,
       pendingActions,
+      error:signatureError||dispositionError||draftError?"Sebagian daftar tugas belum dapat dimuat. Buka menu terkait atau muat ulang Dashboard.":undefined,
     };
   } catch (err) {
     return {
@@ -160,6 +156,7 @@ export async function getDashboardDataAction(): Promise<DashboardMetrics> {
       waitingSignatureCount: 0,
       activeDispositionsCount: 0,
       pendingActions: [],
+      error:"Dashboard belum dapat dimuat. Silakan muat ulang halaman.",
     };
   }
 }

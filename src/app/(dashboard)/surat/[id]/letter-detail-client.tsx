@@ -111,7 +111,7 @@ export function LetterDetailClient({
   );
   const [hasLayoutCopy,setHasLayoutCopy]=useState(false);
   useEffect(()=>setHasLayoutCopy(false),[id]);
-  const next=letterNextStep(l,{creator:data.isCreator,finalizer:data.canFinalizeOutput,review:false,approval:!!activeApproval,signing:!!signing,sent:!!data.delivery?.dispatch,recipient:!!data.delivery?.recipientRole,received:!!data.delivery?.recipients.find((r:any)=>r.profile_id===data.userId)?.received_at});
+  const next=letterNextStep(l,{creator:data.isCreator,finalizer:data.canFinalizeOutput,review:false,approval:!!activeApproval,signing:!!signing,sent:!!data.delivery?.dispatch,recipient:data.delivery?.recipientRole==='PRIMARY',received:!!data.delivery?.recipients.find((r:any)=>r.profile_id===data.userId)?.received_at,canDispatch:!!data.delivery?.canDispatch,officialSender:l.official_sender_id===data.userId,canRetryOutput:combinedSigning&&(data.isCreator||!!l.signer_ids?.includes(data.userId)),canConfirmOwnSignature:confirmOwnSignature});
   const pendingSigner = data.signatures.find(s=>s.status==='PENDING')?.signer as unknown as {full_name?:string}|{full_name?:string}[]|undefined;
   const pendingSignerName = Array.isArray(pendingSigner)?pendingSigner[0]?.full_name:pendingSigner?.full_name;
   const waitingName = !data.delivery?.dispatch && !activeApproval && !signing ? (
@@ -126,7 +126,17 @@ export function LetterDetailClient({
       </Link>
       <PageHeader title={l.subject} actions={<RefreshStatusButton refresh={reload} disabled={busy}/>}/>
       {cancellationFeedback(data)&&<Card className="p-4 flex flex-wrap gap-3 items-center justify-between" role="status"><p className="font-semibold">{cancellationFeedback(data)}</p>{data.cancellations.length>0&&<a className="text-brand-red underline" href="#cancellation" onClick={()=>{const panel=document.getElementById("cancellation");if(panel instanceof HTMLDetailsElement)panel.open=true;}}>Lihat Pembatalan</a>}</Card>}
-      {(!numberOnlyImport || editable || activeApproval) && next.target && !(data.delivery?.dispatch && (!data.delivery?.recipientRole || data.delivery?.recipientRole==='CC' || data.delivery?.recipients.find((r:any)=>r.profile_id===data.userId)?.received_at)) && <a href={`#${next.target}`} className="inline-flex rounded-full bg-brand-red text-white px-4 py-2 text-sm font-semibold">{next.title}</a>}
+      <Card className="border-l-4 border-l-brand-red p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-neutral-600">Langkah berikutnya</p>
+            <h2 className="mt-1 font-bold">{next.title}</h2>
+            <p className="mt-1 text-sm text-neutral-600">{next.description}</p>
+          </div>
+          {next.target&&(next.target!=='history'||hasLayoutCopy||data.reviews.length>0||data.approvals.length>0||data.signatures.length>0)&&!(numberOnlyImport&&!editable&&!activeApproval)&&!(data.delivery?.dispatch&&!(data.delivery?.recipientRole==='PRIMARY'&&!data.delivery?.recipients.find((r:{profile_id:string;received_at?:string|null})=>r.profile_id===data.userId)?.received_at))&&
+            <a href={`#${next.target}`} onClick={()=>{if(next.target==="history"){const history=document.getElementById("history");if(history instanceof HTMLDetailsElement)history.open=true;}}} className="inline-flex rounded-lg bg-brand-red text-white px-4 py-2 text-sm font-semibold">Buka bagian terkait</a>}
+        </div>
+      </Card>
       {syncError&&<p role="status" className="text-sm text-amber-800">{syncError}</p>}
       {error && (
         <ActionNotice>
@@ -297,6 +307,7 @@ export function LetterDetailClient({
             <input type="checkbox" checked={applyStamp} disabled={busy} onChange={event=>setApplyStamp(event.target.checked)}/>
             Sertakan stempel perusahaan
           </label>}
+          <p className="text-sm text-neutral-600">{!previewed?"Tunggu pratinjau dimuat dan periksa dokumen sebelum memberi keputusan.":!note.trim()?"Isi catatan untuk menyimpan komentar, meminta revisi, atau menolak.":"Pilih keputusan sesuai hasil pemeriksaan."}</p>
           <div className="flex flex-wrap items-center gap-3">
             {(
               [

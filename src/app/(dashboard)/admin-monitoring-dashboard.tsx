@@ -45,7 +45,7 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
     return {from:filters.from>start?filters.from:start,to:filters.to&&filters.to<end?filters.to:end};
   };
   return <div className="min-w-0 space-y-3">
-    <PageHeader title="Dashboard Super Admin"/>
+    <PageHeader title="Dashboard Super Admin" description="Kelola kesiapan akun dan master, lalu pantau penerbitan nomor surat."/>
     <Card className="p-3">
       <form key={[filters.from,filters.to,filters.unit,filters.jenis].join("|")} action="/" className="grid items-end gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.15fr_1.3fr_auto]">
         <Field label="Dari tanggal" htmlFor="monitor-from"><Input id="monitor-from" name="from" type="date" defaultValue={filters.from} className="text-xs"/></Field>
@@ -70,13 +70,6 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
         </Card>
       </Link>)}
     </div>
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
-      <MonitoringChart title="Tren Penerbitan Surat" description="Bulan berjalan menampilkan penerbitan sampai hari ini (data belum satu bulan penuh)." kind="line" points={chart(data.trend,point=>({...monthFilter(point)}))}/>
-      <MonitoringChart title="Komposisi Jenis Surat" kind="donut" points={chart(data.composition,point=>({jenis:point.key}))}/>
-    </div>
-    <div className="grid gap-3">
-      <MonitoringChart title="Surat per Unit" kind="horizontal" points={chart(data.units,point=>({unit:point.key}))}/>
-    </div>
     <div className="grid gap-3 lg:grid-cols-2">
       <Card className="p-4">
         <h2 className="text-sm font-semibold">Kesiapan Administrasi Sistem</h2>
@@ -96,6 +89,13 @@ export async function AdminMonitoringDashboard({params}:{params:Record<string,st
         </li>)}</ul>
         {!data.activity.length&&<p className="mt-3 text-xs text-neutral-600">Belum ada aktivitas sistem.</p>}
       </Card>
+    </div>
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
+      <MonitoringChart title="Tren Penerbitan Surat" description="Bulan berjalan menampilkan penerbitan sampai hari ini (data belum satu bulan penuh)." kind="line" points={chart(data.trend,point=>({...monthFilter(point)}))}/>
+      <MonitoringChart title="Komposisi Jenis Surat" kind="donut" points={chart(data.composition,point=>({jenis:point.key}))}/>
+    </div>
+    <div className="grid gap-3">
+      <MonitoringChart title="Surat per Unit" kind="horizontal" points={chart(data.units,point=>({unit:point.key}))}/>
     </div>
     <Card id="riwayat" className="min-w-0 scroll-mt-4 p-4">
       <div className="mb-2 flex flex-wrap justify-between gap-2">
