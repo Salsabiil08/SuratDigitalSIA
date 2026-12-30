@@ -38,6 +38,7 @@ export interface DispositionItem {
   requestDecision?: "APPROVED" | "REJECTED" | "FOLLOW_UP";
   requestNote?: string;
   canDecide: boolean;
+  canReview?: boolean;
   canExecute?: boolean;
   canForward?: boolean;
   waitingOnChild?: boolean;
@@ -143,6 +144,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         archivedReason:d.archived_reason,
         parentId:d.parent_disposition_id,
         canDecide: identity.canDecide,
+        canReview: identity.task && d.giver_id===user.id && !d.archived_reason && d.status==="IN_REVIEW",
         editable: !d.archived_reason && !d.parent_disposition_id && !d.requester_id && d.giver_id === user.id && d.status === "NEW" && !d.response_letter_id && !d.submitted_at && !(submissions||[]).some(s=>s.disposition_id===d.id),
         subject: d.subject,
         instruction: d.instruction,
@@ -163,7 +165,7 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
         responseFinal:
           !!d.response?.finalized_at && d.response?.status === "NUMBERED" && (!d.source_dispatch_id||!!sentResults?.some(s=>s.letter_id===d.response_letter_id&&s.primary_recipient_id===d.giver_id)),
         giverName: d.giver?.full_name || "Pemberi",
-        recipientName: identity.recipientName,
+        recipientName: d.request_decision==='APPROVED'||d.request_decision==='REJECTED' ? d.recipient?.full_name || 'Belum tercatat' : identity.recipientName,
         dueDate: d.due_date,
         followUpNote: d.follow_up_note,
         reviewNote: d.review_note,
@@ -176,10 +178,10 @@ export async function getDispositionsAction(sourceLetterId?:string): Promise<{
       success: true,
       data: {
         pending: items.filter(item => item.requested && !item.requestDecision && !item.archivedReason),
-        monitoring:items.filter((item,i)=>!!item.requestDecision && (disps![i].requester_id===user.id || disps![i].giver_id===user.id) && !item.canExecute),
+        monitoring:items.filter((item,i)=>!!item.requestDecision && disps![i].requester_id===user.id && disps![i].giver_id!==user.id && (disps![i].recipient_id!==user.id || item.requestDecision!=='FOLLOW_UP')),
         inbox: items.filter((item, i) => (!item.requested || item.requestDecision==='FOLLOW_UP') &&
           disps![i].recipient_id === user.id && !['APPROVED','REJECTED'].includes(item.requestDecision||'')),
-        outbox: items.filter((item, i) => (!item.requested || item.requestDecision==='FOLLOW_UP') && disps![i].giver_id === user.id),
+        outbox: items.filter((item, i) => (!item.requested || !!item.requestDecision || !!item.archivedReason) && disps![i].giver_id === user.id),
         availableLetters: (letters || []).map((l:any) => ({
           id: l.id,
           officialNumber: l.official_number || "Belum bernomor",

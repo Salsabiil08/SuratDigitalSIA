@@ -40,9 +40,16 @@ export function DisposisiClient({
   sourceLetterId?:string;
   selectedTaskId?:string;
 }) {
+  type Tab = "PENDING" | "INBOX" | "OUTBOX" | "MONITORING";
+  function taskTab(value:DispositionsData,id:string):Tab|undefined {
+    if(value.pending.some(d=>d.id===id))return "PENDING";
+    if(value.inbox.some(d=>d.id===id))return "INBOX";
+    if(value.outbox.some(d=>d.id===id))return "OUTBOX";
+    if(value.monitoring?.some(d=>d.id===id))return "MONITORING";
+  }
   const [data, setData] = useState(initialData),
-    [tab, setTab] = useState<"PENDING" | "INBOX" | "OUTBOX">(
-      selectedTaskId && initialData.inbox.some(d=>d.id===selectedTaskId) ? "INBOX" : selectedTaskId && initialData.outbox.some(d=>d.id===selectedTaskId) ? "OUTBOX" : selectedTaskId || initialData.pending.length ? "PENDING" : initialData.inbox.length ? "INBOX" : initialData.outbox.length ? "OUTBOX" : "PENDING",
+    [tab, setTab] = useState<Tab>(
+      (selectedTaskId && taskTab(initialData,selectedTaskId)) || (initialData.pending.length ? "PENDING" : initialData.inbox.length ? "INBOX" : initialData.outbox.length ? "OUTBOX" : initialData.monitoring?.length ? "MONITORING" : "PENDING"),
     );
   const source=initialData.availableLetters.find(l=>l.id===sourceLetterId);
   const [show, setShow] = useState(false),
@@ -70,10 +77,11 @@ export function DisposisiClient({
   function intent(scope:string,payload:unknown){const slot=`siadocs-disp-${scope}`;const value=JSON.stringify(payload);const old=JSON.parse(sessionStorage.getItem(slot)||'null');if(old?.value===value&&old?.key)return old.key as string;const key=crypto.randomUUID();sessionStorage.setItem(slot,JSON.stringify({key,value}));return key;}
   useEffect(()=>{setData(initialData);},[initialData]);
   useEffect(()=>{if(selectedTaskId)document.getElementById(`disposisi-${selectedTaskId}`)?.scrollIntoView({block:'center'});},[selectedTaskId]);
-  const busyRef=useRef(false), pauseRefresh=useRef(false);pauseRefresh.current=busy||!!selected;
+  const busyRef=useRef(false), pauseRefresh=useRef(false);pauseRefresh.current=busy||!!selected||show;
   const [syncError,setSyncError]=useState('');
   const [loadFailed,setLoadFailed]=useState(!!initialError);
-  useEffect(()=>{let alive=true;const stop=startLiveUpdates({poll:true,blocked:()=>pauseRefresh.current,onError:()=>{if(alive)setSyncError('Pembaruan disposisi tertunda. Data terakhir tetap ditampilkan.');},refresh:async()=>{const res=await getDispositionsAction(sourceLetterId);if(!res.success)throw new Error(res.error);if(alive){setData(res.data);setLoadFailed(false);setSyncError('');setMessage(previous=>previous===initialError?'':previous);}}}, {window,document,navigator});return()=>{alive=false;stop();};},[sourceLetterId,initialError]);
+  const [needsRefresh,setNeedsRefresh]=useState(false);
+  useEffect(()=>{let alive=true;const stop=startLiveUpdates({poll:true,blocked:()=>pauseRefresh.current,onError:()=>{if(alive)setSyncError('Pembaruan disposisi tertunda. Data terakhir tetap ditampilkan.');},refresh:async()=>{const res=await getDispositionsAction(sourceLetterId);if(!res.success)throw new Error(res.error);if(alive){setData(res.data);setLoadFailed(false);setNeedsRefresh(false);setSyncError('');setMessage(previous=>previous===initialError?'':previous);}}}, {window,document,navigator});return()=>{alive=false;stop();};},[sourceLetterId,initialError]);
   const downloadInProgress=useRef(false);
   const [downloading,setDownloading]=useState(false);
   async function downloadResult(task:DispositionItem){
@@ -105,6 +113,10 @@ export function DisposisiClient({
     const res = await getDispositionsAction(sourceLetterId);
     if (!res.success) throw new Error(res.error);
     setData(res.data);
+    setLoadFailed(false);
+    setNeedsRefresh(false);
+    setSyncError("");
+    return res.data;
   }
   async function act(
     d: DispositionItem,
@@ -145,6 +157,7 @@ export function DisposisiClient({
               : "Disposisi mulai dikerjakan.",
       );
     } catch (e) {
+      if(saved){setNeedsRefresh(true);setDetailId(undefined);}
       setMessageKind(saved?"success":"error");
       setMessage(saved?"Tindakan berhasil. Status terbaru belum dapat dimuat. Buka kembali halaman disposisi.":e instanceof Error ? e.message : "Proses gagal.");
     } finally {
@@ -154,6 +167,9 @@ export function DisposisiClient({
   }
   async function create(e: React.FormEvent) {
     e.preventDefault();
+    if(busyRef.current)return;
+    busyRef.current=true;
+    let saved=false;
     setBusy(true);
     setMessage("");
     try {
@@ -181,6 +197,7 @@ export function DisposisiClient({
             letterId: letterId || undefined,
           });
       if (!r.success) throw new Error(r.error);
+      saved=true;
       setShow(false);
       setEditing(null);
       if(!editing){setSubject("");setInstruction("");setLetter("");setRequires(false);sessionStorage.removeItem('siadocs-disp-create');}
@@ -189,9 +206,11 @@ export function DisposisiClient({
       setMessageKind("success");
       setMessage(editing?"Perubahan disposisi tersimpan.":"Disposisi dikirim. Penerima dapat membuat surat tindak lanjut dari tugas ini.");
     } catch (e) {
-      setMessageKind("error");
-      setMessage(e instanceof Error ? e.message : editing?"Gagal memperbarui disposisi.":"Gagal mengirim disposisi.");
+      if(saved){setNeedsRefresh(true);setDetailId(undefined);}
+      setMessageKind(saved?"success":"error");
+      setMessage(saved?"Perubahan tersimpan. Daftar belum dapat diperbarui; buka ulang halaman disposisi.":e instanceof Error ? e.message : editing?"Gagal memperbarui disposisi.":"Gagal mengirim disposisi.");
     } finally {
+      busyRef.current=false;
       setBusy(false);
     }
   }
@@ -222,9 +241,10 @@ export function DisposisiClient({
   const [decisionTask, setDecisionTask] = useState<DispositionItem | null>(null);
   const [decisionNote, setDecisionNote] = useState("");
   const [assignee, setAssignee] = useState("");
-  const list = tab === "PENDING" ? data.pending : tab === "INBOX" ? data.inbox : data.outbox;
+  const list = tab === "PENDING" ? data.pending : tab === "INBOX" ? data.inbox : tab === "OUTBOX" ? data.outbox : data.monitoring||[];
   const [detailId,setDetailId]=useState(selectedTaskId);
   const [status,setStatus]=useState('');
+  useEffect(()=>{if(!detailId)return;const next=taskTab(data,detailId);if(next&&next!==tab){setTab(next);setStatus('');}},[data,detailId,tab]);
   const [search,setSearch]=useState('');
   const listScroll = useRef<number | null>(null);
   const dirtyDetail = Boolean(
@@ -263,7 +283,7 @@ export function DisposisiClient({
   } as Record<string,string>)[d.status]||'Dalam Proses';
   const query=search.trim().toLocaleLowerCase('id-ID');
   const shown=list.filter(row=>(!status||statusLabel(row)===status)&&(!query||[row.subject,row.letterNumber,row.giverName,row.recipientName].some(value=>value?.toLocaleLowerCase('id-ID').includes(query))));
-  const statusVariant=(d:DispositionItem):import('@/components/ui/chip').ChipVariant=>d.requested&&!d.requestDecision?'amber':d.requestDecision==='REJECTED'?'red':d.requestDecision==='APPROVED'?'green':d.status==='DONE'?'green':d.status==='IN_REVIEW'?'amber':d.status==='REVISION_REQUESTED'?'red':d.status==='IN_PROGRESS'?'blue':'gray';
+  const statusVariant=(d:DispositionItem):import('@/components/ui/chip').ChipVariant=>d.archivedReason?'gray':d.waitingOnChild?'amber':d.requested&&!d.requestDecision?'amber':d.requestDecision==='REJECTED'?'red':d.requestDecision==='APPROVED'?'green':d.status==='DONE'?'green':d.status==='IN_REVIEW'?'amber':d.status==='REVISION_REQUESTED'?'red':d.status==='IN_PROGRESS'?'blue':'gray';
   const units = Array.from(
     new Map(
       data.availableProfiles.map((p) => [p.unitCode, p.unitName]),
@@ -282,6 +302,7 @@ export function DisposisiClient({
         <Button variant={tab === "PENDING" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("PENDING")}>Menunggu Persetujuan ({data.pending.length})</Button>
         <Button variant={tab === "INBOX" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("INBOX")}>Disposisi Masuk ({data.inbox.length})</Button>
         <Button variant={tab === "OUTBOX" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("OUTBOX")}>Disposisi Keluar ({data.outbox.length})</Button>
+        {!!data.monitoring?.length&&<Button variant={tab === "MONITORING" ? "primary" : "secondary"} size="sm" onClick={()=>changeTab("MONITORING")}>Riwayat Permintaan ({data.monitoring.length})</Button>}
       </div>
       {!detailId&&list.length>0&&<>
         <div className="flex flex-wrap items-center gap-2">
@@ -292,13 +313,13 @@ export function DisposisiClient({
         </Select>
         </div>
         <Card className="overflow-x-auto"><table id="disposition-list" className="w-full min-w-[620px] text-left text-sm">
-          <thead className="bg-neutral-100"><tr>{['Perihal','Nomor Surat Acuan',tab==='INBOX'?'Pemberi':'Penerima','Status','Aksi'].map(label=><th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr></thead>
+          <thead className="bg-neutral-100"><tr>{['Perihal','Nomor Surat Acuan',tab==='INBOX'||tab==='MONITORING'?'Pemberi':'Penerima','Status','Aksi'].map(label=><th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr></thead>
           <tbody>{shown.length===0&&<tr><td colSpan={5} className="p-8 text-center text-neutral-500">Tidak ada disposisi yang sesuai pencarian atau status.</td></tr>}{shown.map(row=><tr key={row.id} className="border-t">
             <td className="px-3 py-2 break-words">{row.subject}</td>
             <td className="px-3 py-2">{row.letterNumber||'Belum tersedia'}</td>
-            <td className="px-3 py-2">{tab==='INBOX'?row.giverName:row.recipientName}</td>
+            <td className="px-3 py-2">{tab==='INBOX'||tab==='MONITORING'?row.giverName:row.recipientName}</td>
             <td className="px-3 py-2"><Chip variant={statusVariant(row)}>{statusLabel(row)}</Chip></td>
-            <td className="px-3 py-2"><Button size="sm" variant="secondary" onClick={()=>openDetail(row.id)}>Buka</Button></td>
+            <td className="px-3 py-2"><Button size="sm" variant="secondary" disabled={needsRefresh||busy} onClick={()=>openDetail(row.id)}>Buka</Button></td>
           </tr>)}</tbody>
         </table></Card>
       </>}
@@ -308,6 +329,7 @@ export function DisposisiClient({
           Belum ada disposisi pada tab ini.
         </Card>
       )}
+      {needsRefresh&&<div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm"><span>Daftar belum mutakhir. Muat ulang sebelum mengambil tindakan berikutnya.</span><Button size="sm" variant="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await refresh();}catch{setSyncError("Daftar masih belum dapat dimuat. Coba lagi.");}finally{setBusy(false);}}}>Muat ulang daftar</Button></div>}
       {syncError&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm">{syncError}</p>}
       {decisionTask && <Card className="p-5">
         <form className="space-y-3" onSubmit={async event=>{
@@ -323,10 +345,12 @@ export function DisposisiClient({
             setDecisionTask(null);
             setMessageKind("success");
             setMessage("Keputusan disposisi tersimpan.");
-            await refresh();
-            changeTab("OUTBOX");
+            const updated=await refresh();
+            setTab(taskTab(updated,decisionTask.id)||"OUTBOX");
+            setStatus("");
             setDetailId(decisionTask.id);
           } catch(error) {
+            if(saved){setNeedsRefresh(true);setDetailId(undefined);setTab('OUTBOX');setStatus('');}
             setMessageKind(saved?"success":"error");
             setMessage(saved?"Keputusan tersimpan. Pembaruan daftar akan dicoba kembali.":error instanceof Error ? error.message : "Keputusan belum berhasil.");
           } finally { busyRef.current=false; setBusy(false); }
@@ -358,7 +382,8 @@ export function DisposisiClient({
           </div>
         </form>
       </Card>}
-      {!decisionTask&&[...list,...(data.monitoring||[]).filter(task=>!list.some(row=>row.id===task.id))].filter(d=>d.id===detailId).map((d) => (
+      {detailId&&detailId!==selectedTaskId&&!decisionTask&&![...data.pending,...data.inbox,...data.outbox,...(data.monitoring||[])].some(d=>d.id===detailId)&&!loadFailed&&<ActionNotice>Disposisi tidak lagi tersedia. Kembali ke daftar untuk melihat status terbaru.</ActionNotice>}
+      {!decisionTask&&list.filter(d=>d.id===detailId).map((d) => (
         <Card id={`disposisi-${d.id}`} key={d.id} className="p-5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <b>{d.subject}</b>
@@ -366,7 +391,7 @@ export function DisposisiClient({
               {priorities[d.priority]}
             </Chip>
           </div>
-          {tab === "PENDING" && !d.requestDecision ? <p>Menunggu keputusan penerima surat.</p>
+          {d.requested && !d.requestDecision && !d.archivedReason ? <p>Menunggu keputusan penerima surat.</p>
             : d.requestDecision === "APPROVED" ? <p>Disetujui · Selesai</p>
             : d.requestDecision === "REJECTED" ? <p>Ditolak · Selesai</p>
             : !d.archivedReason && !d.waitingOnChild && <DispositionStatusBanner task={d}/>}
@@ -415,7 +440,7 @@ export function DisposisiClient({
           </div>}
           {d.archivedReason&&<p className="text-sm">{d.archivedReason}</p>}
           {d.waitingOnChild&&<div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-semibold">Menunggu Hasil Bawahan</p><p className="mt-1">Tindak lanjut telah diteruskan. Pemeriksaan hasil dilanjutkan sesuai urutan disposisi setelah bawahan mengajukan hasil.</p></div>}
-          {d.parentId&&[...data.inbox,...data.outbox].some(task=>task.id===d.parentId)&&
+          {d.parentId&&[...data.inbox,...data.outbox,...(data.monitoring||[])].some(task=>task.id===d.parentId)&&
             <Link className="text-sm text-brand-red underline" href={'/disposisi?tugas='+d.parentId}>Buka instruksi sebelumnya</Link>}
           {tab==="INBOX"&&d.canForward&&forwarding!==d.id&&<Button size="sm" variant="secondary" disabled={busy}
             onClick={()=>{setForwardTo('');setForwardNote('');setForwarding(d.id);}}>Teruskan Disposisi</Button>}
@@ -483,7 +508,7 @@ export function DisposisiClient({
                   </Button>
                 </>
               )}
-            {tab === "OUTBOX" && !d.archivedReason && d.status === "IN_REVIEW" && (
+            {tab === "OUTBOX" && d.canReview && !d.archivedReason && d.status === "IN_REVIEW" && (
               <Button
                 size="sm"
                 onClick={() => {
