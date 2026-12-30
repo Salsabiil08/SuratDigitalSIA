@@ -15,7 +15,8 @@ async def main():
    context=await browser.new_context(viewport={'width':width,'height':height})
    async def data(route):
     giver='actor=giver' in route.request.url
-    await route.fulfill(json={'success':True,'data':{'pending':[],'inbox':[] if giver else [state],'outbox':[state] if giver else [],'availableLetters':[],'availableProfiles':[],'canCreateDisposition':False,'canReceiveDisposition':not giver}})
+    view={**state,'canReview':giver and state['status']=='IN_REVIEW'}
+    await route.fulfill(json={'success':True,'data':{'pending':[],'inbox':[] if giver else [view],'outbox':[view] if giver else [],'availableLetters':[],'availableProfiles':[],'canCreateDisposition':False,'canReceiveDisposition':not giver}})
    async def act(route):
     payload=route.request.post_data_json;action=payload['action'];actions.append(action);await asyncio.sleep(.15)
     if action=='START':state['status']='IN_PROGRESS';state['editable']=False
@@ -85,6 +86,55 @@ async def main():
     await page.get_by_role('button',name='Muat Ulang Pratinjau',exact=True).click()
    await page.frame_locator('iframe').locator('.docx-wrapper').wait_for(timeout=20000)
    assert actions==['START','SUBMIT','RETURN','SUBMIT','ACCEPT']
+   # R.05 decisions move into outbox after commit, including terminal decisions.
+   for role,decision in [('DIR','APPROVED'),('SM','REJECTED'),('GM','FOLLOW_UP')]:
+    request={**state,'id':'request','requested':True,'status':'NEW','requestDecision':None,'canDecide':True,'canExecute':False,'canReview':False,'editable':False,'subject':f'Permintaan {role}','recipientId':'staff','files':[],'submissions':[]}
+    decisions=[];fail_refresh=False
+    async def request_data(route):
+     nonlocal fail_refresh
+     if fail_refresh:
+      fail_refresh=False
+      await route.fulfill(json={'success':False,'error':'Gangguan refresh uji'})
+      return
+     is_requester='actor=requester' in route.request.url
+     pending=[{**request,'canDecide':not is_requester}] if not request['requestDecision'] else []
+     outbox=[request] if request['requestDecision'] and not is_requester else []
+     monitoring=[{**request,'canDecide':False,'canReview':False}] if request['requestDecision'] and is_requester else []
+     await route.fulfill(json={'success':True,'data':{'pending':pending,'inbox':[],'outbox':outbox,'monitoring':monitoring,'availableLetters':[],'availableProfiles':[{'id':'staff','fullName':'Bawahan Uji','unitCode':'A','unitName':'Accounting','roleInfo':'Staff'}],'canCreateDisposition':False,'canReceiveDisposition':True}})
+    async def decide(route):
+     nonlocal fail_refresh
+     payload=route.request.post_data_json;decisions.append(payload)
+     request['requestDecision']=payload['decision'];request['canDecide']=False;request['status']='NEW' if payload['decision']=='FOLLOW_UP' else 'DONE';request['revision']+=1
+     fail_refresh=role=='GM'
+     await route.fulfill(json={'success':True})
+    await context.unroute('**/ux-data*');await context.route('**/ux-data*',request_data)
+    await context.unroute('**/ux-decision*');await context.route('**/ux-decision*',decide)
+    await page.goto(base+'/?actor=giver&role='+role);await page.get_by_role('button',name='Buka',exact=True).click()
+    await page.get_by_role('button',name='Berikan Keputusan',exact=True).click()
+    await page.locator('#disposition-decision').select_option(decision)
+    if decision!='APPROVED':await page.locator('#decision-note').fill('Catatan keputusan uji')
+    if decision=='FOLLOW_UP':await page.locator('#decision-assignee').select_option('staff')
+    await page.get_by_role('button',name='Simpan Keputusan',exact=True).click()
+    if role=='GM':
+     await page.get_by_text('Keputusan tersimpan. Pembaruan daftar akan dicoba kembali.',exact=True).wait_for()
+     await page.get_by_role('button',name='Muat ulang daftar',exact=True).click()
+     await page.get_by_role('button',name='Disposisi Keluar (1)',exact=True).wait_for()
+     await page.get_by_role('button',name='Buka',exact=True).click()
+    else:
+     await page.get_by_text(('Disetujui' if decision=='APPROVED' else 'Ditolak')+' · Selesai',exact=True).wait_for()
+     await page.get_by_role('button',name='Disposisi Keluar (1)',exact=True).wait_for()
+    assert len(decisions)==1
+    await page.get_by_role('button',name='Kembali ke daftar',exact=True).click()
+    await page.get_by_role('button',name='Buka',exact=True).click()
+    assert await page.get_by_role('button',name='Berikan Keputusan',exact=True).count()==0
+    await page.goto(base+'/?actor=requester&role=STF')
+    await page.get_by_role('button',name='Riwayat Permintaan (1)',exact=True).wait_for()
+    await page.get_by_role('button',name='Buka',exact=True).click()
+    assert await page.get_by_role('button',name='Periksa Hasil',exact=True).count()==0
+    assert await page.get_by_role('button',name='Berikan Keputusan',exact=True).count()==0
+   # Restore the earlier fixture for the unrelated popup and preview checks.
+   await context.unroute('**/ux-data*');await context.route('**/ux-data*',data)
+   await page.goto(base+'/?actor=giver')
    if name=='desktop':
     await page.get_by_role('button',name='Uji Popup Gagal',exact=True).click();popup=page.locator('[data-action-popup]').filter(has_text='Tindakan uji belum berhasil.')
     await popup.hover();await page.wait_for_timeout(8300);assert await popup.count()==1
@@ -92,7 +142,7 @@ async def main():
     assert await page.get_by_role('note').get_by_text('Tindakan uji belum berhasil. Silakan coba kembali.',exact=True).count()==1
    assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    await page.screenshot(path=str(out/('ux-'+name+'.png')),full_page=True)
-   results.append({'viewport':name,'validation_indonesian':'PASS','disposition_return_resubmit_accept':'PASS','duplicate_click':'PASS','history_retained':'PASS','scope':'local UI fixtures; server permissions covered separately by PostgreSQL suite'})
+   results.append({'viewport':name,'validation_indonesian':'PASS','disposition_return_resubmit_accept':'PASS','duplicate_click':'PASS','history_retained':'PASS','role_decisions_and_requester_monitoring':'PASS','post_commit_refresh_retry':'PASS','scope':'local UI fixtures; server permissions covered separately by PostgreSQL suite'})
    await context.close()
   await browser.close()
  (out/'ux-result.json').write_text(json.dumps(results,indent=2));print(json.dumps(results))
