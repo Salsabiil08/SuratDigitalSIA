@@ -88,6 +88,11 @@ Status: PR-00–07 selesai dalam draft; PR-08 FINAL disetujui pada 18 November 2
 - [x] Pratinjau PDF/DOCX menyesuaikan zoom ke lebar layar ponsel; kontrol zoom PDF desktop tetap ada.
 - [x] Pembuat dapat mengoreksi disposisi keluar hanya sebelum penerima mulai mengerjakan, dengan cek revision, idempotensi dan audit aditif.
 
+### Perbaikan disposisi keluar — 30 Desember 2026
+- [x] Tampilkan keputusan selesai pada daftar pemberi dan riwayat pemohon, tanpa perubahan RPC atau RLS.
+- [x] Pisahkan keberhasilan mutasi dari kegagalan pemuatan ulang; cegah tindakan ulang dari data usang.
+- [ ] Verifikasi CI dan deployment; UAT Auth/Storage nyata tetap memerlukan akses browser dan akun.
+
 Tidak membuat fase PR-09. Production/merge/deploy menunggu persetujuan baru.
 
 Rincian: [spesifikasi target](../docs/spec/08-alur-ndo-r04.md), [rencana migrasi](../docs/plans/R04_NDO_MIGRATION_PLAN.md), [validasi PR-00](../docs/plans/PR00_VALIDATION.md), [validasi PR-01](../docs/plans/PR01_VALIDATION.md), [validasi PR-02](../docs/plans/PR02_VALIDATION.md), [validasi PR-03](../docs/plans/PR03_VALIDATION.md), [validasi PR-04](../docs/plans/PR04_VALIDATION.md), [validasi PR-05](../docs/plans/PR05_VALIDATION.md), [validasi PR-06](../docs/plans/PR06_VALIDATION.md), [validasi PR-07](../docs/plans/PR07_VALIDATION.md).
