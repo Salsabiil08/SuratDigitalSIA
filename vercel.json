@@ -43,7 +43,8 @@
       "fix/mobile-preview-disposition-edit": false,
       "fix/unified-content-approval": false,
       "feat/r05": false,
-      "feat/tam-role-workflow": false
+      "feat/tam-role-workflow": false,
+      "fix/disposition-outbox-regression": false
     }
   }
 }
