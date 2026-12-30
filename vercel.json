@@ -42,7 +42,8 @@
       "fix/reviewer-hierarchy-integration": false,
       "fix/mobile-preview-disposition-edit": false,
       "fix/unified-content-approval": false,
-      "feat/r05": false
+      "feat/r05": false,
+      "feat/tam-role-workflow": false
     }
   }
 }

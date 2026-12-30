@@ -325,6 +325,7 @@ export function LetterEditor({
               ? "Ambil Nomor"
               : isBill ? "Surat Pengantar Tagihan" : "Buat Surat"
         }
+        description={id?"Perbarui informasi yang perlu dikoreksi, lalu simpan dan periksa versi terbaru.":input.source==="UPLOAD"?"Unggah dokumen yang sudah tersedia.":"Lengkapi data surat, tulis isi, lalu simpan draft untuk diperiksa sebelum pengajuan."}
       />
       {dispositionSeed&&<p className="text-sm border rounded-xl p-3">Surat hasil baru untuk pemberi disposisi. Selesaikan alur surat dan kirim resmi sebelum mengajukan hasil. <Link className="text-brand-red underline" href={`/disposisi?tugas=${dispositionSeed.dispositionId}`}>Kembali ke Disposisi</Link></p>}
       {initialData?.replyContext.links.filter(r=>r.direction==='ORIGIN').map(r=><p key={r.id} className="text-sm border rounded-xl p-3">Balasan untuk surat {r.officialNumber||r.letterId}. Penerima tetap pengirim resmi surat asal. <Link prefetch={false} className="text-brand-red underline" href={`/surat/${r.letterId}`}>Buka Surat Asal</Link></p>)}
@@ -465,12 +466,12 @@ export function LetterEditor({
             </div>
           )}
           {r05 && <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Dari (From)" htmlFor="official-sender" required>
+            <Field label="Dari (From)" htmlFor="official-sender" hint="Pengirim resmi mengikuti kewenangan dan penerima yang dipilih." required>
               {internal && !senderOptions.length
                 ? <p id="official-sender" role="status" className={missingInternalSender ? "text-sm text-amber-800" : "text-sm text-neutral-600"}>{senderHint}</p>
                 : <OfficialChoice id="official-sender" people={senderOptions} value={senderId||""} onChange={value=>change("officialSenderId",value)} />}
             </Field>
-            <Field label="Pemberi Persetujuan" htmlFor="automatic-approver">
+            <Field label="Pemberi Persetujuan" htmlFor="automatic-approver" hint="Ditentukan sistem dari aturan surat dan kewenangan yang berlaku.">
               <output id="automatic-approver" className="flex min-h-11 w-full items-center rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-2 text-sm [overflow-wrap:anywhere]">{approverName}</output>
             </Field>
             {(!internal || input.source === "CREATE") && <Field label="Kota surat" htmlFor="origin-city" required={!internal}>

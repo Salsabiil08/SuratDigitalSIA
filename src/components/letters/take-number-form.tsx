@@ -36,7 +36,7 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
  const today=jakartaDate();
 
  return <div className="max-w-6xl space-y-4">
-  <PageHeader title="Ambil Nomor"/>
+  <PageHeader title="Ambil Nomor" description="Untuk surat yang sudah dibuat di Word atau PDF. Lengkapi data dan unggah dokumen sumber untuk diproses sesuai kewenangan."/>
   {error&&<ActionNotice popupOnly>{error}</ActionNotice>}
   <form className="space-y-4" onSubmit={async event=>{
    event.preventDefault();
@@ -91,7 +91,7 @@ export function TakeNumberForm({options}:{options:Awaited<ReturnType<typeof getW
         {group.people.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}</optgroup>)}
       </Select>:<Input key={type} id="take-recipient" name="recipientText" maxLength={500} required/>}
      </Field>
-     <Field label="Dari (From)" htmlFor="take-sender" required>
+     <Field label="Dari (From)" htmlFor="take-sender" hint="Pengirim resmi ditentukan berdasarkan penerima dan kewenangan, bukan selalu akun yang mengisi formulir." required>
       {type==='Tag'?<Input id="take-sender" readOnly value={billingSender?personOptionLabel(billingSender):'Konfigurasi pengirim tagihan belum unik atau belum aktif.'}/>:senders.length===1?<output id="take-sender" className="flex min-h-11 items-center rounded-lg border border-neutral-200 bg-neutral-50 px-4 text-sm">{personOptionLabel(senders[0]!)}</output>:
        <Select id="take-sender" required value={sender} onChange={e=>setSelectedSender(e.target.value)}>
         <option value="">Pilih pengirim resmi</option>{senders.map(p=><option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}

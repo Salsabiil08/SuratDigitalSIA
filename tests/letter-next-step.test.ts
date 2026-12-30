@@ -16,3 +16,29 @@ it('guides the current actor without treating number, signature, finality and de
  expect(letterNextStep({...letter,status:'NUMBERED',finalized_at:'now'},actor).target).toBe('delivery');
  expect(letterNextStep(letter,{...actor,creator:false,sent:true,recipient:true}).title).toBe('Konfirmasi penerimaan');
 });
+
+const r05Internal={...letter,status:'NUMBERED',required_signature_count:0,official_sender_id:'sender',finalized_at:'now',type:{category:'INTERNAL'}};
+it('guides only the authorized official sender to send an internal final document',()=>{
+ expect(letterNextStep(r05Internal,{...actor,canDispatch:false}).target).toBeUndefined();
+ expect(letterNextStep(r05Internal,{...actor,creator:false,canDispatch:true,officialSender:true}).target).toBe('delivery');
+ expect(letterNextStep(r05Internal,{...actor,creator:false,canDispatch:false}).title).toBe('Dokumen final, belum dikirim');
+});
+it('distinguishes official sender draft access from authorization to approve',()=>{
+ expect(letterNextStep({...r05Internal,status:'DRAFT',finalized_at:null},{...actor,creator:false,officialSender:true}).title).toBe('Menunggu pengajuan pembuat');
+ expect(letterNextStep({...r05Internal,status:'IN_REVIEW',finalized_at:null},{...actor,creator:false,officialSender:true,approval:true}).title).toBe('Berikan persetujuan');
+ expect(letterNextStep({...r05Internal,status:'REVISION_REQUESTED',finalized_at:null},actor).title).toBe('Perbaiki dan ajukan kembali');
+});
+it('does not confuse imported numbering with combined signing or completed dispatch',()=>{
+ const imported={...letter,official_sender_id:'sender',number_only_import:true,status:'IN_REVIEW'};
+ expect(letterNextStep(imported,{...actor,creator:false,approval:true}).title).toBe('Berikan persetujuan');
+ expect(letterNextStep({...imported,status:'NUMBERED'},actor).title).toBe('Nomor resmi tersedia');
+});
+it('shows PDF retry only to actors with the existing visible retry action',()=>{
+ const numbered={...letter,official_sender_id:'sender',status:'NUMBERED'};
+ expect(letterNextStep(numbered,{...actor,creator:false,canRetryOutput:false}).target).toBeUndefined();
+ expect(letterNextStep(numbered,{...actor,canRetryOutput:true}).target).toBe('signing');
+});
+it('distinguishes a primary recipient confirming receipt from read-only delivery viewers',()=>{
+ expect(letterNextStep(r05Internal,{...actor,creator:false,sent:true,recipient:true}).title).toBe('Konfirmasi penerimaan');
+ expect(letterNextStep(r05Internal,{...actor,creator:false,sent:true,recipient:false}).title).toBe('Surat sudah dikirim');
+});

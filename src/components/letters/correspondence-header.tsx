@@ -5,8 +5,8 @@ const tabs=[['/surat','Surat Saya'],['/kotak-masuk','Kotak Masuk'],['/kotak-kelu
 
 export function CorrespondenceActions() {
  return <div className="flex flex-wrap items-center gap-2">
-   <Link className="inline-flex min-h-9 items-center rounded-full border bg-white px-3 text-xs font-semibold" href="/surat/ambil-nomor">Ambil Nomor</Link>
-   <Link className="inline-flex min-h-9 items-center rounded-full bg-brand-red px-3.5 text-xs font-semibold text-white" href="/surat/buat">+ Buat Surat</Link>
+   <Link className="inline-flex min-h-9 items-center rounded-full border bg-white px-3 text-xs font-semibold" href="/surat/ambil-nomor" title="Untuk surat yang sudah dibuat di Word atau PDF">Ambil Nomor</Link>
+   <Link className="inline-flex min-h-9 items-center rounded-full bg-brand-red px-3.5 text-xs font-semibold text-white" href="/surat/buat" title="Buat dokumen baru di SIADocs">+ Buat Surat</Link>
   </div>;
 }
 
